@@ -26,6 +26,7 @@
     <modules>
         <module>blog-common</module>
         <module>blog-pojo</module>
+        <module>blog-auth</module>
         <module>blog-server</module>
 
     </modules>

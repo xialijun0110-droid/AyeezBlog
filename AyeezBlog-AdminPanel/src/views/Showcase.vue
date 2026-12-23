@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/utils/request'
@@ -30,7 +30,60 @@ const issue = ref('')
 const topics = ref([])
 const topicError = ref(false)
 const list = computed(() => lists[tab.value])
-const dirty = computed(() => !!form.value && original.value !== JSON.stringify(form.value))
+const channels = { wechat: '微信支付', alipay: '支付宝' }
+const codes = ref(null)
+const codeError = ref('')
+const drafts = ref({})
+const contentDirty = computed(() => !!form.value && original.value !== JSON.stringify(form.value))
+const codesDirty = computed(() => Object.keys(channels).some(id =>
+  drafts.value[id]?.file || drafts.value[id]?.enabled !== Boolean(codes.value?.[id]?.enabled)
+) && !!codes.value)
+const dirty = computed(() => contentDirty.value || codesDirty.value)
+
+function releasePreviews() {
+  for (const item of Object.values(drafts.value)) {
+    if (item.file) URL.revokeObjectURL(item.image)
+  }
+}
+onBeforeUnmount(releasePreviews)
+
+function resetCodes(value) {
+  releasePreviews()
+  codes.value = value
+  drafts.value = Object.fromEntries(Object.keys(channels).map(id => [id, {
+    enabled: Boolean(value[id]?.enabled), image: value[id]?.image, file: null,
+  }]))
+}
+async function loadCodes() {
+  codeError.value = ''
+  try { resetCodes(await request.get('/admin/studio/support-codes')) }
+  catch (e) { codeError.value = e.message || '收款码读取失败' }
+}
+function chooseImage(id, event) {
+  const file = event.target.files[0]
+  event.target.value = ''
+  if (!file) return
+  if (!['image/png', 'image/jpeg'].includes(file.type) || !file.size || file.size > 1024 * 1024) {
+    return ElMessage.warning('请选择 1 MB 以内的 JPG 或 PNG 图片')
+  }
+  const item = drafts.value[id]
+  if (item.file) URL.revokeObjectURL(item.image)
+  item.file = file
+  item.image = URL.createObjectURL(file)
+  issue.value = ''
+}
+async function saveCodes() {
+  const data = new FormData()
+  if (contentDirty.value) data.append('showcase', new Blob([JSON.stringify(form.value)], { type: 'application/json' }))
+  data.append('version', codes.value.version)
+  for (const [id, item] of Object.entries(drafts.value)) {
+    data.append(id + 'Enabled', String(item.enabled))
+    if (item.file) data.append(id, item.file)
+  }
+  const result = await request.post(endpoint, data)
+  resetCodes(result)
+  accept(form.value)
+}
 function accept(value) {
   form.value = value
   original.value = JSON.stringify(value)
@@ -61,14 +114,17 @@ async function save() {
   busy.value = true
   issue.value = ''
   try {
-    accept(await request.put(endpoint, form.value))
+    if (codesDirty.value) await saveCodes()
+    else accept(await request.put(endpoint, form.value))
     ElMessage.success('前台内容已保存，刷新博客即可查看')
   } catch (error) {
+    if (codesDirty.value) tab.value = 'support'
     issue.value = error.response?.data?.message || error.message || '保存失败'
     ElMessage.error(issue.value)
   } finally { busy.value = false }
 }
 function discard() {
+  if (codes.value) resetCodes(codes.value)
   accept(JSON.parse(original.value))
   issue.value = ''
 }
@@ -79,7 +135,7 @@ async function confirmLeave() {
     { confirmButtonText:'放弃并离开', cancelButtonText:'继续编辑' }).then(() => true, () => false)
 }
 onBeforeRouteLeave(confirmLeave)
-onMounted(() => { load(); loadTopics() })
+onMounted(() => { load(); loadTopics(); loadCodes() })
 </script>
 
 <template>
@@ -161,8 +217,31 @@ onMounted(() => { load(); loadTopics() })
           <el-form-item label="链接名称（可选）"><el-input v-model="form.supportLabel" maxlength="40" /></el-form-item>
           <el-form-item label="外部链接"><el-input v-model="form.supportUrl" maxlength="500" placeholder="https://…" /></el-form-item>
         </div>
+        <h2>收款码</h2>
+        <p>上传微信支付或支付宝的标准收款二维码，单张 JPG、PNG 不超过 1 MB。保存后生效，关闭展示会保留已上传的图片。</p>
+        <p v-if="codeError" role="alert">{{ codeError }} <el-button text @click="loadCodes">重试</el-button></p>
+        <div v-else-if="codes" class="channels">
+          <article v-for="(name,id) in channels" :key="id">
+            <div class="tools">
+              <strong>{{ name }}</strong>
+              <el-switch v-model="drafts[id].enabled" :aria-label="'展示' + name + '收款码'"
+                :disabled="!drafts[id].image" :active-text="drafts[id].enabled ? '已开启' : '已关闭'" />
+            </div>
+            <div class="preview">
+              <img v-if="drafts[id].image" :src="drafts[id].image" :alt="name + '收款码预览'">
+              <span v-else>暂未上传</span>
+            </div>
+            <div class="actions">
+              <small>{{ drafts[id].file ? '待保存' : codes[id] ? '已上传' : '请先选择图片' }}</small>
+              <input :id="'upload-' + id" class="picker" type="file" accept="image/jpeg,image/png"
+                :aria-label="'上传' + name + '收款码'" @change="chooseImage(id, $event)">
+              <label :for="'upload-' + id">{{ drafts[id].file || codes[id] ? '更换图片' : '上传图片' }}</label>
+            </div>
+          </article>
+        </div>
+        <p v-else>正在读取收款码…</p>
         <el-form-item label="支持图片或二维码（可选）"><el-input v-model="form.supportImage" maxlength="500" placeholder="https://…" /></el-form-item>
-        <p>图片和链接保存后对访客公开。请勿填写私有地址、密钥或临时授权链接。此页只展示信息，不处理支付。</p>
+        <p>此图片单独展示，不受上方开关控制。图片和链接保存后对访客公开。请勿填写私有地址、密钥或临时授权链接。此页只展示信息，不处理支付。</p>
       </template>
       <template v-if="tab === 'reading'">
         <h2>内容来源</h2>
@@ -200,5 +279,13 @@ img{height:24px;width:24px;object-fit:contain}
 footer{position:sticky;bottom:0;padding:14px 0;border-top:1px solid var(--rule);background:var(--base);justify-content:flex-end;z-index:2;margin-top:22px}
 footer span{margin-right:auto}
 footer .el-button{margin:0}
-@media(max-width:640px){.fields,.topics{grid-template-columns:minmax(0,1fr);gap:8px}.topics :deep(.el-form-item){margin:0}article{padding:10px}.order :deep(.el-button){margin-left:4px}footer span{width:100%}}
+.channels{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr));margin:18px 0}
+.channels article{margin:0;padding:18px}
+.preview{height:220px;display:grid;place-items:center;border-radius:8px;background:var(--wash);color:var(--quiet)}
+.preview img{height:200px;width:100%;object-fit:contain}
+.actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}
+.picker{position:absolute;clip-path:inset(50%);width:1px;height:1px}
+.actions label{cursor:pointer;border:1px solid var(--rule);border-radius:20px;padding:7px 14px;font-size:14px}
+.picker:focus-visible+label,.actions label:hover{outline:2px solid var(--ink)}
+@media(max-width:640px){.fields,.topics,.channels{grid-template-columns:minmax(0,1fr);gap:8px}.topics :deep(.el-form-item){margin:0}article{padding:10px}.order :deep(.el-button){margin-left:4px}footer span{width:100%}}
 </style>

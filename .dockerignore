@@ -1,6 +1,7 @@
 **
 !AyeezBlog-Frontend/
 !AyeezBlog-AdminPanel/
+!AyeezBlog-AuthUI/
 !AyeezBlog-Backend/
 !deploy/railway/
 !deploy/prod/runtime/runtime-config.yml

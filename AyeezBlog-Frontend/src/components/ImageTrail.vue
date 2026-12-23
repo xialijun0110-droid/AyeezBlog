@@ -17,7 +17,7 @@ const mode = ref('DESIGN')
 const layer = ref(null)
 const icons = computed(() => modes[mode.value])
 const distance = 80
-const duration = 800
+const duration = 950
 let frame, last, pointer, follow, index = 0, order = 0
 
 function cycle() {
@@ -36,6 +36,10 @@ function reset() {
 
 function move(event) {
   if (event.pointerType !== 'mouse' || event.buttons) return
+  if (event.target?.closest?.('[data-no-trail]')) {
+    if (pointer) reset()
+    return
+  }
   pointer = { x: event.clientX, y: event.clientY }
   if (!follow) follow = { ...pointer }
   if (!frame) frame = requestAnimationFrame(render)
@@ -54,10 +58,11 @@ function render() {
     icon.style.zIndex = ++order
     const start = 'translate3d(' + follow.x + 'px,' + follow.y + 'px,0)'
     const end = 'translate3d(' + pointer.x + 'px,' + pointer.y + 'px,0)'
+    const tilt = (index % 2 ? 1 : -1) * (8 + index * 2)
     icon.animate([
-      { transform: start, opacity: 1, easing: 'cubic-bezier(.25,.46,.45,.94)' },
-      { transform: end, offset: 0.5, opacity: 1, easing: 'cubic-bezier(.165,.84,.44,1)' },
-      { transform: end + ' scale(.2)', opacity: 0 },
+      { transform: start + ' scale(.65)', opacity: 1, easing: 'cubic-bezier(.25,.46,.45,.94)' },
+      { transform: end + ' rotate(' + tilt + 'deg)', offset: 0.44, opacity: 1, easing: 'cubic-bezier(.165,.84,.44,1)' },
+      { transform: end + ' translateY(35px) rotate(' + tilt * 2 + 'deg) scale(.3)', opacity: 0 },
     ], duration)
     last = pointer
   }
@@ -123,6 +128,11 @@ onBeforeUnmount(() => media.removeEventListener('change', syncMedia))
 [data-mode='SKILL'] { --tone: #4da7e8; }
 [data-mode='PRISM'] { --tone: #6cc999; }
 [data-mode='OFF'] { --tone: var(--rule); }
+.trail-switch:not([data-mode='OFF']) {
+  color: #191918;
+  background: var(--tone);
+  box-shadow: 0 2px 15px color-mix(in srgb, var(--tone) 38%, transparent);
+}
 .trail-switch:hover {
   background: var(--tone);
   color: #151515;
@@ -139,10 +149,10 @@ onBeforeUnmount(() => media.removeEventListener('change', syncMedia))
 }
 .trail span {
   position: absolute;
-  top: -45px;
-  left: -45px;
-  width: 90px;
-  height: 90px;
+  top: -36px;
+  left: -36px;
+  width: 72px;
+  height: 72px;
   opacity: 0;
   display: grid;
   place-items: center;

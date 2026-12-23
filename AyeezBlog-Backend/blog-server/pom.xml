@@ -13,6 +13,11 @@
     <artifactId>blog-server</artifactId>
 
     <dependencies>
+        <dependency>
+            <groupId>cn.ayeez</groupId>
+            <artifactId>blog-auth</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- Web 依赖 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -13,6 +13,8 @@ const twikooProxy = process.env.BLOG_COMMENTS ? {
 export default defineConfig({
   plugins: [vue()],
   resolve: {
+    // 仓库内共用的登录组件沿用当前应用的 Vue 实例。
+    dedupe: ['vue'],
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))
     }
@@ -27,6 +29,10 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/api/, '')
       },
 
+      '^/(oauth2/|login/oauth2/|[.]well-known/|userinfo$|connect/logout$)': {
+        target: process.env.BLOG_BACKEND || 'http://127.0.0.1:18091',
+        changeOrigin: true
+      },
       '/sitemap.xml': {
         target: process.env.BLOG_BACKEND || 'http://127.0.0.1:18091',
         changeOrigin: true

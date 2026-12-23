@@ -16,6 +16,7 @@ const AddTalk = () => import('@/views/AddTalk.vue')
 const TalkSidebar = () => import('@/views/TalkSidebar.vue')
 
 const routers = [
+  { path: '/identity', name: 'Identity', component: () => import('@/views/Identity.vue'), meta: { requiresAuth: true } },
   { path: '/showcase', name: 'Showcase', component: () => import('@/views/Showcase.vue'), meta: { requiresAuth: true } },
   { path: '/studio', name: 'Studio', component: () => import('@/views/Studio.vue'), meta: { requiresAuth: true } },
   { path: '/login', name: 'Login', component: Login, meta: { requiresAuth: false } },

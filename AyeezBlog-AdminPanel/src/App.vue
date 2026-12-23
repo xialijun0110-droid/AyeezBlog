@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
         <Brand v-else />
         <div class="utilities">
           <a :href="homepage" target="_blank" rel="noopener"
-            >查看博客 <el-icon><TopRight /></el-icon
+            >{{ showAside ? '查看博客' : '返回博客' }} <el-icon><TopRight /></el-icon
           ></a>
           <ThemeSwitch />
         </div>
@@ -148,6 +148,7 @@ onBeforeUnmount(() => {
 .studio-bar.login {
   border: none;
   width: min(92%, 882px);
+  min-height: 64px;
   margin: auto;
   padding: 0;
 }
@@ -187,6 +188,10 @@ onBeforeUnmount(() => {
 }
 .is-login .studio-body {
   padding: 0;
+  max-width: none;
+}
+@media (max-width: 600px) {
+  .studio-bar.login { min-height: 55px; }
 }
 @media (max-width: 550px) {
   .studio-bar {

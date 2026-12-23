@@ -7,16 +7,30 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/admin/studio")
 @RequiredArgsConstructor
 public class AdminStudioController {
     private final StudioSettings settings;
+    private final SupportCodes codes;
     private final StudioModels models;
     private final ReaderService readers;
     private final ProjectCatalog projects;
     public record Writing(String action, String title, String content) {}
+
+    @GetMapping("/support-codes")
+    public Result<?> supportCodes() { return Result.success(codes.read()); }
+
+    @PostMapping(value = "/showcase", consumes = "multipart/form-data")
+    public Result<?> saveWithCodes(@RequestPart(required = false) Showcase showcase,
+                                   @RequestParam String version,
+                                   @RequestParam boolean wechatEnabled, @RequestParam boolean alipayEnabled,
+                                   @RequestParam(required = false) MultipartFile wechat,
+                                   @RequestParam(required = false) MultipartFile alipay) {
+        return Result.success(codes.save(showcase, version, wechatEnabled, wechat, alipayEnabled, alipay));
+    }
 
     @GetMapping("/site")
     public Result<?> site() { return Result.success(settings.site()); }

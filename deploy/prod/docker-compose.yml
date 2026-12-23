@@ -2,6 +2,8 @@ services:
   mysql:
     image: mysql:9.6.0
     container_name: mysql
+    # 与 blog_post 主键保持一致，避免新库按 MySQL 默认排序规则创建不兼容的外键。
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Asia/Shanghai}
@@ -34,12 +36,14 @@ services:
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       SPRING_PROFILES_ACTIVE: dev
+      BLOG_SITE_URL: "https://${BLOG_HOST:?请设置博客公网主机名}"
       RUNTIME_CONFIG_PATH: ${RUNTIME_CONFIG_PATH:-/app/config/runtime-config.yml}
       HM_DB_HOST: mysql
       HM_DB_USER: ${HM_DB_USER}
       HM_DB_PASSWORD: ${HM_DB_PASSWORD}
       HM_JWT_SECRET_KEY: ${HM_JWT_SECRET_KEY:?请设置至少 32 字节的随机 JWT 密钥}
       HM_ADMIN_SESSION_DIRECTORY: /app/admin-sessions
+      BLOG_STUDIO_KEY_DIR: /app/model-keys
       HM_ADMIN_ORIGIN: https://127.0.0.1:8443
       HM_ADMIN_REQUIRE_MFA: "true"
       HM_ADMIN_TOTP_HEX: ${HM_ADMIN_TOTP_HEX:-}
@@ -57,6 +61,7 @@ services:
     volumes:
       - ./runtime:/app/config:ro
       - admin_sessions:/app/admin-sessions
+      - model_keys:/app/model-keys
     user: "10001:10001"
     read_only: true
     cap_drop: [ALL]
@@ -74,6 +79,11 @@ services:
   nginx:
     image: nginx:1.30.8@sha256:755983e0e0e568e4c86297cc91485d7a6f9fb73e42d8a19cdba3eac9e8b8cfc9
     container_name: nginx
+    environment:
+      BLOG_HOST: "${BLOG_HOST:?请设置博客公网主机名}"
+      NGINX_ENVSUBST_FILTER: "^BLOG_HOST$"
+    labels:
+      cn.ayeez.public-host: "${BLOG_HOST:?请设置博客公网主机名}"
     restart: unless-stopped
     depends_on:
       - backend
@@ -81,8 +91,14 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - html:/usr/share/nginx/html
-      - config:/etc/nginx
+      - html:/usr/share/nginx/html:ro
+      - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - type: bind
+        source: /etc/ayeezblog/public-tls
+        target: /etc/nginx/public-tls
+        read_only: true
+        bind:
+          create_host_path: false
       - ./nginx/visit-rate-limit.conf:/etc/nginx/conf.d/00-visit-rate-limit.conf:ro
     networks:
       ayeez:
@@ -134,6 +150,7 @@ networks:
         - subnet: 172.30.81.0/28
 
 volumes:
+  model_keys:
   admin_sessions:
   mysql_data:
     external: true
@@ -141,6 +158,3 @@ volumes:
   html:
     external: true
     name: html
-  config:
-    external: true
-    name: config

@@ -19,6 +19,7 @@ export const groups = [
     title: '工作台',
     items: [
       ['/', '首页', House],
+      ['/identity', '认证与权限', Setting],
       ['/studio', '站点配置中心', Setting],
       ['/showcase', '前台内容', Monitor],
     ],

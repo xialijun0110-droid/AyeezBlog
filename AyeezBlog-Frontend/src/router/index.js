@@ -19,6 +19,8 @@ const TalkDetail = () => import('@/views/TalkDetail.vue');
 const NotFound = () => import('@/views/NotFound.vue');
 
 const routes = [
+  { path: '/account', name: 'Account', component: () => import('@/views/Account.vue'),
+    meta: { title: '账号与安全', robots: 'noindex, nofollow', allowAds: false } },
   ...Object.entries({ explore: '搜索与问答', resume: '个人简历' })
     .map(([name, title]) => ({ path: '/' + name, name, component: () => import('@/views/Studio.vue'), meta: { title } })),
   { path: '/open-source', alias: '/themes', name: 'opensource', component: () => import('@/views/OpenSource.vue'), meta: { title: '开源' } },

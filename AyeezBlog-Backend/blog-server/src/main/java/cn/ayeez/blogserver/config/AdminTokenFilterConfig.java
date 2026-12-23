@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="xia.auth.enabled",havingValue="false",matchIfMissing=true)
 class AdminTokenFilterConfig {
     @Bean
     FilterRegistrationBean<AdminTokenFilter> adminTokenFilter(AuthService auth, @Value("${hm.admin.origin:http://localhost:5174}") String origin) {

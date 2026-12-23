@@ -25,6 +25,7 @@ import java.time.Clock;
  */
 @Slf4j
 @RestController
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="xia.auth.enabled",havingValue="false",matchIfMissing=true)
 @RequestMapping("/admin")
 public class AdminAuthController {
 

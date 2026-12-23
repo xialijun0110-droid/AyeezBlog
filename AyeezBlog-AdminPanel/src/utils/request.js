@@ -27,7 +27,9 @@ request.interceptors.response.use(
   },
   error => {
     if (error.response?.status === 429) {
-      return Promise.reject(new Error(error.response.data?.message || '登录尝试过多，请稍后重试'))
+      const failure = new Error(error.response.data?.message || '登录尝试过多，请稍后重试')
+      failure.retryAfter = Number(error.response.data?.retryAfter) || 0
+      return Promise.reject(failure)
     }
     if (error.response?.status === 401 && !error.config?.skipAuthRedirect) {
       router.push('/login')

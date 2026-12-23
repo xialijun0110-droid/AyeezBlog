@@ -9,6 +9,8 @@ export default defineConfig({
   base: '/admin/',
   plugins: [vue()],
   resolve: {
+    // 仓库内共用的登录组件沿用当前应用的 Vue 实例。
+    dedupe: ['vue'],
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))
     }

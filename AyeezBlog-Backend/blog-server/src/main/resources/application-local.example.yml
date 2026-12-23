@@ -1,3 +1,11 @@
+# 统一认证默认关闭。先备份 MySQL 并执行 db/migrations/xia-auth.sql，再配置下列环境变量。
+# XIA_AUTH_ENABLED=true，XIA_AUTH_ISSUER=http://localhost:45173（公网只允许 HTTPS，无末尾斜线）
+# HM_ADMIN_ORIGIN=http://localhost:45174。管理员沿用 HM_ADMIN_TOTP_HEX，非 admin 用户需指定 XIA_AUTH_LEGACY_USERNAME。
+# XIA_AUTH_MASTER_KEY 使用 Base64 编码的随机 32 字节。XIA_AUTH_SIGNING_KEY 使用 Base64 编码的 PKCS#8 DER RSA 私钥。
+# 两个密钥分别保存在部署密钥管理中，重启时保持不变。禁止提交真实值。
+# 可选 XIA_AUTH_REGISTRATION=true、XIA_AUTH_BREVO_KEY、XIA_AUTH_SENDER。
+# XIA_AUTH_GITHUB_ID / XIA_AUTH_GITHUB_SECRET，XIA_AUTH_GOOGLE_ID / XIA_AUTH_GOOGLE_SECRET。
+# 第三方回调为签发地址加 /login/oauth2/code/github 或 /login/oauth2/code/google。
 # ============================================
 # 本地配置示例（可提交到仓库）
 # ============================================

@@ -22,8 +22,13 @@ def run(*args):
 
 
 def local_status(path):
-    return run("curl", "-sS", "--max-time", "6", "--resolve", "blog.ayeez.cn:443:127.0.0.1",
-               "-o", "/dev/null", "-w", "%{http_code}", "https://blog.ayeez.cn" + path)
+    # 从运行中的网关读取站点，校验本机 HTTPS，不访问原作者的站点。
+    host = run("docker", "inspect", "-f", '{{ index .Config.Labels "cn.ayeez.public-host" }}', "nginx")
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.-]{0,251}[a-zA-Z0-9]", host):
+        raise RuntimeError("Invalid or missing BLOG_HOST")
+    return run("curl", "-sS", "--noproxy", "*", "--max-time", "6",
+               "--resolve", f"{host}:443:127.0.0.1", "-o", "/dev/null",
+               "-w", "%{http_code}", f"https://{host}{path}")
 
 
 def locked():

@@ -1,143 +1,159 @@
 <template>
-  <div class="login-container">
-    <div class="login-box">
-      <span class="edition">WORKSPACE</span>
-      <h2>后台<span>登录</span></h2>
-      <el-form @submit.prevent="handleLogin" label-position="top">
-        <el-form-item label="用户名">
-          <el-input v-model="loginForm.username" autocomplete="username" placeholder="请输入用户名" clearable />
-        </el-form-item>
-        <el-form-item label="密码">
-          <el-input
-            v-model="loginForm.password"
-            type="password"
-            show-password
-            autocomplete="current-password"
-            placeholder="请输入密码"
-          />
-        </el-form-item>
-        <el-form-item label="验证器动态码（未启用时留空）">
-          <el-input v-model="loginForm.code" maxlength="6" inputmode="numeric" autocomplete="one-time-code" />
-        </el-form-item>
-        <el-button class="submit-btn" type="primary" :loading="loading" native-type="submit">
+  <AuthChallenge v-if="second" admin :setup="setup" @back="back()" @saved="back(true)" @verified="finish" />
+  <AuthStage v-else ref="stage" admin title="后台登录" :failure="errorMsg || !!cooldown">
+    <fieldset :disabled="loading">
+      <form @submit.prevent="handleLogin">
+        <AuthField id="admin-user" v-model="loginForm.username" label="用户名" icon="user"
+          autocomplete="username" required />
+        <AuthField id="admin-password" v-model="loginForm.password" label="密码" icon="lock"
+          type="password" autocomplete="current-password" required />
+        <AuthCaptcha v-if="!legacy" ref="imageInput" v-model="digits" :challenge="challenge" :busy="fetching"
+          :retry="cooldown ? retryLabel : ''" @refresh="refresh()" />
+        <AuthField v-if="legacy" id="admin-totp" v-model="loginForm.code" icon="key"
+          label="验证器动态码（未启用时留空）"
+          maxlength="6" inputmode="numeric" autocomplete="one-time-code" />
+        <p v-if="saved" role="status">绑定成功。请重新登录并使用下一组动态码。</p>
+        <p v-if="errorMsg" role="alert">{{ errorMsg }}</p>
+        <button class="cta" :disabled="!legacy && (!challenge || fetching || !!cooldown)">
           {{ loading ? '登录中...' : '登录' }}
-        </el-button>
-      </el-form>
-      <p v-if="errorMsg" role="alert" class="error-msg">{{ errorMsg }}</p>
-    </div>
-  </div>
+        </button>
+      </form>
+    </fieldset>
+    <div v-if="identity" class="alternate"><a :href="identity">使用 XIA 统一登录 ↗</a></div>
+  </AuthStage>
 </template>
 
-<script>
-import { ref } from 'vue'
+<script setup>
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { loginApi } from '@/api/index'
+import AuthStage from '../../../AyeezBlog-AuthUI/AuthStage.vue'
+import AuthField from '../../../AyeezBlog-AuthUI/AuthField.vue'
+import AuthCaptcha from '../../../AyeezBlog-AuthUI/AuthCaptcha.vue'
 
-export default {
-  name: 'LoginPage',
-  setup() {
-    const router = useRouter()
-    const loading = ref(false)
-    const errorMsg = ref('')
-    const loginForm = ref({
-      username: '',
-      password: '',
-      code: '',
-    })
+import AuthChallenge from '../../../AyeezBlog-AuthUI/AuthChallenge.vue'
+import { api } from '../../../AyeezBlog-AuthUI/authRequest.js'
 
-    const handleLogin = async () => {
-      if (loading.value) return
-      loading.value = true
-      errorMsg.value = ''
+const setup = ref(null)
+const second = ref(false)
+const saved = ref(false)
+const stage = ref(null)
+const router = useRouter()
+const loginForm = reactive({ username: '', password: '', code: '' })
+const identity = ref('')
+const legacy = ref(false)
+const loading = ref(false)
+const fetching = ref(false)
+const errorMsg = ref('')
+const challenge = ref(null)
+const digits = ref('')
+const imageInput = ref(null)
+const cooldown = ref(0)
+const retryLabel = computed(() => Math.floor(cooldown.value / 60) + ':' + String(cooldown.value % 60).padStart(2, '0'))
+let timer
 
-      try {
-        await loginApi(loginForm.value)
-        router.push('/')
-      } catch (error) {
-        errorMsg.value = error.message || '登录失败，请检查用户名、密码和验证码'
-      } finally {
-        loading.value = false
+function lock(seconds) {
+  const until = Date.now() + seconds * 1000
+  digits.value = errorMsg.value = ''
+  challenge.value = null
+  cooldown.value = seconds
+  clearInterval(timer)
+  timer = setInterval(() => {
+    cooldown.value = Math.max(0, Math.ceil((until - Date.now()) / 1000))
+    if (!cooldown.value) {
+      clearInterval(timer)
+      refresh()
+    }
+  }, 1000)
+}
+
+const controller = new AbortController()
+onUnmounted(() => {
+  clearInterval(timer)
+  controller.abort()
+})
+const get = path => fetch('/api/auth/' + path, { cache: 'no-store', signal: controller.signal })
+
+async function refresh(keepError = false) {
+  if (fetching.value || cooldown.value || legacy.value) return
+  fetching.value = true
+  challenge.value = null
+  digits.value = ''
+  if (keepError !== true) errorMsg.value = ''
+  try {
+    // 只有明确未启用统一认证时才沿用旧版后台。网络异常保留重试入口。
+    if (!identity.value) {
+      const options = await get('options')
+      if (options.status === 404) {
+        legacy.value = true
+        return
       }
+      if (!options.ok) throw new Error('认证服务不可用，请重试')
+      const data = await options.json()
+      if (!data.issuer) throw new Error('无法获取登录配置，请重试')
+      identity.value = data.issuer + '/account?admin=1'
     }
+    const response = await get('login/captcha')
+    const data = await response.json()
+    if (response.status === 429 && data.retryAfter > 0) return lock(Number(data.retryAfter))
+    if (!response.ok || !data.id || !data.image) throw new Error(data.message || '图形验证码加载失败，请重试')
+    challenge.value = data
+  } catch (error) {
+    errorMsg.value = error.message || '图形验证码加载失败，请重试'
+  } finally {
+    fetching.value = false
+  }
+}
+onMounted(() => refresh())
 
-    return {
-      loading,
-      errorMsg,
-      loginForm,
-      handleLogin,
+function back(afterSetup = false) {
+  second.value = false
+  setup.value = null
+  saved.value = afterSetup
+  refresh()
+}
+function finish(current, recovery) {
+  if (recovery) {
+    location.assign(new URL('/account?recovered=1', identity.value).href)
+    return
+  }
+  router.push('/')
+}
+
+async function handleLogin() {
+  if (loading.value || fetching.value || cooldown.value) return
+  if (!legacy.value && (!challenge.value || digits.value.length !== 4)) {
+    errorMsg.value = '请输入 4 位数字图形验证码'
+    imageInput.value?.focus()
+    return
+  }
+  loading.value = true
+  errorMsg.value = ''
+  try {
+    saved.value = false
+    if (!legacy.value) {
+      const result = await api('login/admin', {
+        username: loginForm.username, password: loginForm.password, captchaId: challenge.value.id, captcha: digits.value,
+      })
+      if (!['mfa', 'enroll'].includes(result.next)) throw Error('未能进入二次验证，请重试')
+      setup.value = result.setup || null
+      loginForm.password = digits.value = ''
+      challenge.value = null
+      second.value = true
+      return
     }
-  },
+    await loginApi({ ...loginForm })
+    await stage.value?.celebrate()
+    if (!controller.signal.aborted) await router.push('/')
+  } catch (error) {
+    if (controller.signal.aborted) return
+    loginForm.code = ''
+    if (error.retryAfter > 0) return lock(error.retryAfter)
+    errorMsg.value = error.response?.data?.message || error.message || '登录失败，请检查账号、密码和验证码'
+    await refresh(true)
+  } finally {
+    loading.value = false
+    if (errorMsg.value && challenge.value) nextTick(() => imageInput.value?.focus())
+  }
 }
 </script>
-
-<style scoped>
-.login-container {
-  display: grid;
-  place-items: center;
-  min-height: calc(100svh - 70px);
-  padding: 24px 18px clamp(24px, 6vh, 64px);
-}
-.login-box {
-  width: min(100%, 420px);
-  text-align: center;
-}
-h2 {
-  font: 700 43px/1.2 var(--serif);
-  letter-spacing: 0.03em;
-  margin: 16px 0 32px;
-}
-h2 span {
-  position: relative;
-  isolation: isolate;
-}
-h2 span::before {
-  content: '';
-  position: absolute;
-  bottom: 4px;
-  left: -3px;
-  right: -5px;
-  height: 11px;
-  transform: rotate(-4deg);
-  background: var(--spot);
-  z-index: -1;
-  clip-path: polygon(2% 13%, 100% 0, 96% 90%, 0 100%);
-}
-:global(html.dark .login-box h2 span::before) {
-  opacity: 0.56;
-}
-.el-form {
-  background: var(--base);
-  border: 1px solid var(--rule);
-  border-radius: 16px;
-  padding: clamp(20px, 4vw, 34px);
-  text-align: left;
-}
-:deep(.el-input__wrapper) {
-  min-height: 44px;
-  padding: 0 13px;
-}
-:deep(.el-form-item__label) {
-  margin-bottom: 6px;
-  font-weight: 500;
-}
-.submit-btn {
-  width: 100%;
-  height: 44px;
-  margin-top: 6px;
-  border-radius: 24px;
-  font-size: 15px;
-}
-.error-msg {
-  color: var(--el-color-danger);
-  margin: 14px 0;
-  font-size: 14px;
-}
-.login-box::after {
-  content: '';
-  display: block;
-  margin: 30px 0 0;
-  height: 13px;
-  border-block: 1px solid var(--thin);
-  background: repeating-linear-gradient(-45deg, transparent 0 5px, var(--thin) 5px 6px);
-}
-</style>

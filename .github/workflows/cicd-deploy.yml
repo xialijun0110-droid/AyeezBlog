@@ -2,10 +2,11 @@ name: CI/CD Deploy (Single Production)
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - "AyeezBlog-Backend/**"
       - "AyeezBlog-Frontend/**"
+      - "AyeezBlog-AuthUI/**"
       - "AyeezBlog-AdminPanel/**"
       - "deploy/**"
       - ".github/scripts/deploy-production.sh"
@@ -30,7 +31,7 @@ concurrency:
 
 jobs:
   plan:
-    if: github.ref == 'refs/heads/master'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       backend: ${{ steps.scope.outputs.backend }}
@@ -53,10 +54,12 @@ jobs:
               - '.github/workflows/cicd-deploy.yml'
             frontend:
               - 'AyeezBlog-Frontend/**'
+              - 'AyeezBlog-AuthUI/**'
               - '.github/scripts/deploy-production.sh'
               - '.github/workflows/cicd-deploy.yml'
             adminpanel:
               - 'AyeezBlog-AdminPanel/**'
+              - 'AyeezBlog-AuthUI/**'
               - '.github/scripts/deploy-production.sh'
               - '.github/workflows/cicd-deploy.yml'
             runtime:
@@ -126,6 +129,16 @@ jobs:
           ADMINPANEL: ${{ needs.plan.outputs.adminpanel }}
           RUNTIME: ${{ needs.plan.outputs.runtime }}
         run: |
+          # 未初始化服务器时，推送仍可验证构建，手动发布则明确报错。
+          if [[ -z "$SERVER_HOST" || -z "$SERVER_USER" || -z "$SERVER_SSH_KEY" || -z "$SERVER_KNOWN_HOSTS" ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == "push" && -z "$SERVER_HOST$SERVER_USER$SERVER_SSH_KEY$SERVER_KNOWN_HOSTS" ]]; then
+              echo "::notice::服务器尚未绑定，本次仅构建，未发布。"
+              echo "服务器尚未绑定，本次仅构建，未发布。" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "::error::请在 production 环境配置 SERVER_HOST、SERVER_USER、SERVER_SSH_KEY 和 SERVER_KNOWN_HOSTS。"
+            exit 1
+          fi
           for kind in backend frontend adminpanel runtime; do
             flag=${kind^^}
             if [[ "${!flag}" == true ]]; then

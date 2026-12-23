@@ -3,6 +3,7 @@ WORKDIR /ui
 COPY AyeezBlog-Frontend/package*.json front/
 COPY AyeezBlog-AdminPanel/package*.json admin/
 RUN npm ci --prefix front --no-fund --no-audit && npm ci --prefix admin --no-fund --no-audit
+COPY AyeezBlog-AuthUI/ AyeezBlog-AuthUI/
 COPY AyeezBlog-Frontend/ front/
 COPY AyeezBlog-AdminPanel/ admin/
 RUN npm run build --prefix front && npm run build --prefix admin

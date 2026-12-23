@@ -25,6 +25,13 @@ const primary = computed(() =>
 )
 const more = computed(() => site.menu.filter((key) => !primary.value.includes(key) && labels[key]))
 const menu = ref(null)
+const identityEnabled = ref(false)
+onMounted(async () => {
+  try {
+    const res = await fetch('/api/auth/options')
+    identityEnabled.value = res.ok && Boolean((await res.json()).issuer)
+  } catch { /* 认证服务离线时仍允许阅读 */ }
+})
 const route = useRoute()
 function close(event) {
   if (menu.value && !menu.value.contains(event?.target)) menu.value.open = false
@@ -39,12 +46,18 @@ onBeforeUnmount(() => document.removeEventListener('click', close))
 
 <template>
   <header class="blog-header" @keydown.esc="close()">
-    <div class="bar">
+    <div class="bar" :class="{ 'support-bar': route.name === 'support', 'account-bar': route.name === 'Account' }">
       <router-link to="/" class="brand" :aria-label="site.name + ' 首页'">
         <img :src="site.logo || '/mark.svg'" alt="" width="36" height="36" />
         <span>{{ site.name.replace(' · ', ' ') }}</span>
       </router-link>
-      <ImageTrail v-if="route.name === 'Home' && sectionEnabled('trail')" />
+      <ImageTrail v-if="['Home', 'support'].includes(route.name) && sectionEnabled('trail')" />
+      <span v-if="route.name === 'support'" class="trail-hint" aria-hidden="true">
+        <svg viewBox="0 0 44 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="M42 5C35 16 17 16 20 6C23 -2 36 9 24 14Q18 17 3 15M7 11L2 15L7 20" />
+        </svg>
+        Magic Click!
+      </span>
       <nav aria-label="博客导航">
         <router-link to="/">首页</router-link>
         <router-link v-if="site.menu.includes('open-source')" to="/open-source">开源</router-link>
@@ -56,9 +69,15 @@ onBeforeUnmount(() => document.removeEventListener('click', close))
           >{{ labels[key] }}</router-link
         >
         <router-link v-if="site.menu.includes('support-me')" class="support-link" to="/support-me">支持</router-link>
-        <details v-if="more.length || site.menu.includes('support-me')" ref="menu" :class="{ 'support-only': !more.length }">
+        <details v-if="route.name === 'Account' || identityEnabled || more.length || site.menu.includes('support-me')" ref="menu" :class="{ 'support-only': !identityEnabled && !more.length }">
           <summary aria-label="更多导航" title="更多导航">•••</summary>
           <div class="extra">
+            <template v-if="route.name === 'Account'">
+              <router-link class="compact-link" to="/" @click="close">首页</router-link>
+              <router-link v-if="site.menu.includes('open-source')" class="compact-link" to="/open-source" @click="close">开源</router-link>
+              <router-link v-for="key in primary" :key="key" class="compact-link" :to="'/' + key" @click="close">{{ labels[key] }}</router-link>
+            </template>
+            <router-link v-if="identityEnabled" to="/account" @click="close()">登录与账号</router-link>
             <router-link v-if="site.menu.includes('support-me')" class="mobile-support" to="/support-me" @click="close()">支持作者</router-link>
             <router-link v-for="key in more" :key="key" :to="'/' + key" @click="close()">{{
               labels[key]
@@ -107,6 +126,29 @@ nav {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+.support-bar:has(.trail-switch) .brand span,
+.trail-hint {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .support-bar :deep(.trail-switch) {
+    margin-right: 0;
+  }
+  .trail-switch + .trail-hint {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin: 0 auto 4px -7px;
+    font: 19px/1 'Bradley Hand', 'Segoe Print', cursive;
+    transform: rotate(-4deg);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .trail-hint svg {
+    width: 37px;
+    color: var(--spot);
+  }
 }
 .brand img {
   border-radius: 50%;
@@ -197,11 +239,13 @@ summary::-webkit-details-marker {
     font-size: 12px;
   }
 }
-.extra .mobile-support { display: none; }
+.extra .mobile-support, .extra .compact-link { display: none; }
 @media (min-width:681px) { .support-only { display:none; } }
 @media (max-width: 680px) {
   .support-link { display: none; }
-  .extra .mobile-support { display: flex; }
+  .extra .mobile-support, .extra .compact-link { display: flex; }
+  .account-bar nav > a { display: none; }
+  .account-bar .brand span { display: block; }
   .brand span { display: none; }
 }
 @media (max-width: 365px) {
