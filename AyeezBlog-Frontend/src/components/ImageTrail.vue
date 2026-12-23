@@ -1,4 +1,5 @@
 <script setup>
+import { settings, saveSettings } from '../center/member'
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { marks } from '@/assets/portfolioMarks'
 
@@ -24,6 +25,7 @@ function cycle() {
   mode.value = choices[(choices.indexOf(mode.value) + 1) % choices.length]
   try {
     localStorage.setItem(key, mode.value)
+    saveSettings({trail:mode.value}).catch(e => window.alert(e.message))
   } catch { /* 禁用本地存储时只在当前页面生效 */ }
 }
 
@@ -73,8 +75,9 @@ function render() {
 function syncMedia() {
   available.value = media.matches
 }
-watch([mode, available], (_, __, onCleanup) => {
-  if (!available.value || !icons.value.length) return
+watch(() => settings.value.trail, trail => { if (choices.includes(trail)) mode.value=trail })
+watch([mode, available, () => settings.value.motion], (_, __, onCleanup) => {
+  if (!available.value || !icons.value.length || ['off','reduced'].includes(settings.value.motion)) return
   window.addEventListener('pointermove', move, { passive: true })
   window.addEventListener('blur', reset)
   onCleanup(() => {
@@ -86,7 +89,7 @@ watch([mode, available], (_, __, onCleanup) => {
 
 onMounted(() => {
   try {
-    const saved = localStorage.getItem(key)
+    const saved = settings.value.trail || localStorage.getItem(key)
     if (choices.includes(saved)) mode.value = saved
   } catch { /* 使用默认模式 */ }
   media.addEventListener('change', syncMedia)

@@ -113,8 +113,10 @@
         <hr v-if="post.id" />
 
         <!-- 正文 -->
+        <ReaderTools v-if="post.id && !post.editing" :key="post.id" :id="String(post.id)" />
         <div v-if="post.id" class="post-content" v-html="renderedMarkdown"></div>
 
+        <div id="member-discussion"></div>
         <ReadingLinks v-if="post.id && !post.editing" :id="post.id" />
         <!-- 文章评论区域（Twikoo） -->
         <section v-show="post.id && commentsEnabled" id="comments" class="post-comments">
@@ -196,6 +198,7 @@
 </template>
 
 <script>
+import ReaderTools from '@/center/ReaderTools.vue';
 import ReadingLinks from '@/components/ReadingLinks.vue';
 import { names } from '@/utils/publications';
 import { site, trackReading } from '../studio';
@@ -230,7 +233,7 @@ async function loadMath(content) {
 
 export default {
   name: 'PostDetail',
-  components: { ReadingLinks },
+  components: { ReadingLinks, ReaderTools },
   props: ['id'],
   data() {
     return {
@@ -1144,6 +1147,9 @@ export default {
 
 /* 正文基础样式 */
 .post-content {
+  /* 阅读偏好只调整正文行宽，文章卡片和目录保持对齐。 */
+  max-width: var(--user-width, 760px);
+  margin-inline: auto;
   line-height: 1.95;
   font-size: 16px;
 }

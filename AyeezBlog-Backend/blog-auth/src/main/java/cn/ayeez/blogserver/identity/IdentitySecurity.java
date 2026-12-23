@@ -44,7 +44,20 @@ class IdentitySecurity {
 
     @Bean RegisteredClientRepository clients(){return new JdbcRegisteredClientRepository(p.db);}
     @Bean OAuth2AuthorizationService grants(RegisteredClientRepository clients){
-        return new JdbcOAuth2AuthorizationService(p.db,clients);
+        return new JdbcOAuth2AuthorizationService(p.db,clients) {
+            @Override public void save(OAuth2Authorization grant) {
+                super.save(grant);
+                if(grant.getAccessToken()!=null) notifyOwner(grant);
+            }
+            @Override public void remove(OAuth2Authorization grant) {
+                super.remove(grant);
+                if(grant.getAccessToken()!=null) notifyOwner(grant);
+            }
+            private void notifyOwner(OAuth2Authorization grant) {
+                String owner=grant.getPrincipalName();
+                if(owner.matches("[1-9][0-9]{0,17}")) p.inboxChanged(Long.parseLong(owner));
+            }
+        };
     }
     @Bean OAuth2AuthorizationConsentService consents(RegisteredClientRepository clients){
         return new JdbcOAuth2AuthorizationConsentService(p.db,clients);

@@ -15,34 +15,52 @@ function spiral(count) {
   return points
 }
 
-export function mountGalaxy(canvas) {
+export function mountGalaxy(canvas, createScene, inCenter = () => false) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const stars = Array.from({ length: 95 }, () => [Math.random(), Math.random(), Math.random()])
-  const layers = [spiral(8000), spiral(5400), spiral(3200)]
+  const stars = createScene ? [] : Array.from({ length: 95 }, () => [Math.random(), Math.random(), Math.random()])
+  const scene = createScene?.()
+  const pointer = { active: false, x: 0, y: 0 }
+  const layers = scene ? [] : [spiral(8000), spiral(5400), spiral(3200)]
   const root = document.documentElement
-  let width, height, frame, last, dark, burst
+  let width, height, frame, last, dark, burst, still, density
+  let quality = 1, sampleStart = 0, samples = 0
   let x = 0, y = 0, tx = 0, ty = 0, angle = 0
   function resize() {
-    width = canvas.clientWidth
-    height = canvas.clientHeight
-    const dpi = Math.min(2, devicePixelRatio, 2400 / Math.max(width, height))
+    const w = canvas.clientWidth, h = canvas.clientHeight
+    const dpi = Math.min(scene ? 1.5 : 2, devicePixelRatio, (scene ? 1920 : 2400) / Math.max(w, h))
+    if (width === w && height === h && density === dpi) return
+    width = w
+    height = h
+    density = dpi
     canvas.width = width * dpi
     canvas.height = height * dpi
     ctx.scale(dpi, dpi)
     redraw()
   }
   function follow(event) {
-    if (reduced.matches) return
+    if (still || (scene && event.pointerType === 'touch')) return
+    if (scene) {
+      const bounds = canvas.getBoundingClientRect()
+      pointer.x = event.clientX - bounds.left
+      pointer.y = event.clientY - bounds.top
+      pointer.active = pointer.y > 0 && pointer.y < height && !event.target.closest?.('.auth-panel, .member-space')
+      if (!pointer.active) return reset()
+    }
     tx = (event.clientX / innerWidth - .5) * 42
     ty = (event.clientY / innerHeight - .5) * 22
   }
   function reset() {
+    pointer.active = false
     tx = ty = 0
   }
   function paint(time) {
     ctx.clearRect(0, 0, width, height)
+    if (scene) {
+      scene(ctx, { width, height, x, y, angle, dark, pointer, reduced: still, quality, quiet: inCenter() })
+      return
+    }
     const mobile = width < 620
     const radius = Math.min(width * (mobile ? .81 : .62), height * 1.3)
     const cx = width / 2 + x
@@ -87,10 +105,23 @@ export function mountGalaxy(canvas) {
     ctx.globalAlpha = 1
   }
   function animate(time) {
-    if (time - last >= (burst ? 14 : 32)) {
-      angle += Math.min(time - last, 60) * .000045
-      x += (tx - x) * .13
-      y += (ty - y) * .13
+    const elapsed = time - last
+    // 前台按刷新节奏绘制，使用真实时间平滑视差，避免高刷屏上运动加速。
+    const quiet = scene && inCenter()
+    const intervalMs = scene ? (quiet ? 32 : 0) : (burst ? 14 : 32)
+    if (elapsed >= intervalMs) {
+      const dt = Math.max(0, Math.min(elapsed, 60))
+      const ease = scene ? 1 - Math.exp(-dt / 210) : .13
+      angle += dt * .000045 * (quiet ? .35 : 1)
+      x += (tx - x) * ease
+      y += (ty - y) * ease
+      if (scene && !quiet && !burst && ++samples === 60) {
+        const interval = (time - sampleStart) / samples
+        if (interval > 21) quality = Math.max(.55, quality - .15)
+        else if (interval < 18) quality = Math.min(1, quality + .05)
+        samples = 0
+        sampleStart = time
+      }
       paint(time)
       last = time
     }
@@ -99,16 +130,21 @@ export function mountGalaxy(canvas) {
   function redraw() {
     cancelAnimationFrame(frame)
     if (document.hidden) return
-    if (reduced.matches) x = y = tx = ty = 0
+    still = reduced.matches || (scene && ['off', 'reduced'].includes(root.dataset.motion))
+    if (still) {
+      reset()
+      x = y = 0
+    }
     dark = root.classList.contains('dark')
-    last = performance.now()
+    samples = 0
+    sampleStart = last = performance.now()
     paint(last)
-    if (!reduced.matches) frame = requestAnimationFrame(animate)
+    if (!still) frame = requestAnimationFrame(animate)
   }
   const resizeObserver = new ResizeObserver(resize)
   const themeObserver = new MutationObserver(redraw)
   resizeObserver.observe(canvas)
-  themeObserver.observe(root, { attributes: true, attributeFilter: ['class'] })
+  themeObserver.observe(root, { attributes: true, attributeFilter: scene ? ['class', 'data-motion'] : ['class'] })
   document.addEventListener('visibilitychange', redraw)
   window.addEventListener('pointermove', follow, { passive: true })
   document.addEventListener('pointerleave', reset)
@@ -117,7 +153,8 @@ export function mountGalaxy(canvas) {
   resize()
   return {
     async celebrate() {
-      if (document.hidden || reduced.matches) return
+      if (document.hidden || still) return
+      if (scene) canvas.animate([{ opacity: 1 }, { opacity: .55 }], { duration: 620, easing: 'ease-in-out' })
       burst = performance.now()
       await new Promise(resolve => setTimeout(resolve, 620))
       burst = 0

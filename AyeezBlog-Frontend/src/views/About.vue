@@ -91,9 +91,7 @@ export default {
   data() {
     return {
       avatarUrl: this.$site.logo || '/mark.svg',
-      titleText: this.$site.owner || this.$site.name,
       subtitleText: this.$site.name,
-      tags: this.$site.skills?.split(/[,，、]/).filter(Boolean) || [],
 
       // 技术栈图标：本地 assets/imgs/icon
       techIconFiles: [
@@ -125,7 +123,12 @@ export default {
       animeGridGap: 6,
     };
   },
+  watch: {
+    titleText() { this.initAnimatedTitles() }
+  },
   computed: {
+    titleText() { return this.$site.owner || this.$site.name },
+    tags() { return this.$site.skills?.split(/[,，、]/).filter(Boolean) || [] },
     techIcons() {
       return (this.techIconFiles || [])
         .filter(file => this.$site.skills?.toLowerCase().includes(file.split('-')[0].split('.')[0]))

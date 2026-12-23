@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import AuthField from './AuthField.vue'
 
-defineProps({ setup: { type: Object, required: true }, busy: Boolean })
+defineProps({ setup: { type: Object, required: true }, busy: Boolean, showCount: Boolean })
 const emit = defineEmits(['confirm'])
 const digits = ref('')
 function confirm() {
@@ -26,6 +26,7 @@ function confirm() {
       </details>
     </div>
     <p><b>2</b> 请输入 XIA 下的 6 位动态码，5 分钟内完成绑定。</p>
+    <small v-if="showCount" class="count">{{ digits.length }} / 6</small>
     <AuthField id="setup-digits" label="新验证器动态码" icon="key" v-model.trim="digits"
       inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6}" maxlength="6" />
     <button class="cta" :disabled="busy">{{ busy ? '验证中…' : '确认绑定' }}</button>
@@ -33,6 +34,7 @@ function confirm() {
 </template>
 
 <style scoped>
+.count { justify-self: end; margin-bottom: -10px; font-variant-numeric: tabular-nums; }
 .factor-setup { display: grid; gap: 16px; grid-template-columns: minmax(0,1fr); font-size: 14px; line-height: 1.6; }
 p { margin: 0; }
 b { display:inline-grid; place-items:center; width:21px; height:21px; border-radius:50%; background:var(--spot); color:#191918; }

@@ -18,12 +18,15 @@
           {{ loading ? '登录中...' : '登录' }}
         </button>
       </form>
+      <button v-if="!legacy" class="provider" type="button" :disabled="!identity" @click="handleLogin(true)">使用通行密钥</button>
     </fieldset>
     <div v-if="identity" class="alternate"><a :href="identity">使用 XIA 统一登录 ↗</a></div>
   </AuthStage>
 </template>
 
 <script setup>
+import { passkey } from '../../../AyeezBlog-AuthUI/passkey.js'
+
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { loginApi } from '@/api/index'
@@ -120,9 +123,9 @@ function finish(current, recovery) {
   router.push('/')
 }
 
-async function handleLogin() {
-  if (loading.value || fetching.value || cooldown.value) return
-  if (!legacy.value && (!challenge.value || digits.value.length !== 4)) {
+async function handleLogin(key = false) {
+  if (loading.value || (key !== true && (fetching.value || cooldown.value))) return
+  if (key !== true && !legacy.value && (!challenge.value || digits.value.length !== 4)) {
     errorMsg.value = '请输入 4 位数字图形验证码'
     imageInput.value?.focus()
     return
@@ -132,7 +135,9 @@ async function handleLogin() {
   try {
     saved.value = false
     if (!legacy.value) {
-      const result = await api('login/admin', {
+      const result = key === true
+        ? await passkey('login', { admin: '1' })
+        : await api('login/admin', {
         username: loginForm.username, password: loginForm.password, captchaId: challenge.value.id, captcha: digits.value,
       })
       if (!['mfa', 'enroll'].includes(result.next)) throw Error('未能进入二次验证，请重试')
@@ -147,13 +152,17 @@ async function handleLogin() {
     if (!controller.signal.aborted) await router.push('/')
   } catch (error) {
     if (controller.signal.aborted) return
+    if (key === true) {
+      errorMsg.value = error.message || '通行密钥登录失败，请重试'
+      return
+    }
     loginForm.code = ''
     if (error.retryAfter > 0) return lock(error.retryAfter)
     errorMsg.value = error.response?.data?.message || error.message || '登录失败，请检查账号、密码和验证码'
     await refresh(true)
   } finally {
     loading.value = false
-    if (errorMsg.value && challenge.value) nextTick(() => imageInput.value?.focus())
+    if (key !== true && errorMsg.value && challenge.value) nextTick(() => imageInput.value?.focus())
   }
 }
 </script>

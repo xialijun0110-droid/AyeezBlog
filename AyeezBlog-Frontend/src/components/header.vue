@@ -1,4 +1,6 @@
 <script setup>
+import AccountMenu from '../center/AccountMenu.vue'
+import { member } from '../center/member'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { site, sectionEnabled } from '../studio'
@@ -77,7 +79,7 @@ onBeforeUnmount(() => document.removeEventListener('click', close))
               <router-link v-if="site.menu.includes('open-source')" class="compact-link" to="/open-source" @click="close">开源</router-link>
               <router-link v-for="key in primary" :key="key" class="compact-link" :to="'/' + key" @click="close">{{ labels[key] }}</router-link>
             </template>
-            <router-link v-if="identityEnabled" to="/account" @click="close()">登录与账号</router-link>
+            <router-link v-if="identityEnabled && !member" to="/account" @click="close()">登录与账号</router-link>
             <router-link v-if="site.menu.includes('support-me')" class="mobile-support" to="/support-me" @click="close()">支持作者</router-link>
             <router-link v-for="key in more" :key="key" :to="'/' + key" @click="close()">{{
               labels[key]
@@ -85,6 +87,7 @@ onBeforeUnmount(() => document.removeEventListener('click', close))
           </div>
         </details>
         <ThemeSwitch />
+        <AccountMenu v-if="identityEnabled" />
       </nav>
     </div>
   </header>
@@ -251,5 +254,9 @@ summary::-webkit-details-marker {
 @media (max-width: 365px) {
   nav { gap: 8px; }
   .bar { gap: 6px; width: 96%; }
+}
+@media(max-width: 760px) {
+  .bar:has(.member-menu) .brand span, .bar:has(.member-menu) .trail-hint { display:none }
+  .bar:has(.member-menu) nav {gap:10px}
 }
 </style>

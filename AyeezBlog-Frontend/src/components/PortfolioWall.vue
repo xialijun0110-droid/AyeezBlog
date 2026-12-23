@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { settings } from '../center/member'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { site, sectionEnabled } from '../studio'
 import { fetchTwikooComments, getTwikooEnvId, htmlToText } from '@/utils/twikoo'
 import { skillColumns, splitGuestbook, displayDate } from '@/utils/portfolio'
@@ -9,6 +10,9 @@ import { marks } from '../assets/portfolioMarks'
 const wall = ref()
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 const paused = ref(reduced.matches)
+watch(() => settings.value.motion, value => {
+  paused.value = reduced.matches || ['reduced', 'off'].includes(value)
+}, { immediate: true })
 const hidden = ref(false)
 const logoHover = ref(false)
 const step = ref(0)
@@ -45,7 +49,7 @@ async function loadNotes() {
   }
 }
 function motionChanged(event) {
-  paused.value = event.matches
+  paused.value = event.matches || ['reduced', 'off'].includes(settings.value.motion)
 }
 onMounted(() => {
   loadNotes()

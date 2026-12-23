@@ -2,6 +2,7 @@ package cn.ayeez.blogserver.identity;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
@@ -39,9 +40,17 @@ class AuthPolicy {
     @Value("${xia.auth.brevo-key:}") String mailKey;
     @Value("${xia.auth.sender:}") String sender;
 
-    AuthPolicy(JdbcTemplate db, @Value("${xia.auth.issuer}") String issuer,
+    private final ApplicationEventPublisher events;
+    // uid=0 表示公共消息，个人消息只通知对应用户。
+    record InboxChanged(long uid) {}
+    void inboxChanged(long uid) {
+        events.publishEvent(new InboxChanged(uid));
+    }
+
+    AuthPolicy(JdbcTemplate db, ApplicationEventPublisher events, @Value("${xia.auth.issuer}") String issuer,
                @Value("${xia.auth.master-key}") String master) {
         this.db = db;
+        this.events = events;
         this.issuer = issuer;
         local = issuer.matches("http://(localhost|127[.]0[.]0[.]1):[0-9]+");
         var uri = URI.create(issuer);
@@ -111,6 +120,7 @@ class AuthPolicy {
     void audit(Long uid,String action,HttpServletRequest request) {
         db.update("insert into auth_event(uid,action,source,device) values(?,?,?,?)",
                 uid,action,request.getRemoteAddr(),agent(request));
+        if(uid!=null && uid>0 && !action.startsWith("attempt:")) inboxChanged(uid);
     }
     String ticket(String purpose,String subject,String proof,int ttl) {
         String raw=random();

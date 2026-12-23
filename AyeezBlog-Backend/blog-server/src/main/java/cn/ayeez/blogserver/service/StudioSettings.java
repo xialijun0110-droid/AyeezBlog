@@ -24,7 +24,7 @@ public class StudioSettings {
             skills = clean(skills, 500);
             experience = clean(experience, 5000);
             cases = clean(cases, 5000);
-            if (name.isBlank() || (!logo.isEmpty() && !logo.matches("https://[^\\s]+"))
+            if (name.isBlank() || (!logo.isEmpty() && !MediaStore.managed(logo) && !logo.matches("https://[^\\s]+"))
                     || !github.matches("[a-zA-Z0-9-]*") || accent == null || !accent.matches("#[a-fA-F0-9]{6}")
                     || menu == null || !MENUS.containsAll(menu)) {
                 throw new IllegalArgumentException("请检查站点名称、菜单、GitHub 用户名、主题色和 HTTPS 图标地址");

@@ -45,6 +45,14 @@ server {
         proxy_pass http://ayeezblog-backend:8080;
     }
 
+    # 仅放行消息列表和同源事件流，其他认证路径仍沿用原有访问边界。
+    location ~ ^/api/auth/center/messages(/stream)?$ {
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_buffering off;
+        proxy_read_timeout 90s;
+        proxy_pass http://ayeezblog-backend:8080;
+    }
+
     location /api/ { return 404; }
     location /assets/ { try_files $uri =404; }
     location / { try_files $uri $uri/ /index.html; }

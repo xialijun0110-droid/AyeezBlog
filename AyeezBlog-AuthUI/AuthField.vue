@@ -1,8 +1,9 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref, useAttrs, watchEffect } from 'vue'
 
 defineOptions({ inheritAttrs: false })
-defineProps({
+const props = defineProps({
+  showCount: Boolean,
   id: { type: String, required: true },
   label: { type: String, required: true },
   icon: { type: String, required: true },
@@ -19,6 +20,15 @@ const paths = {
 const model = defineModel({ type: String, required: true })
 const input = ref(null)
 const visible = ref(false)
+const attrs = useAttrs()
+const bytes = computed(() => props.showCount && props.type === 'password'
+  ? new TextEncoder().encode(model.value).length : 0)
+const over = computed(() => bytes.value > Number(attrs.maxlength))
+watchEffect(() => {
+  if (props.showCount && props.type === 'password') {
+    input.value?.setCustomValidity(over.value ? '密码不能超过 ' + attrs.maxlength + ' 字节' : '')
+  }
+})
 defineExpose({ focus: () => input.value?.focus(), reportValidity: () => input.value?.reportValidity() })
 </script>
 
@@ -28,6 +38,10 @@ defineExpose({ focus: () => input.value?.focus(), reportValidity: () => input.va
       :placeholder="hint || ' '" />
     <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path :d="paths[icon]" /></svg>
     <label :for="id">{{ label }}</label>
+    <span v-if="showCount && $attrs.maxlength" class="field-count" :class="{ over }">
+      <template v-if="type === 'password'">{{ model.length }} 字符 · {{ bytes }} / {{ $attrs.maxlength }} 字节</template>
+      <template v-else>{{ model.length }} / {{ $attrs.maxlength }}</template>
+    </span>
     <button v-if="type === 'password'" type="button" :aria-label="visible ? '隐藏密码' : '显示密码'"
       @click="visible = !visible">
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -60,6 +74,22 @@ defineExpose({ focus: () => input.value?.focus(), reportValidity: () => input.va
   transition: border-color .18s;
   outline: none;
 }
+.field-count {
+  position: absolute;
+  right: 10px;
+  top: 0;
+  transform: translateY(-50%);
+  border-radius: 8px;
+  padding: 0 5px;
+  font: 11px/16px system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--quiet);
+  background: var(--base);
+  pointer-events: none;
+}
+.field-count.over { color: var(--danger); }
+#verify-image ~ .field-count, #auth-code ~ .field-count { right: 5px; }
+#auth-totp ~ .field-count { top: 100%; }
 .secret input { padding-right: 44px; }
 input::placeholder { color: transparent; font-size: 13px; }
 input:focus::placeholder { color: var(--quiet); }

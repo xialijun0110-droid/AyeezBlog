@@ -1,6 +1,8 @@
 package cn.ayeez.blogserver.service.impl;
 
 import cn.ayeez.blogcommon.util.AbbrlinkUtil;
+import cn.ayeez.blogserver.identity.MemberWriting;
+import org.springframework.beans.factory.ObjectProvider;
 import cn.ayeez.blogpojo.dto.request.PostBody;
 import cn.ayeez.blogpojo.dto.request.PostQueryParam;
 import cn.ayeez.blogpojo.dto.response.PageResult;
@@ -30,6 +32,7 @@ import java.util.Set;
 public class PostServiceImpl implements PostService {
 
     private final PostMapper postMapper;
+    private final ObjectProvider<MemberWriting> memberWriting;
     private final TaxonomyService taxonomyService;
     private final BlogPostTagMapper blogPostTagMapper;
     private final ArticleSummaryAiService articleSummaryAiService;
@@ -121,6 +124,7 @@ public class PostServiceImpl implements PostService {
 
         // 3. 处理标签：创建不存在的标签，并写入 blog_post_tag 关联表
         syncPostTags(postBody.getId(), postBody.getTags());
+        memberWriting.ifAvailable(MemberWriting::record);
         log.info("添加文章成功，id：{}", postBody.getId());
     }
 
@@ -167,6 +171,7 @@ public class PostServiceImpl implements PostService {
 
         // 3. 同步标签关联
         syncPostTags(postBody.getId(), postBody.getTags());
+        memberWriting.ifAvailable(MemberWriting::record);
     }
 
     /**
@@ -180,6 +185,7 @@ public class PostServiceImpl implements PostService {
         // 标签关联和文章一起回滚，兼容未配置级联删除的旧库。
         blogPostTagMapper.deleteByPostId(id);
         postMapper.delete(id);
+        memberWriting.ifAvailable(MemberWriting::postsChanged);
     }
 
     /**

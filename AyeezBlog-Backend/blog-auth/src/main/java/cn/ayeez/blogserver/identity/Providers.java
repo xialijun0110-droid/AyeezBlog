@@ -55,7 +55,7 @@ class Providers {
             var a=sessions.user(r);
             sessions.recent(r);
             target=""+a.id();
-        } else {
+        } else if (!("github".equals(name) && "login".equals(b.get("intent")))) {
             images.verify(ImageCaptcha.Purpose.LOGIN, b, r.getRemoteAddr());
         }
         r.getSession().setAttribute("xia-link",p.ticket("oauth",target,name,300));

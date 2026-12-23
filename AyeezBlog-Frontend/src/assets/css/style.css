@@ -1,4 +1,5 @@
 :root {
+  --page-gutter: 16px;
   color-scheme: light;
   --paper: #faf9f7;
   --ink: #191918;
@@ -105,6 +106,9 @@ button:disabled {
   margin-inline: auto;
   min-width: 0;
 }
+.app-root .app-main > .xia-auth {
+  padding-inline: var(--page-gutter);
+}
 .app-root .app-main :is(.archive-header, .comments-header, .talks-header, .links-header, .albums-header) {
   text-align: center;
   margin: 20px 0 0;
@@ -156,4 +160,19 @@ button:disabled {
   background: var(--ink);
   color: var(--base);
   border-color: var(--ink);
+}
+
+.page-width {
+  width: min(992px, 100% - 2 * var(--page-gutter));
+  margin-inline: auto;
+  min-width: 0;
+}
+
+.input-count {
+  align-self: center;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--quiet);
 }

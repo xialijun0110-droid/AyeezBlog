@@ -1,4 +1,6 @@
 <script setup>
+import { watch } from 'vue'
+import { saveSettings, settings } from '../center/member'
 import { ref, onBeforeUnmount, watchEffect } from 'vue'
 
 const system = window.matchMedia('(prefers-color-scheme: dark)')
@@ -6,6 +8,12 @@ const storageKey = 'xia-appearance'
 const choice = ref(localStorage.getItem(storageKey))
 const dark = ref(choice.value ? choice.value === 'dark' : system.matches)
 
+watch(() => settings.value.theme, theme => {
+  if (theme) {
+    choice.value = theme === 'system' ? null : theme
+    dark.value = choice.value ? theme === 'dark' : system.matches
+  }
+}, { immediate: true })
 function followSystem() {
   if (!choice.value) dark.value = system.matches
 }
@@ -13,6 +21,7 @@ function toggle() {
   dark.value = !dark.value
   choice.value = dark.value ? 'dark' : 'light'
   localStorage.setItem(storageKey, choice.value)
+  saveSettings({theme: choice.value}).catch(e => window.alert(e.message))
 }
 system.addEventListener('change', followSystem)
 onBeforeUnmount(() => system.removeEventListener('change', followSystem))

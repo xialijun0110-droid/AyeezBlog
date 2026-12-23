@@ -2,7 +2,10 @@ package cn.ayeez.blogserver.identity;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -43,9 +46,39 @@ class LoginCaptchaTest {
                 new Class[]{HttpServletRequest.class}, (proxy, method, args) -> switch (method.getName()) {
                     case "getRemoteAddr" -> "test";
                     case "getServletPath" -> path;
+                    case "getSession" -> Proxy.newProxyInstance(getClass().getClassLoader(),
+                            new Class[]{HttpSession.class}, (session, call, values) -> {
+                                assertEquals("setAttribute", call.getName());
+                                assertEquals("xia-link", values[0]);
+                                assertEquals("oauth-ticket", values[1]);
+                                return null;
+                            });
                     case "getHeader" -> null;
                     default -> throw new AssertionError(method.getName());
                 });
+    }
+
+    @Test void onlyExplicitGithubLoginSkipsProviderCaptcha() {
+        var env = new StandardEnvironment();
+        env.getPropertySources().addFirst(new MapPropertySource("test", Map.of(
+                "xia.auth.github.id", "test", "xia.auth.github.secret", "test",
+                "xia.auth.google.id", "test", "xia.auth.google.secret", "test")));
+        var oauth = new RegistrationTest.Policy() {
+            @Override String ticket(String purpose, String subject, String proof, int ttl) {
+                assertEquals("oauth", purpose);
+                assertEquals("login", subject);
+                assertEquals("github", proof);
+                return "oauth-ticket";
+            }
+        };
+        var providers = new Providers(oauth, env, sessions, null, registration, images);
+        var github = request("/auth/provider/github");
+        var login = Map.of("intent", "login");
+        assertEquals(Map.of("url", oauth.issuer + "/oauth2/authorization/github"),
+                providers.prepare("github", login, github));
+        assertThrows(ResponseStatusException.class, () -> providers.prepare("github", Map.of(), github));
+        assertThrows(ResponseStatusException.class, () -> providers.prepare("github", Map.of("intent", "register"), github));
+        assertThrows(ResponseStatusException.class, () -> providers.prepare("google", login, request("/auth/provider/google")));
     }
 
     @Test void bothLoginsRequireFreshImagesAndAdminStillNeedsTotp() throws Exception {

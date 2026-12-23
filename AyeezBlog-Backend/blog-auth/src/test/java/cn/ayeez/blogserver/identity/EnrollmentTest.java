@@ -39,7 +39,7 @@ class EnrollmentTest {
             savedCodes = args.size();
             return new int[0][];
         }
-    }, "http://localhost:45173", Base64.getEncoder().encodeToString(new byte[32])) {
+    }, event -> {}, "http://localhost:45173", Base64.getEncoder().encodeToString(new byte[32])) {
         @Override String ticket(String kind, String subject, String value, int ttl) {
             assertEquals(300, ttl);
             purpose = kind;

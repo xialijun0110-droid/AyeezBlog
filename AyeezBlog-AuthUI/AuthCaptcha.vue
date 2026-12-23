@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import AuthField from './AuthField.vue'
 
-defineProps({ challenge: Object, busy: Boolean, retry: String })
+defineProps({ showCount: Boolean, challenge: Object, busy: Boolean, refreshing: Boolean, retry: String })
 defineEmits(['refresh'])
 const answer = defineModel({ type: String, required: true })
 const field = ref(null)
@@ -15,11 +15,12 @@ defineExpose({ focus: () => field.value?.focus(), reportValidity: () => field.va
 
 <template>
   <div class="captcha">
-    <AuthField id="verify-image" ref="field" v-model="answer" icon="image" label="图形验证码"
+    <AuthField :show-count="showCount" id="verify-image" ref="field" v-model="answer" icon="image" label="图形验证码"
       maxlength="4" minlength="4" pattern="[0-9]{4}" required :disabled="!!retry || busy"
       aria-describedby="captcha-hint" spellcheck="false" autocomplete="off" inputmode="numeric"
       @input.capture="sanitize" />
-    <button type="button" aria-label="换一张图形验证码" :disabled="busy || !!retry" @click="$emit('refresh')">
+    <button type="button" aria-label="换一张图形验证码" :aria-busy="refreshing"
+      :disabled="busy || !!retry" @click="$emit('refresh')">
       <img v-if="challenge" :src="challenge.image" alt="图形验证码" width="152" height="48" />
       <span v-else>{{ retry || (busy ? '加载中…' : '重新加载') }}</span>
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -55,6 +56,11 @@ button {
 }
 img { width: 100%; height: auto; border-radius: 8px; background: #fff6cf; }
 svg { transition: transform .3s; }
+button[aria-busy="true"]:disabled { opacity: 1; cursor: progress; }
+@media (prefers-reduced-motion: no-preference) {
+  button[aria-busy="true"] svg { animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+}
 button:enabled:hover svg { transform: rotate(60deg); }
 small { grid-column: 1/-1; font-size: 12px; color: var(--quiet); }
 .warning { color: var(--danger); margin-top: 6px; }

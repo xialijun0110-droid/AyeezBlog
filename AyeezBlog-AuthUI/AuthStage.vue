@@ -2,11 +2,11 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { mountGalaxy } from './galaxy.js'
 
-const props = defineProps({ title: String, admin: Boolean, signup: Boolean, failure: [String, Boolean] })
+const props = defineProps({ appearance: Object, subtitle: String, title: String, admin: Boolean, signup: Boolean, failure: [String, Boolean] })
 const canvas = ref(null)
 const panel = ref(null)
 let galaxy
-onMounted(() => { galaxy = mountGalaxy(canvas.value) })
+onMounted(() => { if (canvas.value) galaxy = mountGalaxy(canvas.value) })
 onBeforeUnmount(() => galaxy?.destroy())
 watch(() => props.failure, failed => {
   if (failed && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -16,17 +16,32 @@ watch(() => props.failure, failed => {
     })), 310)
   }
 })
-defineExpose({ celebrate: () => galaxy?.celebrate() })
+function celebrate() {
+  if (!props.appearance) return galaxy?.celebrate()
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !['off', 'reduced'].includes(document.documentElement.dataset.motion)) {
+    panel.value?.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.96)' }], {
+      duration: 380, delay: 240, easing: 'ease-in',
+    })
+  }
+  return props.appearance.celebrate()
+}
+defineExpose({ celebrate })
 </script>
 
 <template>
-  <section class="xia-auth">
-    <canvas ref="canvas" aria-hidden="true" />
+  <section class="xia-auth" :class="{ 'account-glass': appearance }">
+    <canvas v-if="!appearance" ref="canvas" aria-hidden="true" />
+    <div v-if="appearance" class="login-brand">
+      <strong><img :src="appearance.logo" alt="" />{{ appearance.name }}</strong>
+      <p>{{ appearance.tagline }}</p>
+    </div>
     <Transition name="turn" mode="out-in">
       <article :key="signup" ref="panel" class="auth-panel">
         <header>
-          <span>{{ admin ? 'ADMIN' : 'ACCOUNT' }}</span>
+          <div v-if="appearance" class="glass-mark"><img :src="appearance.logo" alt="" /></div>
+          <span v-else>{{ admin ? 'ADMIN' : 'ACCOUNT' }}</span>
           <h1>{{ title }}</h1>
+          <p v-if="subtitle">{{ subtitle }}</p>
         </header>
         <slot />
       </article>

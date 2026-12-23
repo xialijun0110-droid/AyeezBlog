@@ -5,7 +5,7 @@ import AuthField from './AuthField.vue'
 import FactorSetup from './FactorSetup.vue'
 import { api } from './authRequest.js'
 
-const props = defineProps({ admin: Boolean, setup: Object })
+const props = defineProps({ showCount: Boolean, appearance: Object, admin: Boolean, setup: Object })
 const emit = defineEmits(['back', 'verified', 'saved'])
 const stage = ref(null)
 const input = ref(null)
@@ -50,18 +50,18 @@ async function verify(value) {
 </script>
 
 <template>
-  <AuthStage ref="stage" :admin="admin || !!setup" :title="title" :failure="error">
+  <AuthStage :appearance="appearance" ref="stage" :admin="admin || !!setup" :title="title" :failure="error">
     <template v-if="codes.length">
       <p role="status">已绑定。请离线保存这 10 个恢复码，换手机时可用。每个仅能使用一次，离开后不再显示。</p>
       <div class="backup"><code v-for="item in codes" :key="item">{{ item }}</code></div>
       <button class="cta" @click="emit('saved')">已保存，返回登录</button>
     </template>
     <fieldset v-else :disabled="busy">
-      <FactorSetup v-if="setup" :setup="setup" :busy="busy" @confirm="verify" />
+      <FactorSetup :show-count="showCount" v-if="setup" :setup="setup" :busy="busy" @confirm="verify" />
       <form v-else @submit.prevent="verify(code)">
         <p v-if="recovery">请输入绑定时保存的 16 位恢复码。登录后，请在「登录与安全」中重新绑定验证器。</p>
         <p v-else>打开手机验证器，找到 XIA，输入当前显示的 6 位数字。</p>
-        <AuthField :key="title" id="auth-code" ref="input" icon="key" :label="recovery ? '恢复码' : title"
+        <AuthField :show-count="showCount" :key="title" id="auth-code" ref="input" icon="key" :label="recovery ? '恢复码' : title"
           required v-model.trim="code" :inputmode="recovery ? 'text' : 'numeric'" autocomplete="one-time-code"
           autocapitalize="none" spellcheck="false" :maxlength="recovery ? 16 : 6"
           :pattern="recovery ? '[A-Za-z0-9_\\-]{16}' : '[0-9]{6}'" :hint="recovery ? '16 位恢复码' : '6 位动态码'" />

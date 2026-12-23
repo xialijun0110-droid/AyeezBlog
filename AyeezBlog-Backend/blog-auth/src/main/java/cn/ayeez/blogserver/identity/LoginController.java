@@ -173,9 +173,14 @@ class LoginController {
             case "enable": {
                 var codes=factors.enable(id,field(b,"ticket"),field(b,"code"));
                 sessions.revoke(id);
+                p.audit(id,"security:enable",r);
                 return Map.of("codes",codes);
             }
-            case "regenerate": return Map.of("codes",factors.regenerate(id));
+            case "regenerate": {
+                var codes=factors.regenerate(id);
+                p.audit(id,"security:regenerate",r);
+                return Map.of("codes",codes);
+            }
             case "disable":
                 require(!a.admin() && factors.verify(id,b.get("code")),403,"无法关闭验证器");
                 db.update("delete from auth_factor where uid=?",id);
@@ -198,6 +203,7 @@ class LoginController {
                 db.update("delete from oauth2_authorization where principal_name=? and registered_client_id=?",""+id,field(b,"client")); break;
             default: require(false,404,"未知操作");
         }
+        p.audit(id,"security:"+action,r);
         return ok(true);
     }
     static Object ok(Object value) {return Map.of("code",200,"data",value);}

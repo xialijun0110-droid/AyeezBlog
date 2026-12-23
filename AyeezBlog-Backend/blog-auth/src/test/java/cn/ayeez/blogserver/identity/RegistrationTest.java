@@ -42,7 +42,7 @@ class RegistrationTest {
         private boolean consumed;
         private String expectedPurpose = REGISTER.ticket;
         Policy() {
-            super(new Quotas(), "http://localhost:45173", Base64.getEncoder().encodeToString(new byte[32]));
+            super(new Quotas(), event -> {}, "http://localhost:45173", Base64.getEncoder().encodeToString(new byte[32]));
             registration=true;
         }
         @Override void limit(String name, int max, int seconds) {}

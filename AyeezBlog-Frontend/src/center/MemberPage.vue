@@ -1,0 +1,130 @@
+<script setup>
+import { watch, ref, computed } from 'vue'
+import { useRoute } from 'vue-router'
+import { marks } from '@/assets/portfolioMarks'
+import { center, article, member, useAction } from './member'
+import Avatar from './Avatar.vue'
+const name = useRoute().params.name
+const person = ref()
+const { busy, run, error, status } = useAction()
+const links = { website: '个人网站', github: 'GitHub', gitee: 'Gitee', juejin: '掘金', bilibili: '哔哩哔哩' }
+const skills = computed(() => [
+  ...new Set(
+    (person.value?.details.skills || '')
+      .split(/[,，]/)
+      .map((v) => v.trim())
+      .filter(Boolean),
+  ),
+])
+// 公开主页始终重新读取经过可见性过滤的数据，不直接展示账号私有字段。
+let request = 0
+const loading = ref(false)
+async function load() {
+  const current = ++request
+  loading.value = true
+  error.value = ''
+  try {
+    const data = await center('u/' + encodeURIComponent(name))
+    if (current === request) person.value = data
+  } catch (e) {
+    if (current !== request) return
+    person.value = null
+    error.value = e.message
+  } finally {
+    if (current === request) loading.value = false
+  }
+}
+watch(() => {
+  const user = member.value
+  if (user?.username?.toLowerCase() !== name.toLowerCase()) return null
+  return [user.nickname, user.avatar, user.cover, user.details, user.prefs.public, user.prefs.social,
+    user.prefs.favorites, user.prefs.online, user.prefs.follow]
+}, load, { immediate: true })
+function follow() {
+  run(async () => {
+    await center('follow', { name, on: person.value.following ? '0' : '1' })
+    person.value.following = !person.value.following
+  })
+}
+function copy() {
+  run(() => navigator.clipboard.writeText(location.href), '主页链接已复制')
+}
+</script>
+<template>
+  <div class="mc homepage page-width">
+    <p v-if="error" role="alert">{{ error }} <button @click="load">重试</button></p>
+    <article v-if="person" class="panel">
+      <img v-if="person.cover" class="backdrop" :src="person.cover" alt="" />
+      <div class="row">
+        <Avatar :user="person" :size="80" /><small
+          >MEMBER / {{ String(person.joined || '').slice(0, 10) }}</small
+        >
+      </div>
+      <h1>{{ person.nickname || person.username }}</h1>
+      <small>@{{ person.username }} {{ Number(person.online) ? ' · 在线' : '' }}</small>
+      <p>{{ [person.details.job, person.details.location].filter(Boolean).join(' · ') }}</p>
+      <p>{{ person.details.bio }}</p>
+      <div class="actions">
+        <span class="skill" v-for="s in skills" :key="s"
+          ><svg v-if="Object.hasOwn(marks, s)" viewBox="0 0 32 32" width="18" height="18" fill="currentColor">
+            <use :href="'#' + marks[s]" /></svg
+          >{{ s }}</span
+        >
+      </div>
+      <div class="actions">
+        <template v-for="(label, key) in links" :key="key">
+          <a
+            v-if="person.details[key]"
+            :href="person.details[key]"
+            rel="nofollow noopener noreferrer ugc"
+            target="_blank"
+            >{{ label }} ↗</a
+          >
+        </template>
+      </div>
+      <div class="actions">
+        <button
+          v-if="!person.mine && (person.followable || person.following)"
+          class="primary"
+          :disabled="busy"
+          @click="follow"
+        >
+          {{ person.following ? '取消关注' : '关注' }}
+        </button>
+        <button @click="copy">分享主页</button><small role="status">{{ status }}</small>
+      </div>
+      <template v-if="person.favorites">
+        <h2>公开收藏</h2>
+        <router-link class="line" v-for="p in person.favorites" :key="p.id" :to="article(p.id)"
+          >{{ p.title }} ↗</router-link
+        >
+        <p v-if="!person.favorites.length">暂无收藏</p>
+      </template>
+    </article>
+    <div v-else-if="loading" class="member-loading" role="status">正在加载主页…</div>
+    <router-link to="/account">我的账号 ↗</router-link>
+  </div>
+</template>
+<style scoped>
+.homepage {
+  margin-block: clamp(20px, 5vw, 50px);
+}
+.backdrop {
+  aspect-ratio: 3;
+  width: 100%;
+  border-radius: 12px;
+}
+.backdrop + .row {
+  margin-top: -36px;
+  padding-left: 18px;
+  align-items: end;
+}
+.skill {
+  background: var(--wash);
+  padding: 5px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 99px;
+}
+</style>

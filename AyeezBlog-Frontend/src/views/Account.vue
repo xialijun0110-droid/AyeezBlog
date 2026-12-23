@@ -1,5 +1,14 @@
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import './accountGlass.css'
+import { site } from '../studio'
+import { mountGalaxy } from '../../../AyeezBlog-AuthUI/galaxy.js'
+import { createAccountGalaxy } from './accountGalaxy'
+import { passkey } from '../../../AyeezBlog-AuthUI/passkey.js'
+import { member, latestEvent, clearMember } from '../center/member'
+import { deviceLabel, eventLabel, eventTime, methodLabel } from '../center/accountEvents'
+import CountedInput from '../center/CountedInput.vue'
+import MemberCenter from '../center/MemberCenter.vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getLenis } from '@/plugins/smoothScroll'
 import AuthStage from '../../../AyeezBlog-AuthUI/AuthStage.vue'
@@ -10,10 +19,21 @@ import AuthChallenge from '../../../AyeezBlog-AuthUI/AuthChallenge.vue'
 import FactorSetup from '../../../AyeezBlog-AuthUI/FactorSetup.vue'
 import { api } from '../../../AyeezBlog-AuthUI/authRequest.js'
 
+const sky = ref(null)
+let galaxy
+onMounted(() => { galaxy = mountGalaxy(sky.value, createAccountGalaxy, () => !!profile.value) })
+onUnmounted(() => galaxy?.destroy())
+const appearance = computed(() => ({
+  name: site.name.replace(' · ', ' '),
+  logo: site.logo || '/mark.svg',
+  tagline: '记录思考，分享创造。',
+  celebrate: () => galaxy?.celebrate(),
+}))
 const stage = ref(null)
 const router = useRouter()
 const route = useRoute()
 const query = route.query
+const checkingSession = ref(false)
 const options = ref(null),
   profile = ref(null),
   setup = ref(null),
@@ -31,12 +51,16 @@ const names = {
   register: '注册账号',
   reset: '重置密码',
 }
+const eventPreview = 4
+const expandedEvents = ref(false)
+watch(() => [route.query.tab, profile.value?.id], () => { expandedEvents.value = false })
 const provider = { github: 'GitHub', google: 'Google' }
 const useEmail = computed(() => options.value?.email && ['email', 'register', 'reset'].includes(mode.value))
 const signup = computed(() => mode.value === 'register')
 const imageMode = computed(() => !profile.value && ['register', 'email', 'password'].includes(mode.value))
 const showImage = computed(() => imageMode.value && !(useEmail.value && form.ticket))
 const challenge = ref(null)
+const refreshing = ref(false)
 const answer = ref('')
 const target = sessionStorage.getItem('xia-return')
 const retryAt = ref(0)
@@ -48,6 +72,58 @@ const connecting = pending?.startsWith('/oauth2/authorize?')
 const workspace = connecting && new URLSearchParams(pending.split('?')[1]).get('scope')?.split(' ').includes('mcp:access')
 const adminLogin = query.admin === '1' || workspace || (query.step && target === 'admin')
 
+// 本站只记录用户名。密码仅通过浏览器凭据管理器保存，二次验证完成前不提交保存请求。
+const rememberKey = adminLogin ? 'xia-admin-username' : 'xia-username'
+const remember = ref(true)
+let pendingLogin, expiry
+function restoreUsername() {
+  try {
+    const username = localStorage.getItem(rememberKey)
+    if (username && !form.username) form.username = username
+  } catch {
+    remember.value = false
+  }
+}
+function forgetLogin() {
+  if (!remember.value) {
+    try {
+      localStorage.removeItem(rememberKey)
+    } catch {
+      error.value = '浏览器限制了本地存储，请在浏览器设置中清除本站数据。'
+    }
+  }
+}
+function discardLogin() {
+  clearTimeout(expiry)
+  pendingLogin = null
+}
+onUnmounted(discardLogin)
+function prepareLogin() {
+  let credential
+  if (window.isSecureContext && window.PasswordCredential && navigator.credentials?.store) {
+    try {
+      credential = new PasswordCredential({ id: form.username, password: form.password })
+    } catch {
+      // 不支持主动保存的浏览器仍可识别标准的自动填充字段。
+    }
+  }
+  pendingLogin = { username: form.username, credential }
+  expiry = setTimeout(discardLogin, 5 * 60 * 1000)
+}
+async function rememberLogin(current) {
+  if (!pendingLogin) return
+  const { username, credential } = pendingLogin
+  discardLogin()
+  if (username !== current.username || (adminLogin && Number(current.role) !== 1)) return
+  try {
+    localStorage.setItem(rememberKey, username)
+    if (credential) await navigator.credentials.store(credential)
+  } catch {
+    // 用户可拒绝密码管理器，已建立的登录会话仍然有效。
+    message.value = '未能保存登录信息，请检查浏览器的密码管理设置。'
+  }
+}
+
 function blocked(e) {
   if (!e.retryAfter) return false
   cooldown.value = e.retryAfter
@@ -56,14 +132,26 @@ function blocked(e) {
   answer.value = error.value = ''
   return true
 }
-async function refreshImage() {
-  if (!showImage.value || cooldown.value) return
+async function refreshImage(manual = false) {
+  if (!showImage.value || cooldown.value || refreshing.value || (manual && busy.value)) return
+  refreshing.value = true
   answer.value = ''
-  challenge.value = null
   try {
-    challenge.value = await api(signup.value ? 'captcha' : 'login/captcha')
+    const next = await api(signup.value ? 'captcha' : 'login/captcha')
+    if (!next?.id || !next.image) throw new Error('图形验证码加载失败，请重试')
+    // 新图解码完成后再一起替换图片和验证 ID，避免换图时闪白。
+    const image = new Image()
+    image.src = next.image
+    await image.decode().catch(() => { throw new Error('图形验证码加载失败，请重试') })
+    if (!showImage.value) return
+    challenge.value = next
+    if (manual && !busy.value) error.value = message.value = ''
   } catch (e) {
+    if (!showImage.value) return
+    challenge.value = null
     if (!blocked(e)) error.value = e.message
+  } finally {
+    refreshing.value = false
   }
 }
 function verification() {
@@ -73,17 +161,23 @@ const timer = setInterval(() => {
   if (countdown.value) countdown.value--
   if (cooldown.value && !busy.value) {
     cooldown.value = Math.max(0, Math.ceil((retryAt.value - Date.now()) / 1000))
-    if (!cooldown.value && showImage.value) run(refreshImage)
+    if (!cooldown.value && showImage.value) refreshImage()
   }
 }, 1000)
 onUnmounted(() => clearInterval(timer))
-async function run(task) {
-  if (busy.value) return
+async function run(task, { independentLogin = false } = {}) {
+  // 换图期间保留按钮原样，但禁止用旧验证码提交。
+  if (busy.value || (refreshing.value && !independentLogin)) return
   busy.value = true
   error.value = message.value = ''
   try {
     await task()
   } catch (e) {
+    // 设备验证或第三方授权失败时，保留密码表单中已填写的验证码。
+    if (independentLogin) {
+      error.value = e.message
+      return
+    }
     if (imageMode.value && blocked(e)) return
     error.value = e.message
     if (imageMode.value && options.value) {
@@ -94,7 +188,7 @@ async function run(task) {
     }
   } finally {
     busy.value = false
-    if (showImage.value && error.value.includes('图形验证码')) {
+    if (!independentLogin && showImage.value && error.value.includes('图形验证码')) {
       requestAnimationFrame(() => captchaInput.value?.focus())
     }
   }
@@ -105,6 +199,9 @@ function clear() {
   section.value = ''
 }
 async function choose(value) {
+  if (refreshing.value && value !== 'mfa') return
+  if (value !== 'mfa') discardLogin()
+  if (mode.value === 'password' && value !== 'mfa') form.username = ''
   clear()
   if (value === 'password' && route.query.step) {
     const nextQuery = { ...route.query }
@@ -126,6 +223,7 @@ async function choose(value) {
   }
   message.value = error.value = ''
   mode.value = value
+  if (value === 'password') restoreUsername()
   // 登录与注册分别计数。切换场景后以服务端返回的锁定状态为准。
   answer.value = ''
   challenge.value = null
@@ -165,7 +263,9 @@ onMounted(() =>
     if (query.step === 'failed') error.value = '第三方登录未完成。首次使用请先注册，已有账号请登录后绑定。'
     mode.value =
       options.value.email && localStorage.getItem('xia-method') !== 'password' ? 'email' : 'password'
-    const current = await api('me')
+    checkingSession.value = query.step !== 'ok'
+    const current = await api('me').finally(() => { checkingSession.value = false })
+    if (!current || (member.value && current.id !== member.value.id)) clearMember()
     if (current && query.step === 'ok' && !error.value && (!adminLogin || Number(current.role) === 1)) {
       await stage.value?.celebrate()
     }
@@ -177,7 +277,10 @@ onMounted(() =>
     else if (!profile.value && options.value.registration && query.register === '1' && !adminLogin) {
       mode.value = 'register'
     }
-    if (showImage.value) await refreshImage()
+    if (!current && mode.value === 'password') restoreUsername()
+    // 登录图加载期间也允许直接发起通行密钥和 GitHub 登录。
+    if (signup.value) await refreshImage()
+    else if (showImage.value) refreshImage()
   }),
 )
 function send() {
@@ -196,7 +299,7 @@ function send() {
     message.value = '验证码已发送，5 分钟内有效。'
   })
 }
-function submit() {
+function submit(key = false) {
   run(async () => {
     const paths = {
       email: 'login/email',
@@ -204,13 +307,14 @@ function submit() {
       register: 'register',
       reset: 'password/reset',
     }
-    const result = await api(paths[mode.value], showImage.value ? { ...form, ...verification() } : { ...form })
+    const result = key === true ? await passkey('login', { admin: adminLogin ? '1' : '0' }) : await api(paths[mode.value], showImage.value ? { ...form, ...verification() } : { ...form })
     if (mode.value === 'reset') {
       await choose('password')
       message.value = '密码已修改，请重新登录。'
       return
     }
     if (['email', 'password'].includes(mode.value)) localStorage.setItem('xia-method', mode.value)
+    if (mode.value === 'password' && key !== true && remember.value && result.next !== 'enroll') prepareLogin()
     if (result.next === 'mfa') return choose('mfa')
     if (result.next === 'enroll') {
       clear()
@@ -221,16 +325,21 @@ function submit() {
       return
     }
     clear()
-    const current = await api('me')
-    if (!current) throw Error('登录未生效，请检查浏览器是否允许本站 Cookie。')
+    const current = await api('me').catch(e => { discardLogin(); throw e })
+    if (!current) {
+      discardLogin()
+      throw Error('登录未生效，请检查浏览器是否允许本站 Cookie。')
+    }
+    await rememberLogin(current)
     // 二次验证分支已提前返回，只有会话生效后才播放成功动效。
     if (!adminLogin || Number(current.role) === 1) await stage.value?.celebrate()
     if (!stage.value) return
     profile.value = current
     resume()
-  })
+  }, { independentLogin: key === true })
 }
-function verified(current, recovery) {
+async function verified(current, recovery) {
+  await rememberLogin(current)
   clear()
   mode.value = 'password'
   profile.value = current
@@ -247,15 +356,17 @@ async function saved() {
   await choose('password')
   message.value = '绑定成功。请重新登录并使用下一组动态码。'
 }
-function startProvider(name) {
-  if (showImage.value && !captchaInput.value?.reportValidity()) return
-  social(name)
+function directProviderLogin(name) {
+  return name === 'github' && !signup.value && !profile.value
 }
 function social(name) {
+  const independentLogin = directProviderLogin(name)
+  if (!independentLogin && showImage.value && !captchaInput.value?.reportValidity()) return
   run(async () => {
-    const link = await api('provider/' + name, { intent: profile.value ? 'bind' : signup.value ? 'register' : 'login', ...verification() })
+    const intent = profile.value ? 'bind' : signup.value ? 'register' : 'login'
+    const link = await api('provider/' + name, independentLogin ? { intent } : { intent, ...verification() })
     location.assign(link.url)
-  })
+  }, { independentLogin })
 }
 function logout(all = false) {
   run(async () => {
@@ -264,6 +375,22 @@ function logout(all = false) {
     location.replace('/account')
   })
 }
+// 账号信息和安全日志来自不同接口。仅在安全页收到新事件或重新进入时补读。
+watch([
+  () => route.hash === '#grants' || route.query.tab === 'security',
+  latestEvent,
+], async ([active], _, onCleanup) => {
+  const current = profile.value
+  if (!active || !current || current.id !== member.value?.id || busy.value) return
+  let stale = false
+  onCleanup(() => { stale = true })
+  try {
+    const next = await api('me')
+    if (!stale && current === profile.value && next?.id === current.id && !busy.value) profile.value = next
+  } catch (e) {
+    if (!stale && current === profile.value) error.value = e.message
+  }
+})
 function security(action, params = {}) {
   run(async () => {
     if (
@@ -281,6 +408,7 @@ function security(action, params = {}) {
     if (res.codes) codes.value = res.codes
     // 启用验证器会撤销会话，不能让后续的登录跳转遮住一次性恢复码。
     profile.value = action === 'enable' ? null : await api('me')
+    if (!profile.value) clearMember()
     if (!profile.value && !codes.value.length) await choose('password')
     message.value = profile.value ? '设置已更新。' : '安全设置已更新，请重新登录。'
   })
@@ -300,10 +428,12 @@ function edit(key) {
 </script>
 
 <template>
-  <AuthChallenge v-if="!profile && !codes.length && (mode === 'mfa' || mode === 'enroll')" :admin="!!adminLogin"
-    :setup="setup" @back="choose('password')" @verified="verified" @saved="saved" />
-  <AuthStage v-else-if="options && !profile && !codes.length" ref="stage" :admin="!!adminLogin" :signup="signup"
-    :failure="error || !!cooldown"
+  <canvas ref="sky" class="account-sky" :class="{ quiet: profile }" aria-hidden="true" />
+  <AuthChallenge show-count v-if="!profile && !codes.length && (mode === 'mfa' || mode === 'enroll')" :admin="!!adminLogin"
+    :appearance="appearance" :setup="setup" @back="choose('password')" @verified="verified" @saved="saved" />
+  <AuthStage v-else-if="options && !checkingSession && !profile && !codes.length" ref="stage" :admin="!!adminLogin" :signup="signup"
+    :failure="error || !!cooldown" :appearance="appearance"
+    :subtitle="!adminLogin && !connecting && !signup && mode !== 'reset' ? '登录你的 ' + appearance.name + ' 账号' : ''"
     :title="mode === 'reset' || signup ? names[mode] : connecting ? '授权登录' : adminLogin ? '后台登录' : '欢迎回来'">
     <p v-if="message" role="status">{{ message }}</p>
     <p v-if="workspace">请使用管理员账号登录，再确认 XIA-MCP 的访问权限。</p>
@@ -315,24 +445,29 @@ function edit(key) {
           {{ names[key] }}
         </button>
       </div>
-      <form :key="mode" @submit.prevent="submit" autocomplete="off">
-        <AuthField v-if="mode === 'password' || signup" id="auth-username" icon="user" label="用户名"
-          v-model.trim="form.username" required autocomplete="off" autocapitalize="none" spellcheck="false"
+      <form :key="mode" @submit.prevent="submit" :autocomplete="mode === 'password' && remember ? 'on' : 'off'">
+        <AuthField show-count v-if="mode === 'password' || signup" id="auth-username" icon="user" label="用户名"
+          v-model.trim="form.username" required name="username" :autocomplete="signup ? 'off' : 'username'" autocapitalize="none" spellcheck="false"
           :maxlength="signup ? 40 : 50" :pattern="signup ? '[a-zA-Z0-9_\\-]{3,40}' : undefined"
           :hint="signup ? '3 至 40 位字母、数字、横线或下划线' : ''" />
-        <AuthField v-if="useEmail" id="auth-email" label="邮箱" icon="mail" type="email" required
-          v-model.trim="form.email" autocomplete="email" hint="you@example.com" />
-        <AuthField v-if="mode !== 'email'" id="auth-password" icon="lock" label="密码"
-          required v-model="form.password" type="password"
+        <AuthField show-count v-if="useEmail" id="auth-email" label="邮箱" icon="mail" type="email" required
+          v-model.trim="form.email" maxlength="254" autocomplete="email" hint="you@example.com" />
+        <AuthField show-count v-if="mode !== 'email'" id="auth-password" name="password" icon="lock" label="密码"
+          required v-model="form.password" type="password" maxlength="72"
           :minlength="mode === 'password' ? undefined : 12"
           :autocomplete="mode === 'password' ? 'current-password' : 'new-password'"
           :hint="mode === 'password' ? '' : '至少 12 位'" />
-        <button v-if="options.email && mode === 'password'" type="button" class="forgot link"
-          @click="choose('reset')">忘记密码</button>
-        <AuthCaptcha v-if="showImage" ref="captchaInput" v-model="answer" :busy="busy"
-          :challenge="challenge" :retry="cooldown ? retryLabel : ''" @refresh="run(refreshImage)" />
+        <AuthCaptcha show-count v-if="showImage" ref="captchaInput" v-model="answer" :busy="busy || refreshing"
+          :refreshing="refreshing" :challenge="challenge" :retry="cooldown ? retryLabel : ''" @refresh="refreshImage(true)" />
+        <div v-if="mode === 'password'" class="login-preferences">
+          <label title="本站仅记住用户名，密码由浏览器的密码管理器保存和填充">
+            <input type="checkbox" v-model="remember" @change="forgetLogin" />
+            记住账号密码
+          </label>
+          <button v-if="options.email" type="button" class="link" @click="choose('reset')">忘记密码</button>
+        </div>
         <div v-if="useEmail" class="code-row">
-          <AuthField id="auth-code" icon="key" label="邮箱验证码"
+          <AuthField show-count id="auth-code" icon="key" label="邮箱验证码"
             required v-model.trim="form.code" inputmode="numeric"
             autocomplete="one-time-code" maxlength="6"
             hint="6 位验证码" />
@@ -341,28 +476,35 @@ function edit(key) {
             {{ countdown ? countdown + ' s' : form.ticket && imageMode ? '重新验证' : '获取验证码' }}
           </button>
         </div>
-        <AuthField v-if="mode === 'reset'" id="auth-totp" label="验证器动态码（已开启时必填）" icon="key"
+        <AuthField show-count v-if="mode === 'reset'" id="auth-totp" label="验证器动态码（已开启时必填）" icon="key"
           v-model="form.totp" maxlength="6" inputmode="numeric" />
         <p v-if="error" role="alert">{{ error }}</p>
         <button class="cta" :disabled="(useEmail && !form.ticket) || (showImage && (!challenge || !!cooldown))">
           {{ busy ? '请稍候…' : signup || mode === 'reset' ? names[mode] : '登录' }}
         </button>
       </form>
-      <template v-if="mode !== 'reset' && !form.ticket">
-        <button v-for="name in options.providers" :key="name" type="button" class="provider"
-          :disabled="showImage && (!challenge || !!cooldown)" @click="startProvider(name)">
-          <i :class="name" aria-hidden="true"></i>用 {{ provider[name] }} {{ signup ? '注册' : '登录' }}
+      <div v-if="mode !== 'reset' && !form.ticket" class="login-methods">
+        <button v-if="!signup" class="provider" type="button" @click="submit(true)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 13a6 6 0 1 1 3 3l-2 2H8v3H3v-4l7-7M17 7h.1" />
+          </svg>
+          使用通行密钥
         </button>
-      </template>
+        <button v-for="name in options.providers" :key="name" type="button" class="provider"
+          :disabled="!directProviderLogin(name) && showImage && (!challenge || !!cooldown)" @click="social(name)">
+          <i :class="name" aria-hidden="true"></i>{{ provider[name] }} {{ signup ? '注册' : '登录' }}
+        </button>
+      </div>
       <div v-if="signup || mode === 'reset'" class="alternate">
         <button type="button" @click="choose('password')">返回登录 ↗</button>
       </div>
       <div v-else-if="options.registration && !adminLogin" class="alternate">
-        还没有账号？ <button type="button" @click="choose('register')">注册账号 ↗</button>
+        还没有账号？ <button type="button" @click="choose('register')">注册账号</button>
       </div>
     </fieldset>
   </AuthStage>
-  <section v-else class="identity" :class="{ wide: profile && !codes.length }">
+  <MemberCenter v-else :profile="profile" :recovery="!!codes.length" :attention="!!message || !!error">
+  <section class="identity" :class="{ wide: profile && !codes.length }">
     <p v-if="message" role="status">{{ message }}</p>
     <p v-if="error && (profile || !options)" role="alert">{{ error }}</p>
     <article v-if="codes.length">
@@ -373,113 +515,146 @@ function edit(key) {
       </div>
       <button class="primary" @click="closeCodes">我已安全保存</button>
     </article>
-    <article v-else-if="!options">
-      <p>{{ error ? '请联系站点管理员或稍后重试。' : '正在连接认证服务…' }}</p>
+    <article v-else-if="!options || checkingSession">
+      <p v-if="error">请联系站点管理员或稍后重试。</p>
+      <div v-else class="member-loading" role="status">正在连接认证服务…</div>
     </article>
     <template v-else>
-      <div class="line">
-        <h1>{{ profile.username }}</h1>
-        <button @click="logout()">退出登录</button>
-      </div>
-      <p>
-        账号 #{{ profile.id }} · {{ profile.email || '尚未绑定邮箱' }} ·
-        {{ ['读者', '管理员', '编辑'][profile.role] }}
-      </p>
       <fieldset :disabled="busy">
         <article>
-          <h2>登录与安全</h2>
-          <p>修改安全设置需要在最近 5 分钟内登录。更换身份凭据后，请重新登录。</p>
-          <div class="line" v-for="name in options.providers" :key="name">
-            <strong>{{ provider[name] }}</strong>
-            <button v-if="profile.identities.includes(name)" @click="security('unbind', { provider: name })">
-              解除绑定
-            </button>
-            <button v-else @click="social(name)">绑定账号 ↗</button>
-          </div>
-          <div class="line">
-            <strong>账号凭据</strong>
-            <div class="row">
-              <button @click="edit('password')">设置密码</button>
-              <button v-if="options.email" @click="edit('bind')">绑定邮箱</button>
-            </div>
-          </div>
-          <form
-            v-if="section === 'password'"
-            @submit.prevent="security('password', { password: form.password })"
-          >
-            <label
-              >新密码<input
-                v-model="form.password"
-                type="password"
-                autocomplete="new-password"
-                minlength="12"
-                required /></label
-            ><button>保存密码</button>
-          </form>
-          <form
-            v-if="section === 'bind'"
-            @submit.prevent="security('bind', { email: form.email, ticket: form.ticket, code: form.code })"
-          >
-            <label>新邮箱<input v-model="form.email" type="email" required /></label>
-            <div class="row">
-              <input aria-label="邮箱验证码" v-model="form.code" placeholder="邮箱验证码" required />
-              <button type="button" :disabled="!!countdown" @click="send">
-                {{ countdown || '获取验证码' }}</button><button>绑定</button>
-            </div>
-          </form>
-          <div class="line" v-if="!setup">
-            <strong>验证器 · {{ profile.mfa ? '已开启' : '未绑定' }}</strong>
-            <button @click="security('setup')">{{ profile.mfa ? '重新绑定' : '启用验证器' }}</button>
-          </div>
-          <p v-if="!profile.mfa && !setup">可选。开启后，每次登录都需要手机验证器的 6 位动态码。</p>
-          <FactorSetup v-if="setup" :key="setup.ticket" :setup="setup" :busy="busy"
-            @confirm="code => security('enable', { ticket: setup.ticket, code })" />
-          <button v-if="setup" @click="clear()">取消绑定</button>
-          <p v-if="profile.mfa && !profile.codes" role="status">暂无可用恢复码。建议现在生成并离线保存，以便更换手机时登录。</p>
-          <template v-if="profile.mfa && !setup">
-            <div class="line">
-              <span>剩余 {{ profile.codes }} 个恢复码</span
-              ><button @click="security('regenerate')">生成新恢复码</button>
-            </div>
-            <div class="row" v-if="Number(profile.role) !== 1">
-              <input v-model="form.code" placeholder="当前动态码" aria-label="关闭验证器动态码" /><button
-                @click="security('disable', { code: form.code })"
-              >
-                关闭验证器
+          <h2>登录方式</h2>
+          <div class="settings-group">
+            <p>修改安全设置需要在最近 5 分钟内登录。更换身份凭据后，请重新登录。</p>
+            <div class="line" v-for="name in options.providers" :key="name">
+              <strong class="provider-title"><i :class="name" aria-hidden="true"></i>{{ provider[name] }}</strong>
+              <button v-if="profile.identities.includes(name)" @click="security('unbind', { provider: name })">
+                解除绑定
               </button>
+              <button v-else @click="social(name)">绑定账号 ↗</button>
             </div>
-          </template>
+            <div class="line">
+              <strong>账号凭据</strong>
+              <div class="row">
+                <button @click="edit('password')">设置密码</button>
+                <button v-if="options.email" @click="edit('bind')">绑定邮箱</button>
+              </div>
+            </div>
+            <form
+              v-if="section === 'password'"
+              @submit.prevent="security('password', { password: form.password })"
+            >
+              <CountedInput v-model="form.password" label="新密码" type="password" autocomplete="new-password"
+                minlength="12" :limit="72" byte-limit required />
+              <button>保存密码</button>
+            </form>
+            <form
+              v-if="section === 'bind'"
+              @submit.prevent="security('bind', { email: form.email, ticket: form.ticket, code: form.code })"
+            >
+              <CountedInput v-model="form.email" label="新邮箱" type="email" :limit="254" required />
+              <div class="row">
+                <CountedInput v-model="form.code" label="邮箱验证码" :limit="6" inputmode="numeric"
+                  autocomplete="one-time-code" pattern="[0-9]{6}" required />
+                <button type="button" :disabled="!!countdown" @click="send">
+                  {{ countdown || '获取验证码' }}</button><button>绑定</button>
+              </div>
+            </form>
+          </div>
         </article>
         <article>
-          <div class="line">
+          <h2>二次验证</h2>
+          <div class="settings-group">
+            <div class="line" v-if="!setup">
+              <strong>验证器 · {{ profile.mfa ? '已开启' : '未绑定' }}</strong>
+              <button @click="security('setup')">{{ profile.mfa ? '重新绑定' : '启用验证器' }}</button>
+            </div>
+            <p v-if="!profile.mfa && !setup">可选。开启后，每次登录都需要手机验证器的 6 位动态码。</p>
+            <FactorSetup v-if="setup" show-count :key="setup.ticket" :setup="setup" :busy="busy"
+              @confirm="code => security('enable', { ticket: setup.ticket, code })" />
+            <button v-if="setup" @click="clear()">取消绑定</button>
+            <p v-if="profile.mfa && !profile.codes" role="status">暂无可用恢复码。建议现在生成并离线保存，以便更换手机时登录。</p>
+            <template v-if="profile.mfa && !setup">
+              <div class="line">
+                <span>剩余 {{ profile.codes }} 个恢复码</span
+                ><button @click="security('regenerate')">生成新恢复码</button>
+              </div>
+              <form class="row" v-if="Number(profile.role) !== 1"
+                @submit.prevent="security('disable', { code: form.totp })">
+                <CountedInput v-model="form.totp" label="当前动态码" aria-label="关闭验证器动态码"
+                  :limit="6" inputmode="numeric" pattern="[0-9]{6}" required />
+                <button>关闭验证器</button>
+              </form>
+            </template>
+          </div>
+        </article>
+        <article>
+          <div class="row">
             <h2>登录设备</h2>
             <button @click="logout(true)">全部退出</button>
           </div>
-          <div class="line" v-for="s in profile.sessions" :key="s.device">
-            <div>
-              {{ s.method }} · {{ new Date(s.seen * 1000).toLocaleString() }}<small>{{ s.agent }}</small>
+          <div class="settings-group device-list">
+            <p v-if="!profile.sessions.length">暂无登录设备</p>
+            <div class="line" v-for="s in profile.sessions" :key="s.device">
+              <span class="item-symbol" :data-kind="/Mobile|Android|iPhone|iPad/i.test(s.agent) ? 'mobile' : 'desktop'" aria-hidden="true"></span>
+              <div>
+                <strong :title="s.agent">{{ deviceLabel(s.agent) }}</strong>
+                <small>{{ methodLabel(s.method) }} · 最近活跃 {{ new Date(s.seen * 1000).toLocaleString('zh-CN', { hour12: false }) }}</small>
+              </div>
+              <span v-if="Number(s.here)" class="current-device">本机</span>
+              <button v-else @click="security('device', { device: s.device })">下线</button>
             </div>
-            <span v-if="Number(s.here)">本机</span
-            ><button v-else @click="security('device', { device: s.device })">下线</button>
           </div>
+        </article>
+        <article>
           <h2 id="grants">已授权应用</h2>
-          <p v-if="profile.grants.length">撤销后应用将无法继续访问，重新登录时需要再次授权。</p>
-          <p v-if="!profile.grants.length">暂无授权</p>
-          <div class="line" v-for="g in profile.grants" :key="g.id">
-            <div>
-              {{ g.client_name }}<small>{{ g.authorities }}</small>
+          <div class="settings-group device-list">
+            <p v-if="profile.grants.length">撤销后应用将无法继续访问，重新登录时需要再次授权。</p>
+            <div v-else class="grant-empty">
+              <span class="item-symbol" data-kind="grant" aria-hidden="true"></span>
+              暂无授权
             </div>
-            <button @click="security('grant', { client: g.id })">撤销授权</button>
+            <div class="line" v-for="g in profile.grants" :key="g.id">
+              <span class="item-symbol" data-kind="grant" aria-hidden="true"></span>
+              <div>
+                <strong>{{ g.client_name }}</strong>
+                <small>{{ g.authorities }}</small>
+              </div>
+              <button @click="security('grant', { client: g.id })">撤销授权</button>
+            </div>
           </div>
-          <h2>近期活动</h2>
-          <small v-for="e in profile.events" :key="e.created + e.action"
-            >{{ e.created }} · {{ e.action }} · {{ e.source }}</small
-          >
+        </article>
+        <article v-if="profile.events.length">
+          <div class="row">
+            <h2>近期活动</h2>
+            <button v-if="profile.events.length > eventPreview" aria-controls="account-events"
+              :aria-expanded="expandedEvents" @click="expandedEvents = !expandedEvents">
+              {{ expandedEvents ? '收起' : '查看全部（' + profile.events.length + '）' }}
+            </button>
+          </div>
+          <div class="settings-group event-list" id="account-events">
+            <div class="line" v-for="(e, index) in expandedEvents ? profile.events : profile.events.slice(0, eventPreview)" :key="index">
+              <span class="item-symbol" :data-kind="e.action.endsWith(':failed') ? 'failed' : e.action.startsWith('login:') ? 'login' : 'event'" aria-hidden="true"></span>
+              <div>
+                <strong :title="e.action">{{ eventLabel(e.action) }}</strong>
+                <small v-if="e.source">来源 IP · {{ e.source }}</small>
+              </div>
+              <time>{{ eventTime(e.created) }}</time>
+            </div>
+          </div>
         </article>
       </fieldset>
+      <div class="line account-summary">
+        <div>
+          <strong>{{ member?.nickname || profile.username }}</strong> <span>@{{ profile.username }}</span>
+          <small>账号 #{{ profile.id }} · {{ profile.email || '尚未绑定邮箱' }} ·
+            {{ ['读者', '管理员', '编辑'][profile.role] }}</small>
+        </div>
+        <button @click="logout()">退出登录</button>
+      </div>
     </template>
     <router-link class="privacy" to="/privacy">隐私政策 ↗</router-link>
   </section>
+  </MemberCenter>
 </template>
 
 <style scoped>
@@ -616,9 +791,21 @@ button.primary {
   grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
   gap: 8px;
 }
-.forgot { justify-self: end; margin-block: -15px; }
+.login-preferences {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  margin-block: -9px -8px;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.login-preferences label { display: flex; align-items: center; gap: 7px; margin: 0; cursor: pointer; min-height: 32px; }
+.login-preferences input { width: 15px; height: 15px; padding: 0; margin: 0; accent-color: var(--spot); }
+.login-preferences label:hover { color: var(--ink); }
+.login-preferences .link { padding: 0; min-height: 34px; }
 .code-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.provider i { width: 20px; height: 20px; background: currentColor; mask: var(--icon) center/contain no-repeat; }
+.provider i, .provider-title i { width: 20px; height: 20px; background: currentColor; mask: var(--icon) center/contain no-repeat; }
 .github { --icon: url('@fortawesome/fontawesome-free/svgs/brands/github.svg'); }
 .google { --icon: url('@fortawesome/fontawesome-free/svgs/brands/google.svg'); }
 .privacy { text-align: center; width: fit-content; margin: 12px auto; padding: 10px; font-size: 13px; }

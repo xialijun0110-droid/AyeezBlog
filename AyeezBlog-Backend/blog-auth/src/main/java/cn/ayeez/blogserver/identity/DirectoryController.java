@@ -34,11 +34,11 @@ class DirectoryController {
         String query="%"+q+"%";
         return Map.of(
             "users",p.db.queryForList("""
-                select u.id,u.username,u.email,u.role,u.status,u.last_login_at,f.uid is not null as mfa,
+                select u.id,u.username,u.nickname,u.avatar,u.created_at,u.email,u.role,u.status,u.last_login_at,f.uid is not null as mfa,
                 (select count(*) from auth_session s where s.uid=u.id and s.expires>? and (u.role<>1 or s.seen>?)) as sessions
                 from user u left join auth_factor f on u.id=f.uid
-                where u.username like ? or u.email like ? order by u.id limit 30 offset ?
-                """,now(),now()-900,query,query,Math.max(0,page)*30L),
+                where u.username like ? or u.email like ? or u.nickname like ? order by u.id limit 30 offset ?
+                """,now(),now()-900,query,query,query,Math.max(0,page)*30L),
             "roles",p.db.queryForList("select r.role_id,r.title,group_concat(permission order by permission) as scopes from auth_role r join auth_permission using(role_id) group by r.role_id,r.title"),
             "clients",p.db.queryForList("select id,client_id,client_name,redirect_uris,scopes from oauth2_registered_client order by client_id_issued_at desc"),
             "events",p.db.queryForList("select uid,action,source,device,created from auth_event order by id desc limit 60"));

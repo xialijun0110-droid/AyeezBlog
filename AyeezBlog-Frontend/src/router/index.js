@@ -19,6 +19,8 @@ const TalkDetail = () => import('@/views/TalkDetail.vue');
 const NotFound = () => import('@/views/NotFound.vue');
 
 const routes = [
+  { path: '/u/:name', name: 'MemberPage', component: () => import('@/center/MemberPage.vue'),
+    meta: {title: '个人主页', robots:'noindex, nofollow',allowAds:false} },
   { path: '/account', name: 'Account', component: () => import('@/views/Account.vue'),
     meta: { title: '账号与安全', robots: 'noindex, nofollow', allowAds: false } },
   ...Object.entries({ explore: '搜索与问答', resume: '个人简历' })

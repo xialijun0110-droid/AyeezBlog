@@ -1,4 +1,5 @@
 <script setup>
+import MemberAdmin from './MemberAdmin.vue'
 import { onMounted, ref, reactive } from 'vue'
 
 const data = ref(),
@@ -6,6 +7,7 @@ const data = ref(),
   error = ref(''),
   busy = ref(false),
   result = ref()
+const revision = ref(0)
 const tab = ref('用户'),
   q = ref(''),
   page = ref(0)
@@ -29,6 +31,7 @@ async function request(path, body) {
 async function load() {
   data.value = await request('manage?q=' + encodeURIComponent(q.value) + '&page=' + page.value)
   options.value = await request('options')
+  revision.value++
 }
 async function run(action = load) {
   if (busy.value) return
@@ -105,7 +108,7 @@ onMounted(() => run())
     <h1>认证与权限</h1>
     <div class="flex">
       <button
-        v-for="name in ['用户', '角色权限', '授权应用', '登录日志', '认证设置']"
+        v-for="name in ['用户', '角色权限', '授权应用', '登录日志', '个人中心', '认证设置']"
         :key="name"
         :aria-pressed="tab === name"
         @click="selectTab(name)"
@@ -121,11 +124,12 @@ onMounted(() => run())
           class="flex"
           @submit.prevent="navigate(0)"
         >
-          <input v-model="q" aria-label="搜索账号" placeholder="用户名或邮箱" /><button>查询</button>
+          <input v-model="q" aria-label="搜索账号" placeholder="用户名、昵称或邮箱" /><button>查询</button>
         </form>
         <div class="entry" v-for="user in data.users" :key="user.id">
           <div>
-            <strong>{{ user.username }} · #{{ user.id }}</strong> {{ user.email }}
+            <img v-if="user.avatar" :src="user.avatar" alt="" width="38" height="38" referrerpolicy="no-referrer" style="border-radius:50%;vertical-align:middle;margin-right:8px"/>
+            <strong v-if="user.nickname">{{ user.nickname }} · </strong><strong>{{ user.username }} · #{{ user.id }}</strong> {{ user.email }}
             <small
               >{{ user.status ? '启用' : '禁用' }} · {{ user.mfa ? '验证器已绑定' : '未绑定验证器' }} ·
               {{ user.sessions }} 个会话 · {{ user.last_login_at || '暂无登录' }}</small
@@ -143,6 +147,7 @@ onMounted(() => run())
             </select>
             <button @click="change(user, 'status')">{{ user.status ? '禁用' : '启用' }}</button>
             <button @click="change(user, 'revoke')">强制下线</button>
+            <MemberAdmin v-if="Number(user.role)!==1" :user="user" @changed="run()" />
           </div>
         </div>
         <p v-if="!data.users.length">没有匹配的账号</p>
@@ -219,6 +224,7 @@ onMounted(() => run())
           </div>
         </div>
       </article>
+      <MemberAdmin v-if="tab === '个人中心'" :key="revision" />
       <article v-if="tab === '认证设置' && options">
         <h2>账号注册</h2>
         <div class="entry" v-if="options.registrationAllowed">
@@ -242,7 +248,7 @@ onMounted(() => run())
         </div>
         <p>签发地址 · {{ options.issuer }}</p>
         <p>敏感凭据仅在服务端配置。调整权限和应用前，请在 5 分钟内重新登录。</p>
-        <a :href="options.issuer + '/account'">个人安全中心 ↗</a>
+        <a :href="options.issuer + '/account?tab=security'">个人安全中心 ↗</a>
       </article>
     </template>
   </section>
