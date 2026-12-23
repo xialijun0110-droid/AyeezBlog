@@ -6,7 +6,7 @@
         <AuthField id="admin-user" v-model="loginForm.username" label="用户名" icon="user"
           autocomplete="username" required />
         <AuthField id="admin-password" v-model="loginForm.password" label="密码" icon="lock"
-          type="password" autocomplete="current-password" required />
+          type="password" :password-limit="72" maxlength="72" autocomplete="current-password" required />
         <AuthCaptcha v-if="!legacy" ref="imageInput" v-model="digits" :challenge="challenge" :busy="fetching"
           :retry="cooldown ? retryLabel : ''" @refresh="refresh()" />
         <AuthField v-if="legacy" id="admin-totp" v-model="loginForm.code" icon="key"

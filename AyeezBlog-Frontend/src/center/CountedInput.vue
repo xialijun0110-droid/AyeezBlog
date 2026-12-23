@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref, watchEffect } from 'vue'
+import { ref } from 'vue'
+import { usePasswordLimit } from '../../../AyeezBlog-AuthUI/passwordLimit'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps({
@@ -9,20 +10,17 @@ const props = defineProps({
 })
 const value = defineModel({ type: String, required: true })
 const input = ref(null)
-// 密码上限按 UTF-8 字节计算，不能截断多字节字符后提交。
-const bytes = computed(() => props.byteLimit ? new TextEncoder().encode(value.value).length : 0)
-const over = computed(() => bytes.value > props.limit)
-watchEffect(() => input.value?.setCustomValidity(over.value ? '密码不能超过 ' + props.limit + ' 字节' : ''))
+const { warning, beforeInput } = usePasswordLimit(input, value, () => props.byteLimit ? props.limit : 0)
 </script>
 
 <template>
   <label class="counted">
     <span>
       {{ label }}
-      <small v-if="byteLimit" :class="{ over }">{{ value.length }} 字符 · {{ bytes }} / {{ limit }} 字节</small>
-      <small v-else>{{ value.length }} / {{ limit }}</small>
+      <small v-if="warning" class="over" role="alert">{{ warning }}</small>
+      <small v-else-if="!byteLimit">{{ value.length }} / {{ limit }}</small>
     </span>
-    <input ref="input" v-bind="$attrs" v-model="value" :maxlength="limit" />
+    <input ref="input" v-bind="$attrs" v-model="value" :maxlength="limit" @beforeinput="beforeInput" />
   </label>
 </template>
 

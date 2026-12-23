@@ -38,8 +38,16 @@ class LoginCaptchaTest {
             return Map.of("method", method);
         }
     };
+    LoginCaptchaTest() throws java.security.GeneralSecurityException {}
+
+    private final PasswordTransport transport = new PasswordTransport();
     private final LoginController api = new LoginController(policy, sessions, null, factors,
-            passwords, null, registration, images);
+            passwords, null, registration, images, transport);
+
+    private Object login(Map<String,String> body, HttpServletRequest request) throws Exception {
+        body.put("password", PasswordTransportTest.encrypt(transport, request.getServletPath(), password));
+        return api.login(body, request, null);
+    }
 
     private HttpServletRequest request(String path) {
         return (HttpServletRequest) Proxy.newProxyInstance(getClass().getClassLoader(),
@@ -84,19 +92,19 @@ class LoginCaptchaTest {
     @Test void bothLoginsRequireFreshImagesAndAdminStillNeedsTotp() throws Exception {
         var web = request("/auth/login/password");
         var admin = request("/admin/login");
-        var body = new HashMap<>(Map.of("username", "reader", "password", password));
-        assertThrows(ResponseStatusException.class, () -> api.login(body, web, null));
-        assertThrows(ResponseStatusException.class, () -> api.login(body, admin, null));
+        var body = new HashMap<>(Map.of("username", "reader"));
+        assertThrows(ResponseStatusException.class, () -> login(body, web));
+        assertThrows(ResponseStatusException.class, () -> login(body, admin));
         api.loginCaptcha(web);
         body.put("captchaId", "ticket");
         body.put("captcha", "0468");
-        assertEquals(Map.of("next", "mfa"), api.login(body, web, null));
-        assertThrows(ResponseStatusException.class, () -> api.login(body, admin, null));
+        assertEquals(Map.of("next", "mfa"), login(body, web));
+        assertThrows(ResponseStatusException.class, () -> login(body, admin));
         api.loginCaptcha(admin);
         assertEquals(403, assertThrows(ResponseStatusException.class,
-                () -> api.login(body, admin, null)).getStatusCode().value());
+                () -> login(body, admin)).getStatusCode().value());
         body.put("code", "123456");
         api.loginCaptcha(admin);
-        assertEquals(LoginController.ok(Map.of("method", "password+totp")), api.login(body, admin, null));
+        assertEquals(LoginController.ok(Map.of("method", "password+totp")), login(body, admin));
     }
 }

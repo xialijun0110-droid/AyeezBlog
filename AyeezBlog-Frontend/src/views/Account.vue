@@ -76,16 +76,43 @@ const adminLogin = query.admin === '1' || workspace || (query.step && target ===
 const rememberKey = adminLogin ? 'xia-admin-username' : 'xia-username'
 const remember = ref(true)
 let pendingLogin, expiry
-function restoreUsername() {
+let restoreVersion = 0
+let filledUsername = ''
+function cancelRestore() {
+  restoreVersion++
+  filledUsername = ''
+}
+async function restoreLogin() {
+  if (!remember.value) return
+  const version = ++restoreVersion
+  let username
   try {
-    const username = localStorage.getItem(rememberKey)
-    if (username && !form.username) form.username = username
+    username = localStorage.getItem(rememberKey)
   } catch {
     remember.value = false
+    return
   }
+  if (!username || (form.username && form.username !== username)) return
+  form.username = username
+  if (!window.isSecureContext || !window.PasswordCredential || !navigator.credentials?.get) return
+  // 只请求浏览器允许自动填充的同源凭据，不弹窗、不自动提交。
+  try {
+    const saved = await navigator.credentials.get({ password: true, mediation: 'silent' })
+    if (version !== restoreVersion || !remember.value || mode.value !== 'password' || profile.value ||
+        form.username !== username || form.password || saved?.type !== 'password' || saved.id !== username) return
+    form.password = saved.password
+    filledUsername = username
+  } catch {
+    // 浏览器拒绝静默读取时保留原生密码管理器的自动填充入口。
+  }
+}
+function clearAutoFill() {
+  if (filledUsername) form.password = ''
+  cancelRestore()
 }
 function forgetLogin() {
   if (!remember.value) {
+    clearAutoFill()
     try {
       localStorage.removeItem(rememberKey)
     } catch {
@@ -97,7 +124,7 @@ function discardLogin() {
   clearTimeout(expiry)
   pendingLogin = null
 }
-onUnmounted(discardLogin)
+onUnmounted(() => { cancelRestore(); discardLogin() })
 function prepareLogin() {
   let credential
   if (window.isSecureContext && window.PasswordCredential && navigator.credentials?.store) {
@@ -194,6 +221,7 @@ async function run(task, { independentLogin = false } = {}) {
   }
 }
 function clear() {
+  cancelRestore()
   Object.assign(form, { ticket: '', code: '', password: '', totp: '' })
   setup.value = null
   section.value = ''
@@ -223,7 +251,7 @@ async function choose(value) {
   }
   message.value = error.value = ''
   mode.value = value
-  if (value === 'password') restoreUsername()
+  if (value === 'password') void restoreLogin()
   // 登录与注册分别计数。切换场景后以服务端返回的锁定状态为准。
   answer.value = ''
   challenge.value = null
@@ -277,7 +305,7 @@ onMounted(() =>
     else if (!profile.value && options.value.registration && query.register === '1' && !adminLogin) {
       mode.value = 'register'
     }
-    if (!current && mode.value === 'password') restoreUsername()
+    if (!current && mode.value === 'password') void restoreLogin()
     // 登录图加载期间也允许直接发起通行密钥和 GitHub 登录。
     if (signup.value) await refreshImage()
     else if (showImage.value) refreshImage()
@@ -307,7 +335,12 @@ function submit(key = false) {
       register: 'register',
       reset: 'password/reset',
     }
-    const result = key === true ? await passkey('login', { admin: adminLogin ? '1' : '0' }) : await api(paths[mode.value], showImage.value ? { ...form, ...verification() } : { ...form })
+    const payload = mode.value === 'email'
+      ? { email: form.email, code: form.code, ticket: form.ticket }
+      : { ...form, ...(showImage.value ? verification() : {}) }
+    const result = key === true
+      ? await passkey('login', { admin: adminLogin ? '1' : '0' })
+      : await api(paths[mode.value], payload)
     if (mode.value === 'reset') {
       await choose('password')
       message.value = '密码已修改，请重新登录。'
@@ -447,13 +480,13 @@ function edit(key) {
       </div>
       <form :key="mode" @submit.prevent="submit" :autocomplete="mode === 'password' && remember ? 'on' : 'off'">
         <AuthField show-count v-if="mode === 'password' || signup" id="auth-username" icon="user" label="用户名"
-          v-model.trim="form.username" required name="username" :autocomplete="signup ? 'off' : 'username'" autocapitalize="none" spellcheck="false"
+          v-model.trim="form.username" @input="clearAutoFill" required name="username" :autocomplete="signup ? 'off' : 'username'" autocapitalize="none" spellcheck="false"
           :maxlength="signup ? 40 : 50" :pattern="signup ? '[a-zA-Z0-9_\\-]{3,40}' : undefined"
           :hint="signup ? '3 至 40 位字母、数字、横线或下划线' : ''" />
         <AuthField show-count v-if="useEmail" id="auth-email" label="邮箱" icon="mail" type="email" required
           v-model.trim="form.email" maxlength="254" autocomplete="email" hint="you@example.com" />
-        <AuthField show-count v-if="mode !== 'email'" id="auth-password" name="password" icon="lock" label="密码"
-          required v-model="form.password" type="password" maxlength="72"
+        <AuthField :password-limit="72" v-if="mode !== 'email'" id="auth-password" name="password" icon="lock" label="密码"
+          required v-model="form.password" @input="cancelRestore" type="password" maxlength="72"
           :minlength="mode === 'password' ? undefined : 12"
           :autocomplete="mode === 'password' ? 'current-password' : 'new-password'"
           :hint="mode === 'password' ? '' : '至少 12 位'" />

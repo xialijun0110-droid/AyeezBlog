@@ -23,8 +23,10 @@ class LoginController {
     private final Providers providers;
     private final Registration registration;
     private final ImageCaptcha images;
+    private final PasswordTransport transport;
     LoginController(AuthPolicy p,Sessions s,MailCodes mail,Factors factors,PasswordEncoder encoder,Providers providers,
-                    Registration registration, ImageCaptcha images) {
+                    Registration registration, ImageCaptcha images, PasswordTransport transport) {
+        this.transport = transport;
         this.images = images;
         this.registration = registration;
         this.p=p; this.db=p.db; sessions=s; this.mail=mail; this.factors=factors; this.encoder=encoder; this.providers=providers;
@@ -64,8 +66,7 @@ class LoginController {
         if ("login".equals(purpose)) images.verify(LOGIN, b, r.getRemoteAddr());
         return Map.of("ticket",mail.send(MailCodes.email(b),purpose,r.getRemoteAddr()));
     }
-    String password(Map<String,String> b) {
-        String password=field(b,"password");
+    String hashPassword(String password) {
         require(password.length()>=12 && password.getBytes(StandardCharsets.UTF_8).length<=72,400,"密码至少 12 位，最多 72 字节");
         return encoder.encode(password);
     }
@@ -74,13 +75,14 @@ class LoginController {
         require(registration.open(),403,"暂未开放注册");
         String name=field(b,"username").strip();
         require(name.matches("[a-zA-Z0-9_-]{3,40}"),400,"用户名应为 3 至 40 位字母、数字、横线或下划线");
+        String password=transport.decrypt(r.getServletPath(),b.get("password"));
         // 开启邮件时，图形验证在发放注册专用邮件凭证前完成。
         if (mail.ready()) {
             String email=mail.verify(b,"register");
-            db.update("insert into user(username,email,verified_at,password,role) values(?,?,now(),?,0)",name,email,password(b));
+            db.update("insert into user(username,email,verified_at,password,role) values(?,?,now(),?,0)",name,email,hashPassword(password));
         } else {
             images.verify(REGISTER, b, r.getRemoteAddr());
-            db.update("insert into user(username,password,role) values(?,?,0)",name,password(b));
+            db.update("insert into user(username,password,role) values(?,?,0)",name,hashPassword(password));
         }
         return sessions.start(sessions.find("username",name),"register",r,response);
     }
@@ -91,7 +93,7 @@ class LoginController {
     }
     @PostMapping({"/auth/login/password","/auth/login/admin","/admin/login"})
     Object login(@RequestBody Map<String,String> b,HttpServletRequest r,HttpServletResponse response) {
-        String name=field(b,"username").strip(), pass=field(b,"password");
+        String name=field(b,"username").strip();
         // 前台与管理端共用计数。先校验一次性图片，再进入密码和动态码校验。
         images.verify(LOGIN, b, r.getRemoteAddr());
         boolean legacy=r.getServletPath().equals("/admin/login");
@@ -101,6 +103,7 @@ class LoginController {
         String normalized=java.text.Normalizer.normalize(name,java.text.Normalizer.Form.NFKD)
                 .toLowerCase(Locale.ROOT).replaceAll("\\p{M}+","");
         p.limit("name:"+normalized,10,900);
+        String pass=transport.decrypt(r.getServletPath(),b.get("password"));
         var a=sessions.find("username",name);
         if(a==null || !a.active() || a.password()==null || "admin".equals(pass) ||
                 pass.getBytes(StandardCharsets.UTF_8).length>72 || !encoder.matches(pass,a.password()) ||
@@ -136,17 +139,18 @@ class LoginController {
     }
     @PostMapping("/auth/password/reset")
     Object reset(@RequestBody Map<String,String> b,HttpServletRequest r) {
+        String password=transport.decrypt(r.getServletPath(),b.get("password"));
         String email=mail.verify(b,"reset");
         var a=sessions.find("email",email);
         require(a!=null && a.active(),400,"无法重置此账号");
         if(a.admin() || factors.enabled(a.id()))
             require(factors.verify(a.id(),b.get("totp")),403,"需要有效的验证器动态码");
-        change(a.id(),b);
+        change(a.id(),password);
         p.audit(a.id(),"password:reset",r);
         return ok(true);
     }
-    private void change(long id,Map<String,String> b) {
-        db.update("update user set password=?,password_changed_at=now() where id=?",password(b),id);
+    private void change(long id,String password) {
+        db.update("update user set password=?,password_changed_at=now() where id=?",hashPassword(password),id);
         sessions.revoke(id);
     }
     @GetMapping("/auth/me")
@@ -186,7 +190,7 @@ class LoginController {
                 db.update("delete from auth_factor where uid=?",id);
                 db.update("delete from auth_recovery where uid=?",id);
                 sessions.revoke(id); break;
-            case "password": change(id,b); break;
+            case "password": change(id,transport.decrypt(r.getServletPath(),b.get("password"))); break;
             case "bind":
                 String email=mail.verify(b,"bind");
                 if(a.email()!=null) db.update("delete from auth_challenge where subject=? and purpose like 'mail:%'",a.email());

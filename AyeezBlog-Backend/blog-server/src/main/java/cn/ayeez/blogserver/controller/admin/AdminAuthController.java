@@ -5,6 +5,7 @@ import cn.ayeez.blogcommon.util.LoginAttemptGuard;
 import cn.ayeez.blogpojo.bo.Auth;
 import cn.ayeez.blogpojo.dto.response.LoginInfo;
 import cn.ayeez.blogserver.service.AuthService;
+import cn.ayeez.blogserver.identity.PasswordTransport;
 import cn.ayeez.blogserver.config.AdminSessionCookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -32,6 +33,9 @@ public class AdminAuthController {
     @Autowired
     private AuthService authServer;
 
+    @Autowired
+    private PasswordTransport transport;
+
     private final LoginAttemptGuard attempts = new LoginAttemptGuard(Clock.systemUTC());
 
     /**
@@ -56,7 +60,8 @@ public class AdminAuthController {
             return Result.error(429, "登录尝试过多，请 " + retry + " 秒后再试");
         }
 
-        LoginInfo loginInfo = authServer.login(auth);
+        String password = transport.decrypt(request.getServletPath(), auth.getPassword());
+        LoginInfo loginInfo = authServer.login(new Auth(auth.getId(), username, password, auth.getCode()));
         if (loginInfo == null) {
             log.info("管理员登录失败，来源：{}", source);
             return Result.error(403, "账号、密码或验证码错误");

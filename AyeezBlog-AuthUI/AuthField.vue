@@ -1,9 +1,11 @@
 <script setup>
-import { computed, ref, useAttrs, watchEffect } from 'vue'
+import { ref } from 'vue'
+import { usePasswordLimit } from './passwordLimit'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps({
   showCount: Boolean,
+  passwordLimit: Number,
   id: { type: String, required: true },
   label: { type: String, required: true },
   icon: { type: String, required: true },
@@ -20,28 +22,21 @@ const paths = {
 const model = defineModel({ type: String, required: true })
 const input = ref(null)
 const visible = ref(false)
-const attrs = useAttrs()
-const bytes = computed(() => props.showCount && props.type === 'password'
-  ? new TextEncoder().encode(model.value).length : 0)
-const over = computed(() => bytes.value > Number(attrs.maxlength))
-watchEffect(() => {
-  if (props.showCount && props.type === 'password') {
-    input.value?.setCustomValidity(over.value ? '密码不能超过 ' + attrs.maxlength + ' 字节' : '')
-  }
-})
+const { warning, beforeInput } = usePasswordLimit(input, model, () => props.passwordLimit)
 defineExpose({ focus: () => input.value?.focus(), reportValidity: () => input.value?.reportValidity() })
 </script>
 
 <template>
-  <div class="auth-field" :class="{ secret: type === 'password' }">
+  <div class="auth-field" :class="{ secret: type === 'password', counted: showCount && $attrs.maxlength }">
     <input ref="input" v-bind="$attrs" :id="id" v-model="model" :type="visible ? 'text' : type"
-      :placeholder="hint || ' '" />
+      @beforeinput="beforeInput" :placeholder="hint || ' '" />
     <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path :d="paths[icon]" /></svg>
     <label :for="id">{{ label }}</label>
-    <span v-if="showCount && $attrs.maxlength" class="field-count" :class="{ over }">
-      <template v-if="type === 'password'">{{ model.length }} 字符 · {{ bytes }} / {{ $attrs.maxlength }} 字节</template>
-      <template v-else>{{ model.length }} / {{ $attrs.maxlength }}</template>
+    <span v-if="showCount && $attrs.maxlength" class="field-count"
+      :class="{ full: model.length === Number($attrs.maxlength) }">
+      {{ model.length }} / {{ $attrs.maxlength }}
     </span>
+    <span v-if="warning" class="password-warning" role="alert">{{ warning }}</span>
     <button v-if="type === 'password'" type="button" :aria-label="visible ? '隐藏密码' : '显示密码'"
       @click="visible = !visible">
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -74,23 +69,40 @@ defineExpose({ focus: () => input.value?.focus(), reportValidity: () => input.va
   transition: border-color .18s;
   outline: none;
 }
+.secret input { padding-right: 44px; }
+.counted {
+  container-type: inline-size;
+  --count-right: 12px;
+  --count-width: 56px;
+}
+.counted:has(input[maxlength="4"], input[maxlength="6"]) {
+  --count-right: 10px;
+  --count-width: 28px;
+}
+.counted input { padding-right: calc(var(--count-right) + var(--count-width) + 6px); }
 .field-count {
   position: absolute;
-  right: 10px;
-  top: 0;
+  right: var(--count-right);
+  top: 50%;
   transform: translateY(-50%);
-  border-radius: 8px;
-  padding: 0 5px;
-  font: 11px/16px system-ui, sans-serif;
+  font: 12px/16px system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: var(--quiet);
-  background: var(--base);
   pointer-events: none;
 }
-.field-count.over { color: var(--danger); }
-#verify-image ~ .field-count, #auth-code ~ .field-count { right: 5px; }
-#auth-totp ~ .field-count { top: 100%; }
-.secret input { padding-right: 44px; }
+.field-count.full { color: var(--note); font-weight: 600; }
+.password-warning {
+  position: absolute;
+  right: 10px;
+  bottom: -8px;
+  padding: 0 5px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--danger);
+  border-radius: 6px;
+  background: var(--base);
+}
 input::placeholder { color: transparent; font-size: 13px; }
 input:focus::placeholder { color: var(--quiet); }
 .glyph, label, button { position: absolute; top: 50%; transform: translateY(-50%); }
@@ -115,6 +127,13 @@ label {
   pointer-events: none;
   white-space: nowrap;
   transition: top .17s, left .17s, background .17s, color .17s, padding .17s, font-size .17s;
+}
+/* 窄框放不下完整标签和计数时，沿用浮动标签样式。 */
+@container (max-width: 178px) {
+  .counted label { top: 0; left: 12px; padding-inline: 6px; font-size: 12px; background: var(--base); }
+}
+@container (max-width: 340px) {
+  #auth-totp ~ label { top: 0; left: 12px; padding-inline: 6px; font-size: 12px; background: var(--base); }
 }
 input:not(:placeholder-shown) ~ label, .auth-field:focus-within label {
   top: 0;

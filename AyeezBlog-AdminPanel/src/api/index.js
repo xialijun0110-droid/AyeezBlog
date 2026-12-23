@@ -1,3 +1,4 @@
+import { encryptPassword } from '../../../AyeezBlog-AuthUI/authRequest.js'
 import request from '@/utils/request'
 
 export * from './articles.js'
@@ -47,8 +48,8 @@ export function checkAdminSession() {
 }
 
 // 登录接口
-export function loginApi(data) {
-  return request.post('/admin/login', data)
+export async function loginApi(data) {
+  return request.post('/admin/login', await encryptPassword('/admin/login', data))
 }
 
 // 登出接口
