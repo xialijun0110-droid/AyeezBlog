@@ -1,4 +1,5 @@
 <script setup>
+import PostCover from './PostCover.vue'
 import { displayDate } from '@/utils/portfolio'
 defineProps({ posts: { type: Array, required: true } })
 </script>
@@ -6,7 +7,7 @@ defineProps({ posts: { type: Array, required: true } })
 <template>
   <div class="rows">
     <router-link v-for="post in posts" :key="post.id" :to="{ name: 'PostDetail', params: { id: post.id } }">
-      <img v-if="post.cover" :src="post.cover" alt="" loading="lazy" @error="$event.target.hidden = true">
+      <PostCover v-if="post.cover" :src="post.cover" @error="$event.target.hidden = true" />
       <span>
         <strong>{{ post.title }}</strong>
         <small>{{ post.topics.slice(0, 4).join(' · ') || post.description }}</small>

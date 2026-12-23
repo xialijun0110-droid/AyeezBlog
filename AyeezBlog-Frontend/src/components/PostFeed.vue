@@ -23,8 +23,8 @@
           <span>- Article -</span><span>({{ post.number }})</span>
         </div>
         <div class="cover">
-          <img v-if="post.cover || post.fallbackCover" :src="post.cover || post.fallbackCover"
-            loading="lazy" alt="" @error="useFallback(post)" />
+          <PostCover v-if="post.cover || post.fallbackCover" :src="post.cover || post.fallbackCover"
+            @error="useFallback(post)" />
           <div v-else class="typographic" aria-hidden="true">
             <img :src="$site.logo || '/mark.svg'" alt="" width="36" height="36" />
             <strong>{{ post.title }}</strong>
@@ -55,7 +55,8 @@
 
 <script setup>
 import { ref, shallowRef, onMounted } from 'vue'
-import { fetchPosts, fetchAlbums, fetchAlbumById } from '@/api'
+import { fetchPosts, fetchAlbums, fetchAlbumById, HOME_PAGE_SIZE, takeHomeFeed } from '@/api'
+import PostCover from './PostCover.vue'
 import { getPostCardBadges } from '@/utils/postCardBadges'
 import { displayDate } from '@/utils/portfolio'
 import { site } from '../studio'
@@ -75,7 +76,7 @@ const currentPage = ref(1)
 const totalPages = ref(1)
 const error = ref(false)
 const isLoading = ref(true)
-const pageSize = 12
+const pageSize = HOME_PAGE_SIZE
 let requestNo = 0
 let coverPool = []
 let coversTask
@@ -105,7 +106,9 @@ async function loadPosts() {
   isLoading.value = true
   error.value = false
   try {
-    const response = await fetchPosts(currentPage.value, pageSize, 'update_time', 'desc', selected.value)
+    const initial = request === 1 ? takeHomeFeed() : null
+    const response = await (initial || fetchPosts(currentPage.value, pageSize, 'update_time', 'desc', selected.value))
+    if (!response) throw new Error('首页文章读取失败')
     if (request !== requestNo) return
     const { rows, total, pageSize: perPage } = response.data || {}
     if (response.code !== 200 || !Array.isArray(rows) || !Number.isSafeInteger(total)) {

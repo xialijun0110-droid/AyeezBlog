@@ -14,7 +14,8 @@ RUN mvn -B -ntp package
 
 FROM eclipse-temurin:21-jre-jammy
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends nginx-light \
-    && rm -rf /var/lib/apt/lists/* && install -d -o 10001 -g 10001 -m 700 /app
+    && rm -rf /var/lib/apt/lists/* && ln -sf /dev/stderr /var/log/nginx/error.log \
+    && install -d -o 10001 -g 10001 -m 700 /app
 WORKDIR /app
 COPY --from=ui /ui/front/dist/ /site/
 COPY --from=ui /ui/admin/dist/ /site/admin/

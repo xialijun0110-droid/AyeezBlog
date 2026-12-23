@@ -202,17 +202,31 @@ import { site, trackReading } from '../studio';
 import { fetchPostById } from '@/api';
 import { loadTwikoo, getTwikooEnvId } from '@/utils/twikoo';
 import MarkdownIt from 'markdown-it';
-import markdownItTexmath from 'markdown-it-texmath';
-import katex from 'katex';
+import { markRaw } from 'vue';
 import DOMPurify from 'dompurify';
-import hljs from 'highlight.js';
 import fm from 'front-matter';
 import 'highlight.js/styles/github-dark.css';
-import 'katex/dist/katex.min.css';
 import Lenis from 'lenis';
 import { initSmoothScroll, destroySmoothScroll } from '@/plugins/smoothScroll';
 import { updatePageSeo, extractPlainTextExcerpt, buildCanonicalUrl } from '@/utils/seo';
 import { ensureAdsenseLoaded } from '@/utils/adsense';
+
+// 纯文字和摄影文章不下载高亮、公式引擎。非常用代码语言仍走完整语言包。
+async function loadHighlighter(content) {
+  const languages = Array.from(content.matchAll(/(?:`{3,}|~{3,})[ \t]*([^\s`~]+)/g), m => m[1]);
+  if (!languages.length) return null;
+  const { default: common } = await import('highlight.js/lib/common');
+  if (languages.every(lang => common.getLanguage(lang))) return common;
+  return (await import('highlight.js')).default;
+}
+
+async function loadMath(content) {
+  if (!content.includes('$')) return null;
+  const [plugin, katex] = await Promise.all([
+    import('markdown-it-texmath'), import('katex'), import('katex/dist/katex.min.css')
+  ]);
+  return { plugin: plugin.default, engine: katex.default };
+}
 
 export default {
   name: 'PostDetail',
@@ -221,6 +235,7 @@ export default {
   data() {
     return {
       post: {},
+      renderTools: {},
       loadError: false,
       commentsEnabled: !!getTwikooEnvId(),
       postNotFound: false,
@@ -245,11 +260,12 @@ export default {
   },
   computed: {
     renderedMarkdown() {
+      const { hljs, math } = this.renderTools;
       const md = new MarkdownIt({
         // 禁用 Markdown 原生 HTML，降低 XSS 风险
         html: false,
         highlight: function (str, lang) {
-          if (lang && hljs.getLanguage(lang)) {
+          if (lang && hljs?.getLanguage(lang)) {
             try {
               return hljs.highlight(str, { language: lang }).value;
             } catch (_) {}
@@ -257,7 +273,7 @@ export default {
           return ''; // 不高亮时走默认转义
         }
       });
-      md.use(markdownItTexmath, { engine: katex, delimiters: 'dollars' });
+      if (math) md.use(math.plugin, { engine: math.engine, delimiters: 'dollars' });
 
       // 自定义代码块渲染：增加头部信息 & 复制按钮
       const defaultFence =
@@ -294,9 +310,9 @@ export default {
       // 自定义图片渲染规则
       md.renderer.rules.image = function (tokens, idx) {
         const token = tokens[idx];
-        const src = token.attrGet('src');
-        const alt = token.content;
-        return `<img src="${src}" alt="${alt}" style="max-width: 100%; height: auto; display: block; margin: 10px 0;" />`;
+        const src = md.utils.escapeHtml(token.attrGet('src') || '');
+        const alt = md.utils.escapeHtml(token.content);
+        return `<img loading="lazy" decoding="async" src="${src}" alt="${alt}" style="max-width: 100%; height: auto; display: block; margin: 10px 0;" />`;
       };
 
       // 自定义标题渲染规则（添加锚点）
@@ -900,6 +916,10 @@ export default {
           this.applyPostSeo(null);
           return;
         }
+        const content = data.content || '';
+        const [hljs, math] = await Promise.all([loadHighlighter(content), loadMath(content)]);
+        if (this.disposed || this.id !== postId) return;
+        this.renderTools = markRaw({ hljs, math });
         this.stopReading?.();
         if (!data.editing) this.stopReading = trackReading(data.id);
         this.post = data;

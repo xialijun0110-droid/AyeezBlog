@@ -17,9 +17,9 @@
           class="album-card"
         >
           <div class="album-stack">
-            <img class="stack-photo stack-photo--one" :src="getCover(album, 0)" :alt="album.title" />
-            <img class="stack-photo stack-photo--two" :src="getCover(album, 1)" :alt="album.title" />
-            <img class="stack-photo stack-photo--three" :src="getCover(album, 2)" :alt="album.title" />
+            <img loading="lazy" decoding="async" class="stack-photo stack-photo--one" :src="getCover(album, 0)" :alt="album.title" />
+            <img loading="lazy" decoding="async" class="stack-photo stack-photo--two" :src="getCover(album, 1)" :alt="album.title" />
+            <img loading="lazy" decoding="async" class="stack-photo stack-photo--three" :src="getCover(album, 2)" :alt="album.title" />
           </div>
           <h3 class="album-title">{{ album.title }}</h3>
           <p class="album-desc">{{ album.description }}</p>

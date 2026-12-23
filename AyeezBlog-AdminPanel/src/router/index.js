@@ -1,19 +1,19 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { checkAdminSession } from '@/api/index'
-import Article from '@/views/Article.vue'
-import Category from '@/views/Category.vue'
-import Tag from '@/views/Tag.vue'
-import Contact from '@/views/Contact.vue'
 import Login from '@/views/Login.vue'
-import Links from '@/views/Links.vue'
-import AboutAnime from '@/views/AboutAnime.vue'
-import AboutAnimeCards from '@/views/AboutAnimeCards.vue'
-import Logs from '@/views/Logs.vue'
-import LogsView from '@/views/LogsView.vue'
-import Albums from '@/views/Albums.vue'
-import Talk from '@/views/Talk.vue'
-import AddTalk from '@/views/AddTalk.vue'
-import TalkSidebar from '@/views/TalkSidebar.vue'
+
+const Article = () => import('@/views/Article.vue')
+const Category = () => import('@/views/Category.vue')
+const Tag = () => import('@/views/Tag.vue')
+const Links = () => import('@/views/Links.vue')
+const AboutAnime = () => import('@/views/AboutAnime.vue')
+const AboutAnimeCards = () => import('@/views/AboutAnimeCards.vue')
+const Logs = () => import('@/views/Logs.vue')
+const LogsView = () => import('@/views/LogsView.vue')
+const Albums = () => import('@/views/Albums.vue')
+const Talk = () => import('@/views/Talk.vue')
+const AddTalk = () => import('@/views/AddTalk.vue')
+const TalkSidebar = () => import('@/views/TalkSidebar.vue')
 
 const routers = [
   { path: '/showcase', name: 'Showcase', component: () => import('@/views/Showcase.vue'), meta: { requiresAuth: true } },

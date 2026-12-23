@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import axios from 'axios'
+import { publicRead } from './api/publicRead'
 
 export const site = reactive({
   name: '技术博客', owner: '站长', github: '', bio: '', accent: '#91efc0', menu: ['explore', 'projects', 'resume', 'archive', 'about', 'open-source', 'support-me'],
@@ -12,10 +13,11 @@ export function sectionEnabled(name) {
 }
 
 export async function studio(path, data) {
-  const response = await axios({
+  const send = timeout => axios({
     method: data ? 'post' : 'get', url: '/api/studio/' + path,
-    baseURL: import.meta.env.VITE_API_BASE_URL || '/', data, timeout: path === 'search' ? 180000 : 12000
+    baseURL: import.meta.env.VITE_API_BASE_URL || '/', data, timeout
   })
+  const response = path === 'site' && !data ? await publicRead(send) : await send(path === 'search' ? 180000 : 12000)
   if (response.data?.code !== 200) throw new Error(response.data?.message || '服务暂时不可用')
   return response.data.data
 }

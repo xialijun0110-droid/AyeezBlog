@@ -1,5 +1,6 @@
 // src/api/index.js
 import axios from 'axios';
+import { publicRead } from './publicRead';
 
 // 后端地址：
 // - 生产/手机访问：默认同域（由 nginx/网关反代到后端），避免写死 localhost 导致移动端请求失败
@@ -19,11 +20,9 @@ const apiClient = axios.create({
 // 封装通用请求方法
 export const request = async (method, url, data = null) => {
   try {
-    const response = await apiClient({
-      method,
-      url,
-      data,
-    });
+    const response = method === 'GET'
+      ? await publicRead(timeout => apiClient({ method, url, data, timeout }))
+      : await apiClient({ method, url, data });
     return response.data;
   } catch (error) {
     console.error('API 请求失败:', error);
@@ -54,6 +53,19 @@ export const fetchPosts = (
   if (typeof featured === 'boolean') params.set('featured', String(featured));
   return request('GET', `/api/post/list?${params.toString()}`);
 };
+
+// 只预取首次访问首页的第一页。消费后即清除，翻页、筛选和手动重试仍实时查询。
+export const HOME_PAGE_SIZE = 12;
+let initialFeed;
+export function preloadHomeFeed() {
+  initialFeed = fetchPosts(1, HOME_PAGE_SIZE).catch(() => null);
+}
+
+export function takeHomeFeed() {
+  const task = initialFeed;
+  initialFeed = undefined;
+  return task;
+}
 
 // 归档和评论聚合按服务端实际页大小读取，兼容严格模式。
 export const fetchAllPosts = async (options = {}) => {
