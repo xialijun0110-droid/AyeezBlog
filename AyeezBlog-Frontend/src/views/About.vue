@@ -1,6 +1,6 @@
 <template>
   <div class="about-page">
-    <div class="about-inner">
+    <div class="about-inner page-width">
       <!-- 顶部：头像 + 标题 -->
       <section class="hero">
         <div class="hero-top">
@@ -390,17 +390,12 @@ export default {
 .about-page {
   width: 100%;
   min-height: calc(100vh - 68px);
-  padding: 20px;
+  padding-block: 20px;
   box-sizing: border-box;
   color: var(--ink);
   display: flex;
   justify-content: center;
   background: var(--paper);
-}
-
-.about-inner {
-  width: 100%;
-  max-width: 1100px;
 }
 
 .hero {
@@ -819,7 +814,7 @@ export default {
 
 @media (max-width: 520px) {
   .about-page {
-    padding: 14px;
+    padding-block: 14px;
   }
 
   .hero-top {

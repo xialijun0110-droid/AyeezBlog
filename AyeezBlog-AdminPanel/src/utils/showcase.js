@@ -48,7 +48,9 @@ export function validateShowcase(form) {
   }
   if (!form.supportText.trim()) return ['support', '请填写支持页介绍']
   if (Boolean(form.supportLabel.trim()) !== Boolean(form.supportUrl.trim())) return ['support', '链接名称与地址需同时填写']
-  if ([form.supportUrl, form.supportImage].some(s => s.trim() && !isPublicLink(s.trim()))) {
+  if ((form.supportUrl.trim() && !isPublicLink(form.supportUrl.trim())) ||
+      (form.supportImage.trim() && !/^\/api\/media\/images\/[a-f0-9-]{36}$/.test(form.supportImage.trim()) &&
+       !isPublicLink(form.supportImage.trim()))) {
     return ['support', '请使用不含账号密码的 HTTPS 公开链接']
   }
   return null

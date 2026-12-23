@@ -1,6 +1,6 @@
 <template>
   <div class="links">
-    <div class="links-inner">
+    <div class="links-inner page-width">
       <div class="links-header">
         <div class="links-tagline section-label">LINKS</div>
         <h1 class="links-title-gradient">{{ $route.meta.title }}</h1>
@@ -82,7 +82,7 @@
       </div>
 
       <!-- 友链评论区 -->
-      <div class="comment-card">
+      <div v-comment-limits class="comment-card">
         <h2 class="comment-title">友链评论区</h2>
         <div id="tlinkcomment" ref="twikooLink"></div>
       </div>
@@ -91,11 +91,12 @@
 </template>
 
 <script>
-import { loadTwikoo, getTwikooEnvId } from '@/utils/twikoo';
+import { commentLimits, loadTwikoo, getTwikooEnvId } from '@/utils/twikoo';
 import { fetchLinks } from '@/api';
 import defaultLinkAvatar from '@/assets/imgs/link-avatar-placeholder.png';
 
 export default {
+  directives: { commentLimits },
   name: 'Links',
   data() {
     return {
@@ -235,18 +236,13 @@ export default {
 
 <style scoped>
 .links {
-  padding: 20px;
+  padding-block: 20px;
   width: 100%;
   box-sizing: border-box;
   color: var(--ink);
   background: var(--paper);
   display: flex;
   justify-content: center;
-}
-
-.links-inner {
-  width: 100%;
-  max-width: 1300px;
 }
 
 .links-header {
@@ -284,7 +280,7 @@ export default {
 
 .links-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   gap: 16px;
   margin-bottom: 32px;
 }
@@ -357,6 +353,7 @@ export default {
 }
 
 .link-meta {
+  overflow-wrap: anywhere;
   overflow: hidden;
 }
 

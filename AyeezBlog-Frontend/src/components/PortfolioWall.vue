@@ -23,6 +23,8 @@ const items = ref([])
 const loading = ref(false)
 const failed = ref(false)
 const notes = computed(() => splitGuestbook(items.value))
+// 每段至少 4 张留言卡，覆盖首页最宽的 992px，循环时不留空。
+const laneRepeats = (lane) => Math.ceil(4 / lane.length)
 let observer, clock
 
 async function loadNotes() {
@@ -137,9 +139,9 @@ onBeforeUnmount(() => {
           <div
             class="xa-belt"
             :class="{ reverse: i === 1 }"
-            :style="{ '--count': lane.length * Math.ceil(3 / lane.length) }"
+            :style="{ '--count': lane.length * laneRepeats(lane) }"
           >
-            <template v-for="copy in 2 * Math.ceil(3 / lane.length)" :key="copy">
+            <template v-for="copy in 2 * laneRepeats(lane)" :key="copy">
               <GuestNote
                 v-for="(item, j) in lane"
                 :key="j"

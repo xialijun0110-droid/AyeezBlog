@@ -186,8 +186,7 @@ onMounted(loadPosts)
 <style scoped>
 .feed {
   --columns: 1;
-  width: calc(100% - 32px);
-  margin: 34px auto 0;
+  margin-top: 34px;
   color: var(--ink);
   font-family: Inter, 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
 }
@@ -197,8 +196,6 @@ header, nav, .filters, .meta, .summary {
 }
 header {
   justify-content: space-between;
-  margin: 0 auto;
-  width: min(100%, 758px);
   font-size: 14px;
   color: var(--quiet);
 }
@@ -251,7 +248,7 @@ button span {
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: 36px 32px;
-  margin: 48px 16px;
+  margin-block: 48px;
 }
 .posts[aria-busy="true"] {
   opacity: .55;
@@ -358,7 +355,6 @@ small {
 @media (min-width: 768px) {
   .feed {
     --columns: 3;
-    width: min(1024px, 100%);
   }
 }
 @media (min-width: 768px) and (max-width: 991px) {
@@ -371,7 +367,7 @@ small {
   small { font-size: 11px; line-height: 19px; padding-inline: 6px; margin-right: 4px; }
 }
 @media (max-width: 520px) {
-  header { padding-inline: 4px; font-size: 12px; }
+  header { font-size: 12px; }
   h2 { font-size: 19px; }
   .filters { gap: 10px 8px; padding-inline: 6px; }
   .filters button { padding-inline: 16px; }

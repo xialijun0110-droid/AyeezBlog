@@ -77,6 +77,7 @@
     <el-dialog :title="isEdit ? '编辑追番项' : '新增追番项'" v-model="dialogVisible" width="560px">
       <el-form :model="form" label-width="96px" @submit.prevent>
         <el-form-item label="图片 URL" required>
+          <MediaUpload folder="anime" @uploaded="form.imageUrl = $event" />
           <el-input v-model="form.imageUrl" type="textarea" :rows="2" placeholder="完整图片地址，如七牛外链" />
         </el-form-item>
         <el-form-item label="标题">
@@ -98,6 +99,7 @@
 </template>
 
 <script>
+import MediaUpload from '@/components/MediaUpload.vue'
 import {
   addAboutAnime,
   deleteAboutAnime,
@@ -107,6 +109,7 @@ import {
 } from '@/api'
 
 export default {
+  components: { MediaUpload },
   name: 'AboutAnime',
   data() {
     return {

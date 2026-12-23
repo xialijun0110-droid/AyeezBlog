@@ -31,6 +31,18 @@ public class QiniuImagePublisher {
     private static final Set<String> DIRECTORIES = Set.of("covers", "talks");
 
     private final QiniuProperties properties;
+    private final MediaStore store;
+
+    public boolean managed() { return store.enabled(); }
+
+    public void replace(String id, String sha, InputStream input) throws IOException {
+        if (!workers.tryAcquire()) throw new IllegalStateException("图片处理繁忙，请稍后重试");
+        try {
+            store.replace(id, sha, sanitize(input));
+        } finally {
+            workers.release();
+        }
+    }
     private final UploadManager uploads = imageUploads();
     private final Semaphore workers = new Semaphore(2);
 
@@ -41,11 +53,11 @@ public class QiniuImagePublisher {
     }
 
     public PublishedImage publish(String directory, InputStream input) throws IOException {
-        if (!DIRECTORIES.contains(directory)) {
+        if (!(managed() ? MediaStore.PUBLIC : DIRECTORIES).contains(directory)) {
             throw new IllegalArgumentException("不支持的上传用途");
         }
-        if (!StringUtils.hasText(properties.getAccessKey()) || !StringUtils.hasText(properties.getSecretKey())
-                || !StringUtils.hasText(properties.getBucket()) || !StringUtils.hasText(properties.getDomain())) {
+        if (!managed() && (!StringUtils.hasText(properties.getAccessKey()) || !StringUtils.hasText(properties.getSecretKey())
+                || !StringUtils.hasText(properties.getBucket()) || !StringUtils.hasText(properties.getDomain()))) {
             throw new IOException("Image storage is not configured");
         }
         if (!workers.tryAcquire()) {
@@ -57,6 +69,12 @@ public class QiniuImagePublisher {
                 image = sanitize(input);
             } catch (IOException e) {
                 throw new IllegalArgumentException("图片无法解码", e);
+            }
+            if (managed()) {
+                String id = UUID.randomUUID().toString();
+                String url = store.add(id, directory, directory + "-" + id.substring(0,8),
+                        "image/" + image.type(), image.bytes(), null);
+                return new PublishedImage(id, url);
             }
             String date = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy/MM/dd"));
             String key = directory + "/" + date + "/" + UUID.randomUUID() + "." + image.type();

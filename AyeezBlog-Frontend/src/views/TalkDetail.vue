@@ -1,6 +1,6 @@
 <template>
   <div class="talk-detail">
-    <div class="inner">
+    <div class="inner page-width">
       <div class="card">
         <div v-if="loading" class="state">加载中…</div>
         <div v-else-if="error" class="state state--error">加载失败：{{ error }}</div>
@@ -39,7 +39,7 @@
         </template>
       </div>
 
-      <div class="card">
+      <div v-comment-limits class="card">
         <div class="card-title">评论</div>
         <div id="tcomment-talk" ref="twikooTalk"></div>
       </div>
@@ -54,9 +54,10 @@
 
 <script>
 import { fetchTalkById } from '@/api'
-import { loadTwikoo, getTwikooEnvId } from '@/utils/twikoo'
+import { commentLimits, loadTwikoo, getTwikooEnvId } from '@/utils/twikoo'
 
 export default {
+  directives: { commentLimits },
   name: 'TalkDetail',
   props: ['id'],
   data() {
@@ -172,12 +173,10 @@ export default {
   display: flex;
   justify-content: center;
   min-height: calc(100vh - 68px);
-  padding: 20px;
+  padding-block: 20px;
 }
 
 .inner {
-  width: 100%;
-  max-width: 900px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -192,7 +191,6 @@ export default {
   border: 1px solid var(--rule);
   box-shadow: none;
   width: 100%;
-  max-width: 760px;
 }
 
 .meta {
@@ -328,7 +326,6 @@ export default {
     padding: 10px 0;
   }
   .inner {
-    max-width: none;
     gap: 8px;
   }
   .card {
@@ -337,7 +334,6 @@ export default {
     border-radius: 0;
     background: transparent;
     box-shadow: none;
-    max-width: none;
   }
   .avatar {
     width: 34px;

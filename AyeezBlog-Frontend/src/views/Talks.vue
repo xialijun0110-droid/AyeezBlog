@@ -1,6 +1,6 @@
 <template>
   <div class="talks">
-    <div class="talks-inner">
+    <div class="talks-inner page-width">
       <div class="talks-header">
         <div class="talks-tagline section-label">JOURNAL</div>
         <h1 class="talks-title-gradient">{{ $route.meta.title }}</h1>
@@ -321,12 +321,7 @@ export default {
   display: flex;
   justify-content: center;
   min-height: calc(100vh - 68px);
-  padding: 20px;
-}
-
-.talks-inner {
-  width: 100%;
-  max-width: 1120px;
+  padding-block: 20px;
 }
 
 .talks-header {
@@ -714,15 +709,6 @@ export default {
 }
 
 @media (max-width: 980px) {
-  .talks {
-    padding-left: 0;
-    padding-right: 0;
-  }
-
-  .talks-inner {
-    max-width: none;
-  }
-
   .talks-layout {
     grid-template-columns: 1fr;
     gap: 10px;

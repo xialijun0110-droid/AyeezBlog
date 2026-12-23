@@ -70,7 +70,7 @@ public record Showcase(List<String> sections, String writingTopic, String journa
         supportImage = text(supportImage, 500);
         if (supportLabel.isEmpty() != supportUrl.isEmpty()) throw new Invalid("支持链接的名称和地址需同时填写");
         if (!supportUrl.isEmpty()) https(supportUrl);
-        if (!supportImage.isEmpty()) https(supportImage);
+        if (!supportImage.isEmpty() && !MediaStore.managed(supportImage)) https(supportImage);
     }
 
     private static String text(String input, int length) {

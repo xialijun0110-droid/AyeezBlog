@@ -2,7 +2,7 @@
 import AccountMenu from '../center/AccountMenu.vue'
 import { member } from '../center/member'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { site, sectionEnabled } from '../studio'
 import ThemeSwitch from './ThemeSwitch.vue'
 import ImageTrail from './ImageTrail.vue'
@@ -28,6 +28,7 @@ const primary = computed(() =>
 const more = computed(() => site.menu.filter((key) => !primary.value.includes(key) && labels[key]))
 const menu = ref(null)
 const identityEnabled = ref(false)
+const hasMore = computed(() => identityEnabled.value || more.value.length > 0)
 onMounted(async () => {
   try {
     const res = await fetch('/api/auth/options')
@@ -35,6 +36,21 @@ onMounted(async () => {
   } catch { /* 认证服务离线时仍允许阅读 */ }
 })
 const route = useRoute()
+const router = useRouter()
+
+// 导航仅预取页面模块，数据请求仍由页面挂载时触发。
+function prefetchPage(event) {
+  const link = event.target.closest('a')
+  if (!link || navigator.connection?.saveData || link.pathname === route.path) return
+  const target = router.resolve(link.pathname)
+  if (!link.closest('.extra') && !['opensource', 'Archive', 'projects', 'About', 'support'].includes(target.name)) return
+  const load = target.matched.at(-1)?.components.default
+  // Vue Router 首次导航成功后会将懒加载函数替换为组件对象。
+  if (typeof load === 'function') {
+    load().catch(error => console.warn('导航预加载失败，点击时将重试', error))
+  }
+}
+
 function close(event) {
   if (menu.value && !menu.value.contains(event?.target)) menu.value.open = false
 }
@@ -48,7 +64,7 @@ onBeforeUnmount(() => document.removeEventListener('click', close))
 
 <template>
   <header class="blog-header" @keydown.esc="close()">
-    <div class="bar" :class="{ 'support-bar': route.name === 'support', 'account-bar': route.name === 'Account' }">
+    <div class="bar page-width" :class="{ 'support-bar': route.name === 'support', 'account-bar': route.name === 'Account' }">
       <router-link to="/" class="brand" :aria-label="site.name + ' 首页'">
         <img :src="site.logo || '/mark.svg'" alt="" width="36" height="36" />
         <span>{{ site.name.replace(' · ', ' ') }}</span>
@@ -60,7 +76,7 @@ onBeforeUnmount(() => document.removeEventListener('click', close))
         </svg>
         Magic Click!
       </span>
-      <nav aria-label="博客导航">
+      <nav aria-label="博客导航" @pointerover="prefetchPage" @focusin="prefetchPage">
         <router-link to="/">首页</router-link>
         <router-link v-if="site.menu.includes('open-source')" to="/open-source">开源</router-link>
         <router-link
@@ -71,14 +87,15 @@ onBeforeUnmount(() => document.removeEventListener('click', close))
           >{{ labels[key] }}</router-link
         >
         <router-link v-if="site.menu.includes('support-me')" class="support-link" to="/support-me">支持</router-link>
-        <details v-if="route.name === 'Account' || identityEnabled || more.length || site.menu.includes('support-me')" ref="menu" :class="{ 'support-only': !identityEnabled && !more.length }">
+        <details
+          ref="menu"
+          :class="{ 'support-only': !hasMore, 'compact-only': !hasMore && !site.menu.includes('support-me') }"
+        >
           <summary aria-label="更多导航" title="更多导航">•••</summary>
           <div class="extra">
-            <template v-if="route.name === 'Account'">
-              <router-link class="compact-link" to="/" @click="close">首页</router-link>
-              <router-link v-if="site.menu.includes('open-source')" class="compact-link" to="/open-source" @click="close">开源</router-link>
-              <router-link v-for="key in primary" :key="key" class="compact-link" :to="'/' + key" @click="close">{{ labels[key] }}</router-link>
-            </template>
+            <router-link class="compact-link" to="/" @click="close()">首页</router-link>
+            <router-link v-if="site.menu.includes('open-source')" class="compact-link" to="/open-source" @click="close()">开源</router-link>
+            <router-link v-for="key in primary" :key="key" class="compact-link" :to="'/' + key" @click="close()">{{ labels[key] }}</router-link>
             <router-link v-if="identityEnabled && !member" to="/account" @click="close()">登录与账号</router-link>
             <router-link v-if="site.menu.includes('support-me')" class="mobile-support" to="/support-me" @click="close()">支持作者</router-link>
             <router-link v-for="key in more" :key="key" :to="'/' + key" @click="close()">{{
@@ -107,8 +124,6 @@ nav {
   align-items: center;
 }
 .bar {
-  width: min(882px, 92%);
-  margin: auto;
   justify-content: space-between;
   min-height: 64px;
   gap: 12px;
@@ -178,6 +193,14 @@ a:hover,
   color: var(--ink);
   font-weight: 600;
 }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"], [data-motion="reduced"]) nav a {
+    transition: color 140ms ease-out, opacity 100ms ease-out;
+  }
+  nav a:active {
+    opacity: 0.7;
+  }
+}
 .writing,
 details {
   position: relative;
@@ -213,6 +236,25 @@ summary::-webkit-details-marker {
   max-height: 70vh;
   overflow: auto;
 }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"], [data-motion="reduced"]) details::details-content {
+    transition: content-visibility 150ms allow-discrete;
+  }
+  html:not([data-motion="off"], [data-motion="reduced"]) details .extra {
+    transition: opacity 150ms ease-out, transform 150ms ease-out;
+  }
+  @starting-style {
+    details[open] .extra {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+  details:not([open]) .extra {
+    opacity: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+  }
+}
 .extra a {
   border-radius: 8px;
   padding-inline: 12px;
@@ -246,17 +288,24 @@ summary::-webkit-details-marker {
 @media (min-width:681px) { .support-only { display:none; } }
 @media (max-width: 680px) {
   .support-link { display: none; }
-  .extra .mobile-support, .extra .compact-link { display: flex; }
+  .extra .mobile-support, .account-bar .extra .compact-link { display: flex; }
   .account-bar nav > a { display: none; }
   .account-bar .brand span { display: block; }
   .brand span { display: none; }
 }
 @media (max-width: 365px) {
   nav { gap: 8px; }
-  .bar { gap: 6px; width: 96%; }
+  .bar { gap: 6px; }
 }
 @media(max-width: 760px) {
   .bar:has(.member-menu) .brand span, .bar:has(.member-menu) .trail-hint { display:none }
   .bar:has(.member-menu) nav {gap:10px}
+}
+@media (min-width: 481px) {
+  .compact-only { display: none; }
+}
+@media (max-width: 480px) {
+  nav > a { display: none; }
+  .extra .compact-link { display: flex; }
 }
 </style>

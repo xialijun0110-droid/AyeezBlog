@@ -10,6 +10,7 @@ let observer
 const cardUrl = computed(() => {
   if (!visible.value) return undefined
   const src = props.src
+  if (src.startsWith('/api/media/images/')) return src + '?size=card'
   if (!src.includes('/demo-covers/')) return src
   try {
     const url = new URL(src, location.href)

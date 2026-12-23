@@ -31,7 +31,7 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="support">
+  <section class="support page-width">
     <header class="intro">
       <span class="section-label">SUPPORT</span>
       <h1>感谢支持</h1>
@@ -96,7 +96,7 @@ onMounted(load)
 </template>
 
 <style scoped>
-.support { width:min(92%,882px); margin:32px auto 52px; overflow-wrap:anywhere; }
+.support { margin-block:32px 52px; overflow-wrap:anywhere; }
 .intro { text-align:center; border-bottom:1px dashed var(--rule); padding-bottom:32px; }
 h1 { font:700 clamp(42px,6vw,62px)/1.2 'STKaiti','Kaiti SC',var(--serif); margin:clamp(30px,5vw,56px) auto 28px; }
 p { margin:0; line-height:1.85; }

@@ -178,6 +178,7 @@ export default {
     normalizeUrl(url) {
       const raw = (url || '').trim()
       if (!raw) return ''
+      if (raw.startsWith('/api/media/images/')) return raw
       if (/^https?:\/\//i.test(raw)) return raw
       if (/^\/\//.test(raw)) return `https:${raw}`
       return `https://${raw}`

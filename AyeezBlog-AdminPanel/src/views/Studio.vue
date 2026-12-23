@@ -1,4 +1,5 @@
 <script setup>
+import MediaUpload from '@/components/MediaUpload.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/utils/request'
@@ -87,7 +88,8 @@ onMounted(load)
           <el-form-item label="站点名称"><el-input v-model="form.name" maxlength="40"/></el-form-item>
           <el-form-item label="主题强调色"><el-color-picker v-model="themeColor"/><span class="hint">{{ themeColor }}</span></el-form-item>
         </div>
-        <el-form-item label="Logo 地址"><el-input v-model="form.logo" placeholder="https://… 留空使用默认图标"/></el-form-item>
+        <el-form-item label="Logo 地址"><MediaUpload folder="site" @uploaded="form.logo = $event" />
+          <el-input v-model="form.logo" placeholder="https://… 留空使用默认图标"/></el-form-item>
         <el-form-item label="导航菜单">
           <el-checkbox-group v-model="form.menu">
             <el-checkbox v-for="(label,id) in menu" :key="id" :value="id">{{label}}</el-checkbox>
@@ -107,7 +109,7 @@ onMounted(load)
       </template>
       <template v-else>
         <el-form-item label="公开昵称"><el-input v-model="form.owner" maxlength="60"/></el-form-item>
-        <el-form-item label="个人简介"><el-input v-model="form.bio" maxlength="300"/></el-form-item>
+        <el-form-item label="个人简介"><el-input v-model="form.bio" type="textarea" :rows="4" maxlength="300"/></el-form-item>
         <el-form-item label="技术栈（逗号分隔）"><el-input v-model="form.skills" maxlength="500"/></el-form-item>
         <el-form-item label="工作经历"><el-input v-model="form.experience" type="textarea" :rows="5" maxlength="5000"/></el-form-item>
         <el-form-item label="项目案例"><el-input v-model="form.cases" type="textarea" :rows="5" maxlength="5000"/></el-form-item>

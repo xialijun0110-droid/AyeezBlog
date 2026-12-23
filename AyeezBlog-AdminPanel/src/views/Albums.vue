@@ -107,6 +107,7 @@
           </el-select>
         </el-form-item>
         <el-form-item label="图片URL">
+          <MediaUpload folder="albums" @uploaded="photoForm.imageUrl = $event" />
           <el-input v-model="photoForm.imageUrl" placeholder="请输入图片URL" />
         </el-form-item>
         <el-form-item label="文案">
@@ -125,6 +126,7 @@
 </template>
 
 <script>
+import MediaUpload from '@/components/MediaUpload.vue'
 import {
   addAlbum,
   addAlbumPhoto,
@@ -138,6 +140,7 @@ import {
 } from '@/api'
 
 export default {
+  components: { MediaUpload },
   data() {
     return {
       activeTab: 'album',

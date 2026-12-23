@@ -89,20 +89,9 @@ button:disabled {
   background: var(--spot);
   color: var(--spot-ink, #191918);
 }
-/* 旧栏目保留独立布局与交互，共用同一套标题、分隔线和页面宽度。 */
-.app-root
-  .app-main
-  :is(
-    .archive-inner,
-    .talks-inner,
-    .links-inner,
-    .comments-inner,
-    .albums-inner,
-    .about-inner,
-    .privacy-inner,
-    .album-detail-inner
-  ) {
-  max-width: 882px;
+/* 首页、内容区与导航共用同一条边线，窄屏两侧各留 16px。 */
+.page-width {
+  width: min(992px, 100% - 2 * var(--page-gutter));
   margin-inline: auto;
   min-width: 0;
 }
@@ -162,12 +151,6 @@ button:disabled {
   border-color: var(--ink);
 }
 
-.page-width {
-  width: min(992px, 100% - 2 * var(--page-gutter));
-  margin-inline: auto;
-  min-width: 0;
-}
-
 .input-count {
   align-self: center;
   white-space: nowrap;
@@ -175,4 +158,28 @@ button:disabled {
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--quiet);
+}
+.search-count { position: relative; }
+.search-count input { width: 100%; min-width: 0; padding-right: 76px; }
+.search-count .input-count {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.twikoo [data-input-count] {
+  position: relative;
+  margin-bottom: 18px;
+}
+.twikoo [data-input-count]::after {
+  content: attr(data-input-count);
+  position: absolute;
+  top: 100%;
+  right: 4px;
+  color: var(--quiet);
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }

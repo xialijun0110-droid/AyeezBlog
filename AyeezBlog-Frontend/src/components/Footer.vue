@@ -45,7 +45,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <footer class="site-footer">
+  <footer class="site-footer page-width">
     <div class="footer-content">
       <span class="footer-line">{{ $site.name }}</span>
       <span v-if="site.analytics" class="footer-line"
@@ -65,8 +65,7 @@ onMounted(() => {
 
 <style scoped>
 .site-footer {
-  width: min(758px, 92%);
-  margin: 22px auto 0;
+  margin-top: 22px;
   padding: 16px 0 26px;
   border-top: 1px solid var(--rule);
   color: var(--quiet);

@@ -161,6 +161,7 @@ public class ArticleCoverImageService {
 
 
     private boolean qiniuConfigured() {
+        if (imagePublisher.managed()) return true;
 
         return StringUtils.hasText(qiniuProperties.getAccessKey())
 

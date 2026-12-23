@@ -188,10 +188,11 @@
         <div class="editor-pane editor-pane--source">
           <div class="editor-pane__head">
             <span class="editor-pane__label">Markdown 源码</span>
-            <span class="editor-pane__hint">支持 Front-Matter</span>
+            <MediaUpload folder="articles" label="插入图片" @uploaded="insertMedia" />
           </div>
           <div class="editor-pane__body">
             <el-input
+              ref="sourceEditor"
               v-model="markdownContent"
               type="textarea"
               placeholder="支持 Front-Matter；正文使用 Markdown 编写"
@@ -231,10 +232,11 @@ import DOMPurify from 'dompurify';
 import fm from 'front-matter';
 import yaml from 'js-yaml';
 import 'katex/dist/katex.min.css';
+import MediaUpload from '@/components/MediaUpload.vue'
 import { addPost, getPostDetail, updatePost, uploadQiniuImage, generateArticleDescription, generateArticleCover } from '../api/index';
 
 export default {
-  components: { WriterTools },
+  components: { WriterTools, MediaUpload },
   data() {
     return {
       loading: false,
@@ -339,6 +341,18 @@ export default {
     window.addEventListener('pagehide', this.saveDraft);
   },
   methods: {
+    insertMedia(url) {
+      const editor = this.$refs.sourceEditor?.textarea;
+      const text = this.markdownContent || '';
+      const pos = editor?.selectionStart || text.length;
+      const image = '\n\n![图片](' + url + ')\n\n';
+      this.markdownContent = text.slice(0, pos) + image + text.slice(pos);
+      this.parseFrontMatter();
+      this.$nextTick(() => {
+        editor?.focus();
+        editor?.setSelectionRange(pos + image.length, pos + image.length);
+      });
+    },
     queueDraft() {
       if (!this.draftReady || this.loading || this.submitting || this.savedDraft) return;
       this.draftDirty = true;
@@ -515,6 +529,7 @@ export default {
     normalizeCoverUrl(url) {
       const raw = (url || '').trim();
       if (!raw) return '';
+      if (raw.startsWith('/api/media/images/')) return raw
       if (/^https?:\/\//i.test(raw)) return raw;
       if (/^\/\//.test(raw)) return `https:${raw}`;
       return `https://${raw}`;

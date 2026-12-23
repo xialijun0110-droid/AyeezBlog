@@ -1,5 +1,5 @@
 <template>
-  <div class="post-container">
+  <div class="post-container page-width">
     <!-- 阅读模式：全屏、白底黑字、左右双滚动（文章/目录分离） -->
     <div
       v-if="isReadingMode"
@@ -121,20 +121,19 @@
         <!-- 文章评论区域（Twikoo） -->
         <section v-show="post.id && commentsEnabled" id="comments" class="post-comments">
           <h2 class="post-comments-title">评论</h2>
-          <div class="post-comment-card">
+          <div v-comment-limits class="post-comment-card">
             <div id="tcomment-post" ref="twikooPost"></div>
           </div>
         </section>
       </div>
     </main>
 
-    <div class="toc-sidebar-container">
+    <div v-if="headings.length" class="toc-sidebar-container">
     <!-- 目录（右侧，可折叠） -->
     <aside
       class="toc-sidebar"
       :class="{ 'toc-sidebar--mobile-open': isMobileTocOpen }"
       ref="tocSidebar"
-      v-if="headings.length"
       tabindex="0"
       @blur="onMobileTocBlur"
     >
@@ -187,7 +186,7 @@
       <button class="float-btn" @click="scrollToTop">
         顶
       </button>
-      <button class="float-btn float-btn--toc" @click="toggleMobileToc">
+      <button v-if="headings.length" class="float-btn float-btn--toc" aria-label="文章目录" @click="toggleMobileToc">
         目
       </button>
       <button aria-label="阅读模式" class="float-btn float-btn--reader" type="button" @click="toggleReadingMode">
@@ -203,7 +202,7 @@ import ReadingLinks from '@/components/ReadingLinks.vue';
 import { names } from '@/utils/publications';
 import { site, trackReading } from '../studio';
 import { fetchPostById } from '@/api';
-import { loadTwikoo, getTwikooEnvId } from '@/utils/twikoo';
+import { commentLimits, loadTwikoo, getTwikooEnvId } from '@/utils/twikoo';
 import MarkdownIt from 'markdown-it';
 import { markRaw } from 'vue';
 import DOMPurify from 'dompurify';
@@ -232,6 +231,7 @@ async function loadMath(content) {
 }
 
 export default {
+  directives: { commentLimits },
   name: 'PostDetail',
   components: { ReadingLinks, ReaderTools },
   props: ['id'],
@@ -1004,17 +1004,14 @@ export default {
 .post-container {
   display: flex;
   gap: 20px;
-  max-width: 1200px;
-  margin: 40px auto;
-  padding: 20px;
+  margin-block: 40px;
+  padding-block: 20px;
   justify-content: center;
   align-items: flex-start;
 }
 
-/* 文章主体固定一个合理宽度 */
 .post-main {
-  flex: 1 1 700px;
-  max-width: 700px;
+  flex: 1;
   min-width: 0;
 }
 
@@ -1427,8 +1424,8 @@ export default {
 @media (max-width: 768px) {
   .post-container {
     flex-direction: column;
-    margin: 80px auto 40px;
-    padding: 10px;
+    margin-block: 24px 40px;
+    padding-block: 10px;
   }
 
   .post-main {
@@ -1440,11 +1437,43 @@ export default {
     padding: 16px;
   }
 
+  /* 底部工具栏随文章结束，避免竖排按钮压住每行末尾的文字。 */
+  .float-buttons {
+    position: sticky;
+    right: auto;
+    bottom: 0;
+    width: 100%;
+    flex-direction: row;
+    justify-content: flex-end;
+    padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+    background: var(--paper);
+    border-top: 1px solid var(--rule);
+    z-index: 20;
+  }
+
+  .float-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .reader-guide {
+    right: 0;
+    bottom: 100%;
+    width: min(360px, 100%);
+  }
+
+  .reader-guide::after {
+    top: auto;
+    bottom: -9px;
+    right: 12px;
+    transform: rotate(135deg);
+  }
+
   /* 手机端：目录默认隐藏，点击右下角“目”按钮后，从右侧悬浮展开，带动画 */
   .toc-sidebar {
     position: fixed;
     right: 16px;
-    bottom: 70px;
+    bottom: calc(70px + env(safe-area-inset-bottom));
     width: 70vw;
     max-width: 320px;
     max-height: 82vh;

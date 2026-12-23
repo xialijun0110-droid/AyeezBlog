@@ -1,6 +1,6 @@
 <template>
   <div class="logs">
-    <div class="cards">
+    <div class="cards page-width">
 
 
       <h1 class="title">网站更新日志</h1>
@@ -300,17 +300,12 @@ export default {
 /* 页面整体样式 */
 .logs {
   width: 100%;
-  padding: 20px;
+  padding-block: 20px;
   color: var(--ink);
   font-family: 'Arial', sans-serif;
   background: var(--paper);
   /* 半透明黑色背景 */
   box-sizing: border-box;
-}
-
-.cards {
-  margin: 0 auto;
-  max-width: 1000px;
 }
 
 .title {
@@ -450,7 +445,7 @@ export default {
 /* 移动端适配 */
 @media (max-width: 768px) {
   .logs {
-    padding: 14px 12px;
+    padding-block: 14px;
   }
 
   .title {
@@ -497,7 +492,7 @@ export default {
 
 @media (max-width: 420px) {
   .logs {
-    padding: 12px 10px;
+    padding-block: 12px;
   }
 
   .title {

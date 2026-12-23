@@ -1,6 +1,6 @@
 <template>
   <div class="albums-page">
-    <div class="albums-inner">
+    <div class="albums-inner page-width">
       <div class="albums-header">
         <div class="albums-tagline section-label">ALBUMS</div>
         <h1 class="albums-title">{{ $route.meta.title }}</h1>
@@ -83,18 +83,13 @@ export default {
 
 <style scoped>
 .albums-page {
-  padding: 20px;
+  padding-block: 20px;
   width: 100%;
   box-sizing: border-box;
   color: var(--ink);
   display: flex;
   justify-content: center;
   min-height: calc(100vh - 68px);
-}
-
-.albums-inner {
-  width: 100%;
-  max-width: 1100px;
 }
 
 .albums-header {
@@ -223,7 +218,7 @@ export default {
 
 @media (max-width: 768px) {
   .albums-page {
-    padding: 16px;
+    padding-block: 16px;
   }
 
   .albums-title {

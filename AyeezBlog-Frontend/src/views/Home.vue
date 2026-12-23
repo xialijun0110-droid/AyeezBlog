@@ -12,7 +12,7 @@ const entries = [
 </script>
 
 <template>
-  <div class="portfolio">
+  <div class="portfolio page-width">
     <section class="xa-intro">
       <span class="xa-eyebrow">PORTFOLIO</span>
       <h1>代码<em>&amp;</em>生活</h1>
@@ -38,5 +38,5 @@ const entries = [
     </nav>
     <PortfolioWall v-if="sectionEnabled('wall')" />
   </div>
-  <PostFeed />
+  <PostFeed class="page-width" />
 </template>

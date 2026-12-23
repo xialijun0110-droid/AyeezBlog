@@ -1,5 +1,5 @@
 <template>
-  <div class="not-found-page">
+  <div class="not-found-page page-width">
     <div class="not-found-card">
       <div class="not-found-code">404</div>
       <h1 class="not-found-title">页面未找到</h1>
@@ -18,9 +18,8 @@
 
 <style scoped>
 .not-found-page {
-  width: 100%;
   min-height: calc(100vh - 68px);
-  padding: 24px 16px;
+  padding-block: 24px;
   box-sizing: border-box;
   display: flex;
   align-items: center;

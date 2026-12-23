@@ -1,6 +1,6 @@
 <template>
   <div class="comments">
-    <div class="comments-inner">
+    <div class="comments-inner page-width">
       <div class="comments-header">
         <div class="comments-tagline section-label">GUESTBOOK</div>
         <h1 class="comments-title-gradient">{{ $route.meta.title }}</h1>
@@ -99,7 +99,7 @@
         </div>
       </div>
 
-      <div class="comment-card">
+      <div v-comment-limits class="comment-card">
         <div class="card-header">
           <h2 class="card-title">留言区</h2>
           <span class="meta-muted">提示：这里发表的是本页（/comments）评论</span>
@@ -114,7 +114,7 @@
 
 <script>
 import { fetchAllPosts } from '@/api';
-import { loadTwikoo, getTwikooEnvId, mapCommentPathToPagePath, twikooKeysForUrl, htmlToText, fetchTwikooComments } from '@/utils/twikoo';
+import { commentLimits, loadTwikoo, getTwikooEnvId, mapCommentPathToPagePath, twikooKeysForUrl, htmlToText, fetchTwikooComments } from '@/utils/twikoo';
 
 const CommentNode = {
   name: 'CommentNode',
@@ -158,6 +158,7 @@ const CommentNode = {
 };
 
 export default {
+  directives: { commentLimits },
   name: 'Comments',
   components: { CommentNode },
   data() {
@@ -429,13 +430,8 @@ export default {
   display: flex;
   justify-content: center;
   min-height: calc(100vh - 68px);
-  padding: 20px;
+  padding-block: 20px;
   --indent-step: 16px;
-}
-
-.comments-inner {
-  width: 100%;
-  max-width: 1100px;
 }
 
 .comments-header {
@@ -487,7 +483,6 @@ export default {
 }
 
 .comment-card--all {
-  max-width: 900px;
   margin-left: auto;
   margin-right: auto;
   background: var(--base);
@@ -936,7 +931,7 @@ export default {
 
 @media (max-width: 768px) {
   .comments {
-    padding: 16px;
+    padding-block: 16px;
     --indent-step: 14px;
   }
 
@@ -1074,7 +1069,7 @@ export default {
 
 @media (max-width: 360px) {
   .comments {
-    padding: 12px;
+    padding-block: 12px;
   }
 
   .comment-card {

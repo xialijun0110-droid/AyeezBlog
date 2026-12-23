@@ -30,7 +30,7 @@ async function load() {
 onMounted(load)
 </script>
 <template>
-  <section class="library">
+  <section class="library page-width">
     <span class="section-label">OPEN SOURCE</span>
     <h1>开源</h1>
     <p class="intro">{{ showRepos ? '我的公开仓库与开源项目。' : '搭建本站用到的开源项目。' }}</p>
@@ -42,7 +42,10 @@ onMounted(load)
       <template v-if="projects.length">
         <p>{{ projects.length }} 个原创仓库 · 累计 {{ stars }} Stars</p>
         <div class="controls">
-          <input v-model="query" type="search" placeholder="按名称、技术栈或主题搜索" aria-label="搜索仓库">
+          <label class="search-count">
+            <input v-model="query" type="search" maxlength="120" placeholder="按名称、技术栈或主题搜索" aria-label="搜索仓库">
+            <span class="input-count">{{ query.length }} / 120</span>
+          </label>
           <select v-model="sort" aria-label="仓库排序"><option value="updated">最近更新</option><option value="stars">Stars 最多</option></select>
         </div>
         <div class="grid">
@@ -65,7 +68,7 @@ onMounted(load)
   </section>
 </template>
 <style scoped>
-.library { width:min(92%,882px); margin:40px auto; overflow-wrap:anywhere; }
+.library { margin-block:40px; overflow-wrap:anywhere; }
 h1 { font:700 42px var(--serif); margin:14px 0; text-align:center; }
 .intro { text-align:center; }
 header,.controls { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin:32px 0 14px; }
@@ -79,5 +82,5 @@ a:hover { color:var(--note); }
 .grid a:hover { border-color:var(--note); }
 small { margin-top:auto; font:12px var(--mono); }
 input,button,select { border:1px solid var(--rule); padding:7px 13px; border-radius:18px; background:var(--base); }
-input { min-width:0; flex:1; }
+.search-count { flex: 1 1 250px; min-width: 0; }
 </style>

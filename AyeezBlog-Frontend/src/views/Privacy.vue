@@ -1,6 +1,6 @@
 <template>
   <div class="privacy-page">
-    <div class="privacy-inner">
+    <div class="privacy-inner page-width">
       <section class="hero">
         <h1 class="hero-title">PRIVACY POLICY</h1>
         <p class="hero-subtitle">{{ $site.name }} · 数据使用说明</p>
@@ -32,17 +32,12 @@
 .privacy-page {
   width: 100%;
   min-height: calc(100vh - 68px);
-  padding: 20px;
+  padding-block: 20px;
   box-sizing: border-box;
   color: var(--ink);
   display: flex;
   justify-content: center;
   background: var(--paper);
-}
-
-.privacy-inner {
-  width: 100%;
-  max-width: 900px;
 }
 
 .hero {
@@ -142,7 +137,7 @@
 
 @media (max-width: 768px) {
   .privacy-page {
-    padding: 12px;
+    padding-block: 12px;
   }
 
   .hero-title {

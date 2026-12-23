@@ -21,6 +21,7 @@ export const groups = [
       ['/', '首页', House],
       ['/identity', '认证与权限', Setting],
       ['/studio', '站点配置中心', Setting],
+      ['/files', '文件管理中心', Folder],
       ['/showcase', '前台内容', Monitor],
     ],
   },

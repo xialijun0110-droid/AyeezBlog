@@ -28,6 +28,7 @@ public class SupportCodes {
     private static final String KEY = "support_codes";
     private static final int MAX_BYTES = 1024 * 1024;
     private final StudioSettings settings;
+    private final MediaStore media;
     private final JdbcTemplate db;
     private final ObjectMapper json;
 
@@ -79,7 +80,11 @@ public class SupportCodes {
         }
         if (file.isEmpty() || file.getSize() > MAX_BYTES) throw new IllegalArgumentException("单张收款码限 1 MB");
         try {
-            return parse(file.getBytes(), enabled, wechat);
+            byte[] data = file.getBytes();
+            Code parsed = parse(data, enabled, wechat);
+            media.payment(wechat ? "wechat" : "alipay",
+                    parsed.image.startsWith("data:image/png") ? "image/png" : "image/jpeg", data);
+            return parsed;
         } catch (IOException e) {
             throw new IllegalArgumentException("无法读取图片，请重新选择");
         }

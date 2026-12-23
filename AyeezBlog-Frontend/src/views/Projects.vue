@@ -3,14 +3,14 @@ import { computed } from 'vue'
 import { site } from '../studio'
 import { usePublications } from '@/usePublications'
 import PostRows from '@/components/PostRows.vue'
-const {posts, loading, failed, reload} = usePublications()
+const {posts, loading, failed, reload} = usePublications(true, { reusePreview: true })
 const writings = computed(() => posts.value.filter(p => p.topics.includes(site.showcase.projectTopic)))
 const related = computed(() => writings.value.length
   ? writings.value : posts.value.filter(post => post.topics.includes(site.showcase.writingTopic)).slice(0,4))
 const features = site.showcase.cards
 </script>
 <template>
-  <section class="works">
+  <section class="works page-width">
     <span class="section-label">PROJECTS</span>
     <h1>项目展示</h1>
     <p class="intro">在这里体验 {{ site.name }} 的功能，或去看<router-link to="/open-source">开源仓库 ↗</router-link>。</p>
@@ -33,7 +33,7 @@ const features = site.showcase.cards
   </section>
 </template>
 <style scoped>
-.works { width:min(92%,960px); margin:40px auto; }
+.works { margin-block:40px; }
 h1 { font:700 42px var(--serif); margin:14px auto; }
 h1,.intro { text-align:center; }
 h2 { font:700 22px var(--serif); margin:36px 0 16px; border-bottom:1px dashed var(--rule); padding-bottom:12px; }

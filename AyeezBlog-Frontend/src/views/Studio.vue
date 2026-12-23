@@ -46,7 +46,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="studio">
+  <section class="studio page-width">
     <div class="section-label">{{ page === 'resume' ? 'PROFILE' : 'KNOWLEDGE' }}</div>
     <template v-if="page === 'explore'">
       <h1>探索文章</h1>
@@ -57,6 +57,7 @@ onMounted(() => {
       <form @submit.prevent="load">
         <input v-model="q" aria-label="关键词或问题" maxlength="200" required :disabled="busy"
           :placeholder="mode === 'ask' ? '想了解博客里的什么内容？' : '搜索标题、正文或代码片段'">
+        <span class="input-count">{{ q.length }} / 200</span>
         <button :disabled="busy || !q.trim() || (mode !== 'text' && !site.publicAi)">{{ busy ? '检索中…' : mode === 'ask' ? '提问' : '搜索' }}</button>
       </form>
       <p v-if="mode !== 'text'">{{ !site.publicAi ? '站长还未开放 AI 服务，全文搜索仍然可用。' :
@@ -89,7 +90,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.studio{max-width:882px;margin:0 auto;padding:32px 0;width:92%;overflow-wrap:anywhere}
+.studio{padding:32px 0;overflow-wrap:anywhere}
 small,.studio a,.skills span{color:var(--note)}
 
 h1{font:700 clamp(32px,5vw,44px) var(--serif);margin:12px 0 25px;letter-spacing:-1px;text-align:center}

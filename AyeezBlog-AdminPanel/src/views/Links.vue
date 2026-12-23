@@ -130,6 +130,7 @@
           <el-input v-model="linkForm.link" placeholder="请输入站点链接" />
         </el-form-item>
         <el-form-item label="头像地址">
+          <MediaUpload folder="links" @uploaded="linkForm.avatar = $event" />
           <el-input v-model="linkForm.avatar" placeholder="请输入头像URL（可选）" />
         </el-form-item>
         <el-form-item label="站点描述">
@@ -151,6 +152,7 @@
 </template>
 
 <script>
+import MediaUpload from '@/components/MediaUpload.vue'
 import {
   addLink,
   addLinkClass,
@@ -163,6 +165,7 @@ import {
 } from '@/api'
 
 export default {
+  components: { MediaUpload },
   data() {
     return {
       activeTab: 'class',

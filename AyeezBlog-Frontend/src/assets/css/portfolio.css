@@ -19,6 +19,8 @@
   opacity: 0.86;
 }
 .portfolio .xa-intro {
+  max-width: 882px;
+  margin-inline: auto;
   text-align: center;
   padding: 25px 0 27px;
 }
@@ -51,8 +53,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  width: min(100%, 758px);
-  margin: 0 auto 29px;
+  margin-bottom: 29px;
 }
 .portfolio .xa-paths a {
   border: 1px solid var(--rule);
@@ -89,8 +90,6 @@
   height: 16px;
 }
 .portfolio .xa-wall {
-  max-width: 758px;
-  margin: 0 auto;
   border: 1px solid var(--rule);
   background: var(--base);
 }
@@ -279,7 +278,7 @@
 .portfolio .xa-belt .xa-quote {
   font-size: 13.5px;
 }
-@container (max-width:875px) {
+@media (max-width: 1140px) {
   .portfolio .xa-hint {
     display: none;
   }
@@ -349,8 +348,6 @@
   }
 }
 .portfolio {
-  width: min(92%, 882px);
-  margin: auto;
   container-type: inline-size;
   font-size: 14px;
   line-height: 1.55;

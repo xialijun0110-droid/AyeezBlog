@@ -1,4 +1,5 @@
 <script setup>
+import MediaUpload from '@/components/MediaUpload.vue'
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -240,7 +241,8 @@ onMounted(() => { load(); loadTopics(); loadCodes() })
           </article>
         </div>
         <p v-else>正在读取收款码…</p>
-        <el-form-item label="支持图片或二维码（可选）"><el-input v-model="form.supportImage" maxlength="500" placeholder="https://…" /></el-form-item>
+        <el-form-item label="支持图片或二维码（可选）"><MediaUpload folder="site" @uploaded="form.supportImage = $event" />
+          <el-input v-model="form.supportImage" maxlength="500" placeholder="https://…" /></el-form-item>
         <p>此图片单独展示，不受上方开关控制。图片和链接保存后对访客公开。请勿填写私有地址、密钥或临时授权链接。此页只展示信息，不处理支付。</p>
       </template>
       <template v-if="tab === 'reading'">

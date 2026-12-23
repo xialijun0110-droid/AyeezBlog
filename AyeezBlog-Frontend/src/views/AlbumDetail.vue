@@ -1,6 +1,6 @@
 <template>
   <div class="album-detail-page">
-    <div class="album-detail-inner">
+    <div class="album-detail-inner page-width">
       <button class="back-btn" type="button" @click="goBack">← 返回相册列表</button>
 
       <p v-if="isLoading" role="status">正在加载照片…</p>
@@ -126,18 +126,13 @@ export default {
 
 <style scoped>
 .album-detail-page {
-  padding: 20px;
+  padding-block: 20px;
   width: 100%;
   box-sizing: border-box;
   color: var(--ink);
   display: flex;
   justify-content: center;
   min-height: calc(100vh - 68px);
-}
-
-.album-detail-inner {
-  width: 100%;
-  max-width: 1100px;
 }
 
 .back-btn {
@@ -259,7 +254,7 @@ export default {
 
 @media (max-width: 768px) {
   .album-detail-page {
-    padding: 16px;
+    padding-block: 16px;
   }
 
   .album-name {
