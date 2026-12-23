@@ -9,6 +9,14 @@
         VALUES (#{id}, #{title}, #{content}, #{cover}, #{description}, #{createTime}, #{updateTime}, #{categoryId},
                 #{pinned}, #{featured}, #{editing}, #{water})
     </insert>
+    <!-- 在同一事务中锁住原文并存档。恢复时先加载到编辑器，由用户确认发布。 -->
+    <insert id="saveRevision">
+        INSERT INTO blog_revision(post_id,snapshot)
+        SELECT id,JSON_OBJECT('id',id,'title',title,'content',content,'description',description,
+            'cover',cover,'date',DATE_FORMAT(create_time,'%Y-%m-%d'),'updated',DATE_FORMAT(update_time,'%Y-%m-%d'),
+            'pinned',pinned,'featured',featured,'editing',editing,'water',water)
+        FROM blog_post WHERE id=#{id} FOR UPDATE
+    </insert>
     <update id="update">
         UPDATE blog_post
         SET
@@ -41,8 +49,34 @@
         featured,
         editing,
         water
+        <if test="includeTopics">
+            , (SELECT CONCAT_WS(',', parent.name, c.name)
+               FROM blog_category c LEFT JOIN blog_category parent ON parent.id = c.parent_id
+               WHERE c.id = blog_post.category_id) AS category
+            , (SELECT GROUP_CONCAT(t.name ORDER BY t.id SEPARATOR ',')
+               FROM blog_post_tag pt INNER JOIN blog_tag t ON t.id = pt.tag_id
+               WHERE pt.post_id = blog_post.id) AS tags
+        </if>
         FROM blog_post
         <where>
+            <if test="featured != null">
+                AND featured = #{featured}
+            </if>
+            <!-- 先筛选再分页。分类与标签可能同时命中，使用 EXISTS 保证每篇文章只计一次。 -->
+            <if test="topic != null and topic != ''">
+                AND (
+                    EXISTS (
+                        SELECT 1 FROM blog_category c
+                        LEFT JOIN blog_category parent ON parent.id = c.parent_id
+                        WHERE c.id = blog_post.category_id AND (c.name = #{topic} OR parent.name = #{topic})
+                    )
+                    OR EXISTS (
+                        SELECT 1 FROM blog_post_tag pt
+                        JOIN blog_tag t ON t.id = pt.tag_id
+                        WHERE pt.post_id = blog_post.id AND t.name = #{topic}
+                    )
+                )
+            </if>
             <if test="(title != null and title != '') or (keyword != null and keyword != '')">
                 AND title LIKE CONCAT('%',
                 <choose>

@@ -1,4 +1,4 @@
-const ADSENSE_CLIENT = 'ca-pub-7074159807555116';
+const ADSENSE_CLIENT = import.meta.env.VITE_ADSENSE_CLIENT;
 const ADSENSE_SCRIPT_ID = 'google-adsense-script';
 const ADSENSE_SRC = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`;
 
@@ -9,7 +9,7 @@ let adsenseInjected = false;
  * 站点所有权验证由 index.html 中的 <meta name="google-adsense-account"> 全站保障。
  */
 export function ensureAdsenseLoaded() {
-  if (typeof document === 'undefined') return;
+  if (!ADSENSE_CLIENT || typeof document === 'undefined') return;
   if (adsenseInjected || document.getElementById(ADSENSE_SCRIPT_ID)) {
     adsenseInjected = true;
     return;

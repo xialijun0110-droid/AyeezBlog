@@ -1,8 +1,5 @@
-const SITE_ORIGIN = 'https://blog.ayeez.cn';
-const SITE_NAME = '阿叶Ayeez的博客';
-const DEFAULT_TITLE = '阿叶Ayeez的博客~';
-const DEFAULT_DESCRIPTION =
-  '阿叶 Ayeez 的个人技术博客，记录 Java、Spring Boot、MySQL、Docker、网络原理与项目实战学习笔记。';
+import { site } from '../studio'
+const SITE_ORIGIN = location.origin
 const JSON_LD_SCRIPT_ID = 'ayeez-page-jsonld';
 
 function ensureMetaTag(name) {
@@ -66,6 +63,9 @@ export function updatePageSeo({
 } = {}) {
   if (typeof document === 'undefined') return;
 
+  const SITE_NAME = site.name
+  const DEFAULT_TITLE = site.name
+  const DEFAULT_DESCRIPTION = site.bio || site.name
   const trimmedTitle = title ? String(title).trim() : '';
   document.title = trimmedTitle
     ? (trimmedTitle.includes(SITE_NAME) ? trimmedTitle : `${trimmedTitle} - ${SITE_NAME}`)

@@ -2,18 +2,25 @@
   <div class="talks">
     <div class="talks-inner">
       <div class="talks-header">
-        <div class="talks-tagline">this is</div>
-        <div class="talks-title-gradient">moment</div>
-        <p class="talks-subtitle">一些碎碎念，谁拉这了</p>
+        <div class="talks-tagline section-label">JOURNAL</div>
+        <h1 class="talks-title-gradient">{{ $route.meta.title }}</h1>
+        <p class="talks-subtitle">记录生活与开发中的片刻。</p>
       </div>
 
       <div class="talks-layout">
         <main class="talks-main">
+          <p v-if="journalLoading" role="status">正在读取随笔…</p>
+          <p v-else-if="journalError" role="alert">随笔加载失败。<button @click="loadJournal">重试</button></p>
+          <section v-else-if="journals.length" class="journals">
+            <h2>生活随笔</h2>
+            <PostRows :posts="journals.slice(0,5)" />
+            <router-link :to="{path:'/archive',query:{topic:$site.showcase.journalTopic}}">查看全部随笔 ↗</router-link>
+          </section>
           <div v-if="loading" class="state">加载中…</div>
-          <div v-else-if="error" class="state state--error">加载失败：{{ error }}</div>
-          <div v-else-if="!items.length" class="state">还没有说说。</div>
+          <div v-else-if="error" class="state state--error">说说加载失败。<button @click="load">重试</button></div>
+          <div v-else-if="!items.length && !journals.length && !journalLoading && !journalError" class="state">还没有说说。</div>
 
-          <div v-else class="talk-list">
+          <div v-else-if="items.length" class="talk-list">
             <article v-for="t in items" :key="t.id" class="talk-card" @click="goDetail(t.id)">
               <div class="moment">
                 <img class="avatar" :src="authorAvatar" alt="" />
@@ -60,7 +67,8 @@
             </button>
           </div>
 
-          <template v-if="!sidebarCompact">
+          <p v-if="sidebarError && !sidebarCompact" role="alert">状态加载失败。<button @click="loadSidebar">重试</button></p>
+          <template v-else-if="!sidebarCompact && !sidebarLoading">
           <section class="side-card">
             <div class="side-title">我的状态</div>
             <div class="status-row">
@@ -89,7 +97,7 @@
             </ul>
           </section>
 
-          <section class="side-card">
+          <section v-if="sideNotes.length" class="side-card">
             <div class="side-title">碎碎念</div>
             <ul class="side-list">
               <li v-for="(x, i) in sideNotes" :key="i">{{ x }}</li>
@@ -114,14 +122,17 @@
 </template>
 
 <script>
+import { readPublications } from '@/usePublications'
+import PostRows from '@/components/PostRows.vue'
 import { fetchTalks, fetchTalkSidebar } from '@/api'
 
 export default {
   name: 'Talks',
+  components: { PostRows },
   data() {
     return {
-      authorName: '阿叶Ayeez',
-      authorAvatar: 'https://qiniu.ayeez.cn/avatar.jpg',
+      authorName: this.$site.owner,
+      authorAvatar: this.$site.logo || '/mark.svg',
       myStatus: '',
       myMood: '',
       myDoing: '',
@@ -130,6 +141,10 @@ export default {
       loading: false,
       error: '',
       items: [],
+      journals: [],
+      journalLoading: true,
+      journalError: false,
+      sidebarError: false,
       total: 0,
       page: 1,
       pageSize: 10,
@@ -153,12 +168,13 @@ export default {
   },
   mounted() {
     this.load()
+    this.loadJournal()
     this.loadSidebar()
     this.handleResize()
     window.addEventListener('keydown', this.onKeydown, { passive: true })
     window.addEventListener('resize', this.handleResize, { passive: true })
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('keydown', this.onKeydown)
     window.removeEventListener('resize', this.handleResize)
   },
@@ -225,19 +241,21 @@ export default {
         this.loading = false
       }
     },
-    applySidebarFallback() {
-      if (!this.myStatus) this.myStatus = '在线'
-      if (!this.myMood) this.myMood = '平静'
-      if (!this.myDoing) this.myDoing = '写代码 / 写文章'
-      if (!Array.isArray(this.sideNotes) || !this.sideNotes.length) {
-        this.sideNotes = ['随手记录：想到什么就发什么', '今天也要保持好心情', '欢迎来评论区打个招呼']
-      }
-      if (!Array.isArray(this.todos) || !this.todos.length) {
-        this.todos = ['把今天的想法记在说说', '整理一篇博客草稿', '保持运动/早睡']
+    async loadJournal() {
+      this.journalLoading = true
+      this.journalError = false
+      try {
+        const posts = await readPublications()
+        this.journals = posts.filter(post => post.topics.includes(this.$site.showcase.journalTopic))
+      } catch {
+        this.journalError = true
+      } finally {
+        this.journalLoading = false
       }
     },
     async loadSidebar() {
       this.sidebarLoading = true
+      this.sidebarError = false
       try {
         const resp = await fetchTalkSidebar()
         const d = resp?.data || {}
@@ -246,9 +264,8 @@ export default {
         this.myDoing = String(d.doing || '').trim()
         this.todos = this.parseJsonArray(d.todos)
         this.sideNotes = this.parseJsonArray(d.notes)
-        this.applySidebarFallback()
-      } catch (_) {
-        this.applySidebarFallback()
+      } catch {
+        this.sidebarError = true
       } finally {
         this.sidebarLoading = false
       }
@@ -292,11 +309,15 @@ export default {
 </script>
 
 <style scoped>
+.talks-main { min-width:0; }
+.journals { margin:0 0 26px; }
+.journals h2 { font:600 20px var(--serif); }
+.journals > a { display:inline-block; margin-top:12px; color:var(--quiet); font-size:14px; }
 .talks {
   width: 100%;
   box-sizing: border-box;
-  color: white;
-  background: rgba(0, 0, 0, 0.7);
+  color: var(--ink);
+  background: var(--paper);
   display: flex;
   justify-content: center;
   min-height: calc(100vh - 68px);
@@ -309,28 +330,27 @@ export default {
 }
 
 .talks-header {
-  font-family: 'Bebas Neue', Arial, sans-serif;
+  font-family: var(--mono);
   margin-bottom: 14px;
 }
 
 .talks-tagline {
-  font-size: 20px;
-  letter-spacing: 4px;
-  color: #cccccc;
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: var(--quiet);
 }
 
 .talks-title-gradient {
   font-size: 46px;
   letter-spacing: 6px;
-  background-image: linear-gradient(to right, #abe6a8, #00b828);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  font-family: var(--serif);
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .talks-subtitle {
   margin: 10px 0 0;
-  color: #cccccc;
+  color: var(--quiet);
   font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
   letter-spacing: 0;
   font-size: 14px;
@@ -338,11 +358,11 @@ export default {
 
 .state {
   margin-top: 18px;
-  color: rgba(255, 255, 255, 0.82);
+  color: var(--quiet);
 }
 
 .state--error {
-  color: #ffb4b4;
+  color: var(--danger);
 }
 
 .talks-layout {
@@ -377,19 +397,19 @@ export default {
   height: 32px;
   padding: 0 12px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink);
   font-size: 12px;
   cursor: pointer;
 }
 
 .side-card {
-  background: rgba(0, 0, 0, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: var(--base);
+  border: 1px solid var(--rule);
   border-radius: 12px;
   padding: 14px 14px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  box-shadow: none;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
@@ -397,7 +417,7 @@ export default {
 .side-title {
   font-size: 14px;
   font-weight: 800;
-  color: #fff;
+  color: var(--ink);
   margin-bottom: 10px;
 }
 
@@ -412,7 +432,7 @@ export default {
   width: 10px;
   height: 10px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid var(--rule);
 }
 
 .dot--online {
@@ -429,7 +449,7 @@ export default {
 
 .status-text {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.88);
+  color: var(--quiet);
 }
 
 .side-kv {
@@ -440,20 +460,20 @@ export default {
 
 .kv .k {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--quiet);
 }
 
 .kv .v {
   margin-top: 3px;
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.92);
+  color: var(--quiet);
   word-break: break-word;
 }
 
 .side-list {
   margin: 0;
   padding-left: 16px;
-  color: rgba(255, 255, 255, 0.86);
+  color: var(--quiet);
   font-size: 13px;
   line-height: 1.65;
 }
@@ -463,7 +483,7 @@ export default {
 }
 
 .side-muted {
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--quiet);
   font-size: 13px;
 }
 
@@ -479,14 +499,14 @@ export default {
 .todo-item {
   padding: 8px 10px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--rule);
+  background: var(--wash);
 }
 
 .todo-text {
   font-size: 13px;
   line-height: 1.5;
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--quiet);
   word-break: break-word;
 }
 
@@ -497,12 +517,12 @@ export default {
 }
 
 .talk-card {
-  background: rgba(0, 0, 0, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: var(--base);
+  border: 1px solid var(--rule);
   border-radius: 12px;
   padding: 14px 14px;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  box-shadow: none;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   transition: transform 0.15s ease, border 0.15s ease, box-shadow 0.15s ease;
@@ -510,8 +530,8 @@ export default {
 
 .talk-card:hover {
   transform: translateY(-1px);
-  border: 1px solid rgba(0, 184, 40, 0.75);
-  box-shadow: 0 10px 22px rgba(0, 184, 40, 0.14);
+  border: 1px solid var(--rule);
+  box-shadow: none;
 }
 
 .moment {
@@ -525,7 +545,7 @@ export default {
   height: 44px;
   border-radius: 10px;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid var(--rule);
   flex: 0 0 auto;
 }
 
@@ -544,7 +564,7 @@ export default {
 
 .nick {
   font-weight: 700;
-  color: #7af58f;
+  color: var(--note);
   font-size: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -556,7 +576,7 @@ export default {
   display: flex;
   gap: 10px;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--quiet);
   white-space: nowrap;
   flex: 0 0 auto;
 }
@@ -570,7 +590,7 @@ export default {
   margin-top: 6px;
   font-size: 14px;
   line-height: 1.7;
-  color: rgba(255, 255, 255, 0.92);
+  color: var(--quiet);
   white-space: pre-wrap;
   word-break: break-word;
   text-align: left;
@@ -604,7 +624,7 @@ export default {
   height: var(--cell);
   object-fit: cover;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid var(--rule);
   cursor: zoom-in;
 }
 
@@ -620,9 +640,9 @@ export default {
   height: 34px;
   padding: 0 14px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.06);
-  color: #fff;
+  border: 1px solid var(--rule);
+  background: var(--wash);
+  color: var(--ink);
   cursor: pointer;
 }
 
@@ -633,7 +653,7 @@ export default {
 
 .pager-text {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.75);
+  color: var(--quiet);
 }
 
 @media (max-width: 520px) {
@@ -732,7 +752,7 @@ export default {
     right: 8px;
     bottom: 0;
     height: 1px;
-    background: rgba(255, 255, 255, 0.24);
+    background: var(--wash);
   }
 
   .talk-list .talk-card:last-child::after {
@@ -763,7 +783,7 @@ export default {
   position: fixed;
   inset: 0;
   z-index: 5000;
-  background: rgba(0, 0, 0, 0.86);
+  background: rgba(0,0,0,.85);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -776,7 +796,7 @@ export default {
   max-height: 92vh;
   object-fit: contain;
   border-radius: 12px;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  box-shadow: none;
 }
 
 .preview-close {
@@ -787,8 +807,8 @@ export default {
   width: 40px;
   height: 40px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--rule);
+  background: rgba(0,0,0,.85);
   color: #fff;
   font-size: 24px;
   line-height: 1;

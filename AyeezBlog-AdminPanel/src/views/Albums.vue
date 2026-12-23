@@ -1,5 +1,6 @@
 <template>
   <div class="albums-manage-page page-card">
+    <p>「文章封面」自动汇集公开文章封面。前往 <router-link to="/article">文章管理</router-link> 更换图片，或在 <router-link to="/showcase?tab=reading">前台内容</router-link> 调整显示。</p>
     <el-tabs v-model="activeTab">
       <el-tab-pane label="相册管理" name="album">
         <div class="page-toolbar">

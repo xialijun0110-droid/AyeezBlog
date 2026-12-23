@@ -67,8 +67,8 @@ export default {
 .current-info {
   margin: 12px 0;
   padding: 10px 12px;
-  background: #ffffff;
-  border: 1px solid #ebeef5;
+  background: var(--base);
+  border: 1px solid var(--rule);
   border-radius: 8px;
 }
 
@@ -89,7 +89,7 @@ export default {
   top: 0;
   bottom: 0;
   width: 2px;
-  background: #e5e7eb;
+  background: var(--rule);
 }
 
 .log-item {
@@ -112,7 +112,7 @@ export default {
 .content {
   flex: 1;
   background: rgba(64, 158, 255, 0.06);
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--rule);
   border-radius: 8px;
   padding: 12px 14px;
 }
@@ -135,7 +135,7 @@ export default {
 
 .content li {
   margin: 6px 0;
-  color: #374151;
+  color: var(--ink);
 }
 </style>
 

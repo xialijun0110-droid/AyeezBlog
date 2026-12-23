@@ -154,7 +154,7 @@ export default {
   margin: 0;
   font-size: 18px;
   font-weight: 800;
-  color: #111827;
+  color: var(--ink);
 }
 
 .head-actions {
@@ -163,8 +163,8 @@ export default {
 }
 
 .panel {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
+  background: var(--base);
+  border: 1px solid var(--rule);
   border-radius: 12px;
   padding: 14px;
   margin-bottom: 12px;
@@ -180,7 +180,7 @@ export default {
 .label {
   font-size: 12px;
   font-weight: 700;
-  color: #374151;
+  color: var(--ink);
   margin-bottom: 8px;
 }
 

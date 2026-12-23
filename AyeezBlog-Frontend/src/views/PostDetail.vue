@@ -64,8 +64,8 @@
               <h1 class="reader-title">{{ frontMatter.title || post.title }}</h1>
 
               <div class="reader-meta">
-                <p v-if="frontMatter.tags">标签：{{ frontMatter.tags.join(', ') }}</p>
-                <p v-if="frontMatter.category">分类：{{ frontMatter.category.join(', ') }}</p>
+                <p v-if="frontMatter.tags?.length">标签：{{ frontMatter.tags.join(', ') }}</p>
+                <p v-if="frontMatter.category?.length">分类：{{ frontMatter.category.join(', ') }}</p>
                 <p>更新于 {{ formatDate(frontMatter.updated || post.updateTime || '') }}</p>
               </div>
 
@@ -84,19 +84,24 @@
 
     <!-- 文章内容（左侧） -->
     <main class="post-main">
-      <div v-if="postNotFound" class="post-detail post-not-found">
+      <div v-if="loadError" class="post-detail" role="alert">文章加载失败。<button @click="loadPost(id)">重试</button></div>
+      <div v-else-if="postNotFound" class="post-detail post-not-found">
         <h1>文章未找到</h1>
         <p class="post-not-found-desc">该文章可能已下线或链接地址有误。</p>
         <p><router-link to="/">返回首页</router-link> ｜ <router-link to="/archive">查看文章归档</router-link></p>
       </div>
       <div v-else class="post-detail">
+        <p v-if="!post.id" role="status">正在加载文章…</p>
+        <router-link v-else class="return-archive" to="/archive">← 文章归档</router-link>
         <!-- 标题 -->
-        <h1>{{ frontMatter.title || post.title }}</h1>
+        <h1 v-if="post.id">{{ frontMatter.title || post.title }}</h1>
 
         <!-- 元信息 -->
-        <div class="post-meta">
-          <p v-if="frontMatter.tags">标签：{{ frontMatter.tags.join(', ') }}</p>
-          <p v-if="frontMatter.category">分类：{{ frontMatter.category.join(', ') }}</p>
+        <div v-if="post.id" class="post-meta">
+          <p v-if="frontMatter.tags?.length">标签：<router-link v-for="name in frontMatter.tags" :key="name"
+            class="topic-link" :to="{path:'/archive',query:{topic:name}}">{{ name }}</router-link></p>
+          <p v-if="frontMatter.category?.length">分类：<router-link v-for="name in frontMatter.category" :key="name"
+            class="topic-link" :to="{path:'/archive',query:{topic:name}}">{{ name }}</router-link></p>
           <p>更新于 {{ formatDate(frontMatter.updated || post.updateTime || '') }}</p>
         </div>
 
@@ -105,14 +110,14 @@
           <p>{{ frontMatter.description }}</p>
         </div>
 
-        <hr />
-        <hr />
+        <hr v-if="post.id" />
 
         <!-- 正文 -->
-        <div class="post-content" v-html="renderedMarkdown"></div>
+        <div v-if="post.id" class="post-content" v-html="renderedMarkdown"></div>
 
+        <ReadingLinks v-if="post.id && !post.editing" :id="post.id" />
         <!-- 文章评论区域（Twikoo） -->
-        <section id="comments" class="post-comments">
+        <section v-show="post.id && commentsEnabled" id="comments" class="post-comments">
           <h2 class="post-comments-title">评论</h2>
           <div class="post-comment-card">
             <div id="tcomment-post" ref="twikooPost"></div>
@@ -161,7 +166,7 @@
   </div>
 
     <!-- 桌面端右下角悬浮球 -->
-    <div class="float-buttons" v-if="!isReadingMode">
+    <div class="float-buttons" v-if="!isReadingMode && post.id">
       <div v-if="showReaderGuide" class="reader-guide" role="status" aria-live="polite">
         <button
           class="reader-guide__close"
@@ -174,7 +179,7 @@
         <p class="reader-guide__title">推荐使用阅读模式</p>
         <p class="reader-guide__desc">点击右侧「阅」按钮，全屏沉浸式阅读文章</p>
       </div>
-      <button class="float-btn" @click="scrollToComments">
+      <button v-if="commentsEnabled" class="float-btn" aria-label="查看评论" @click="scrollToComments">
         评
       </button>
       <button class="float-btn" @click="scrollToTop">
@@ -183,7 +188,7 @@
       <button class="float-btn float-btn--toc" @click="toggleMobileToc">
         目
       </button>
-      <button class="float-btn float-btn--reader" type="button" @click="toggleReadingMode">
+      <button aria-label="阅读模式" class="float-btn float-btn--reader" type="button" @click="toggleReadingMode">
         阅
       </button>
     </div>
@@ -191,6 +196,9 @@
 </template>
 
 <script>
+import ReadingLinks from '@/components/ReadingLinks.vue';
+import { names } from '@/utils/publications';
+import { site, trackReading } from '../studio';
 import { fetchPostById } from '@/api';
 import { loadTwikoo, getTwikooEnvId } from '@/utils/twikoo';
 import MarkdownIt from 'markdown-it';
@@ -208,10 +216,13 @@ import { ensureAdsenseLoaded } from '@/utils/adsense';
 
 export default {
   name: 'PostDetail',
+  components: { ReadingLinks },
   props: ['id'],
   data() {
     return {
       post: {},
+      loadError: false,
+      commentsEnabled: !!getTwikooEnvId(),
       postNotFound: false,
       frontMatter: {},
       headings: [],     // { level, title, anchor }
@@ -303,7 +314,11 @@ export default {
 
       // 解析 Front-matter 并分离正文
       const { body, attributes } = fm(this.post.content || '');
-      this.frontMatter = attributes || {};
+      this.frontMatter = {
+        ...attributes,
+        tags: names(attributes?.tags || this.post.tags),
+        category: names(attributes?.category || attributes?.categories || this.post.category)
+      };
 
       const fmt = String(
         attributes?.format ?? attributes?.contentFormat ?? ''
@@ -843,8 +858,8 @@ export default {
         },
         author: {
           '@type': 'Person',
-          name: '阿叶Ayeez',
-          url: 'https://blog.ayeez.cn/about'
+          name: site.owner,
+          url: location.origin + '/resume'
         }
       };
       if (postData.cover) {
@@ -872,30 +887,33 @@ export default {
     },
 
     async loadPost(postId) {
+      this.loadError = false;
       this.postNotFound = false;
       try {
         const response = await fetchPostById(postId);
-        const data = response && response.data ? response.data : null;
+        if (this.disposed || this.id !== postId) return;
+        if (response?.code !== 200 && response?.code !== 404) throw new Error('文章读取失败');
+        const data = response?.data;
         if (!data || !data.id) {
           this.post = {};
           this.postNotFound = true;
           this.applyPostSeo(null);
           return;
         }
+        this.stopReading?.();
+        if (!data.editing) this.stopReading = trackReading(data.id);
         this.post = data;
         this.applyPostSeo(data);
       } catch (error) {
+        if (this.disposed || this.id !== postId) return;
+        if (error.response?.status === 404) {
+          this.postNotFound = true;
+          this.applyPostSeo(null);
+          return;
+        }
         console.error('加载文章失败:', error);
         this.post = {};
-        this.postNotFound = true;
-        this.applyPostSeo(null);
-      }
-    }
-  },
-  watch: {
-    id(newId, oldId) {
-      if (newId && newId !== oldId) {
-        this.loadPost(newId);
+        this.loadError = true;
       }
     }
   },
@@ -911,14 +929,13 @@ export default {
       return;
     }
     try {
-      const tw = await loadTwikoo();
-      await Promise.resolve(
-        tw.init({
-          envId: getTwikooEnvId(),
-          el,
-          path: `/posts/${this.id}`
-        })
-      );
+      const envId = getTwikooEnvId();
+      if (envId) {
+        const tw = await loadTwikoo();
+        await tw.init({ envId, el, path: '/posts/' + this.id });
+      } else {
+        el.textContent = '站长暂未开启评论';
+      }
     } catch (e) {
       console.error('文章页 Twikoo 初始化失败', e);
     }
@@ -929,9 +946,10 @@ export default {
     });
     this._onResizeBound = () => this.updateTocPosition();
     window.addEventListener('resize', this._onResizeBound, { passive: true });
-  }
-  ,
-  beforeDestroy() {
+  },
+  beforeUnmount() {
+    this.disposed = true;
+    this.stopReading?.();
     if (this._onResizeBound) {
       window.removeEventListener('resize', this._onResizeBound);
       this._onResizeBound = null;
@@ -957,6 +975,9 @@ export default {
 </script>
 
 <style scoped>
+.topic-link,.return-archive { display:inline-block; color:var(--quiet); text-decoration:none; margin-right:10px; border-bottom:1px dashed var(--rule); font-size:14px; }
+.topic-link:hover,.return-archive:hover { color:var(--note); }
+
 .post-container {
   display: flex;
   gap: 20px;
@@ -980,12 +1001,12 @@ export default {
 }
 
 .post-not-found-desc {
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--quiet);
   margin: 12px 0 20px;
 }
 
 .post-not-found a {
-  color: #7af58f;
+  color: var(--note);
   text-decoration: none;
 }
 
@@ -1002,11 +1023,11 @@ export default {
 /* 目录在右侧，宽度较窄，并固定在页头下面 */
 .toc-sidebar {
   width: min(260px, calc(100vw - 32px));
-  background-color: #2d2d2d;
+  background-color: var(--base);
   padding: 12px 10px;
   border-radius: 8px;
   font-size: 13px;
-  color: #ccc;
+  color: var(--quiet);
   height: fit-content;
   overflow-y: auto;
   max-height: 80vh;
@@ -1065,7 +1086,7 @@ export default {
 .toc-toggle {
   cursor: pointer;
   font-size: 9px;    /* 略大一点，更明显 */
-  color: #bbb;
+  color: var(--quiet);
   user-select: none;
   width: 10px;
   text-align: center;
@@ -1095,15 +1116,15 @@ export default {
 /* 文章卡片样式 */
 .post-detail {
   padding: 20px;
-  background-color: #1e1e1ee0;
-  color: #ffffff;
+  background-color: var(--base);
+  color: var(--ink);
   border-radius: 8px;
-  border: #ffffff 1px solid;
+  border: 1px solid var(--rule);
 }
 
 /* 正文基础样式 */
 .post-content {
-  line-height: 1.6;
+  line-height: 1.95;
   font-size: 16px;
 }
 
@@ -1128,19 +1149,19 @@ export default {
   width: 100%;
   border-collapse: collapse;
   margin: 20px 0;
-  background-color: #2d2d2d;
-  color: #ffffff;
+  background-color: var(--base);
+  color: var(--ink);
 }
 
 :deep(.post-content th),
 :deep(.post-content td) {
-  border: 1px solid #444;
+  border: 1px solid var(--rule);
   padding: 10px;
   text-align: left;
 }
 
 :deep(.post-content th) {
-  background-color: #3a3a3a;
+  background-color: var(--wash);
   font-weight: bold;
 }
 
@@ -1152,7 +1173,7 @@ export default {
 }
 
 :deep(.post-content code) {
-  background-color: rgba(0, 0, 0, 0.22);
+  background-color: var(--wash);
   padding: 2px 6px;
   border-radius: 4px;
   font-family: 'JetBrains Mono', 'Fira Code', Menlo, Consolas, 'Courier New',
@@ -1167,8 +1188,9 @@ export default {
   border-radius: 12px;
   border: 1px solid #ffffff8e;
   overflow: hidden;
-  background: radial-gradient(circle at top left, #2b3a4a, #141414);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  background: #20211f;
+  color: #eee;
+  box-shadow: none;
 }
 
 :deep(.code-block__header) {
@@ -1177,7 +1199,7 @@ export default {
   justify-content: space-between;
   padding: 6px 12px;
   font-size: 12px;
-  background: linear-gradient(90deg, rgba(72, 89, 117, 0.9), rgba(20, 20, 20, 0.95));
+  background: #30312f;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
@@ -1220,7 +1242,7 @@ export default {
   background: rgba(37, 99, 235, 0.9);
   color: #e5edff;
   transform: translateY(-0.5px);
-  box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.6);
+  box-shadow: none;
 }
 
 :deep(.code-block__copy:active) {
@@ -1245,7 +1267,7 @@ export default {
 .post-description {
   margin-bottom: 20px;
   font-size: 14px;
-  color: #cccccc;
+  color: var(--quiet);
 }
 
 .post-description p {
@@ -1264,15 +1286,15 @@ export default {
 }
 
 .post-comment-card {
-  background-color: rgba(0, 0, 0, 0.8);
+  background-color: var(--base);
   border-radius: 10px;
   padding: 16px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+  box-shadow: none;
   border: 1px solid rgba(255, 255, 255, 0.5);
 }
 
 #tcomment-post {
-  color: #ffffff;
+  color: var(--ink);
 }
 
 /* 桌面端右下角悬浮按钮容器 */
@@ -1294,10 +1316,10 @@ export default {
   padding: 18px 44px 18px 18px;
   border-radius: 16px;
   border: 1px solid rgba(255, 255, 255, 0.35);
-  background: linear-gradient(135deg, #12344a 0%, #2e789d 45%, #4fb4d8 100%);
-  color: #ffffff;
+  background: var(--ink);
+  color: var(--base);
   line-height: 1.45;
-  box-shadow: 0 16px 36px rgba(14, 40, 58, 0.5);
+  box-shadow: none;
   animation: readerGuidePulse 1.8s ease-in-out infinite;
 }
 
@@ -1308,7 +1330,7 @@ export default {
   right: -9px;
   width: 16px;
   height: 16px;
-  background: #3a95ba;
+  background: var(--ink);
   border-right: 1px solid rgba(255, 255, 255, 0.35);
   border-top: 1px solid rgba(255, 255, 255, 0.35);
   transform: translateY(-50%) rotate(45deg);
@@ -1348,11 +1370,11 @@ export default {
   0%,
   100% {
     transform: translateX(0);
-    box-shadow: 0 16px 36px rgba(14, 40, 58, 0.5);
+    box-shadow: none;
   }
   50% {
     transform: translateX(-2px);
-    box-shadow: 0 20px 44px rgba(14, 40, 58, 0.62);
+    box-shadow: none;
   }
 }
 
@@ -1361,18 +1383,18 @@ export default {
   height: 34px;
   border-radius: 8px;
   border: none;
-  background: #2e789d;
+  background: var(--ink);
   color: #fff;
   font-size: 14px;
   cursor: pointer;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  box-shadow: none;
   transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
 .float-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
-  background: #3691c0;
+  box-shadow: none;
+  background: var(--note);
 }
 
 /* 手机适配：窄屏下改为上下布局 */
@@ -1462,7 +1484,7 @@ export default {
   padding: 8px 12px;
   border-radius: 10px;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(17, 24, 39, 0.08);
+  box-shadow: none;
 }
 
 .reader-exit:hover {
@@ -1481,7 +1503,7 @@ export default {
   padding: 8px 12px;
   border-radius: 10px;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(17, 24, 39, 0.08);
+  box-shadow: none;
 }
 
 .reader-toc-mobile-toggle:hover {
@@ -1847,7 +1869,7 @@ export default {
     background: #ffffff;
     border: 1px solid #e5e7eb;
     border-radius: 14px;
-    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+    box-shadow: none;
     padding: 14px 14px 16px;
   }
 
@@ -1889,7 +1911,7 @@ export default {
 
     border-right: 1px solid #e5e7eb;
     border-radius: 0 14px 14px 0;
-    box-shadow: 0 14px 30px rgba(17, 24, 39, 0.14);
+    box-shadow: none;
 
     transform: translateX(-110%);
     transition: transform 0.22s ease;
@@ -1918,7 +1940,7 @@ export default {
     font-size: 13px;
     border-color: #d1d5db;
     background: rgba(255, 255, 255, 0.92);
-    box-shadow: 0 6px 14px rgba(17, 24, 39, 0.08);
+    box-shadow: none;
   }
 
   .reader-exit {
@@ -1929,7 +1951,17 @@ export default {
     font-size: 13px;
     border-color: #d1d5db;
     background: rgba(255, 255, 255, 0.92);
-    box-shadow: 0 6px 14px rgba(17, 24, 39, 0.08);
+    box-shadow: none;
   }
 }
+
+.post-detail > h1{font:700 clamp(28px,4vw,40px)/1.4 var(--serif);overflow-wrap:anywhere}
+.post-detail,.toc-sidebar,.post-comment-card{border:1px solid var(--rule);border-radius:14px}
+.post-detail{padding:clamp(16px,3vw,36px)}
+.post-detail hr{border:0;border-top:1px solid var(--rule);margin:26px 0}
+.post-content{overflow-wrap:anywhere}
+.post-content :deep(img){max-width:100%;height:auto}
+.post-content :deep(pre){color:#eee}
+.post-content :deep(blockquote){border-left:3px solid var(--spot);margin:20px 0;padding:4px 20px;background:var(--wash)}
+.reader-guide,.reader-guide__close,.reader-guide__desc,.float-btn{color:var(--base)}
 </style>

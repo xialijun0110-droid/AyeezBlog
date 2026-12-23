@@ -2,11 +2,11 @@
   <div class="albums-page">
     <div class="albums-inner">
       <div class="albums-header">
-        <div class="albums-tagline">SNAPSHOT COLLECTION</div>
-        <div class="albums-title">ALBUMS</div>
+        <div class="albums-tagline section-label">ALBUMS</div>
+        <h1 class="albums-title">{{ $route.meta.title }}</h1>
       </div>
       <p class="albums-subtitle">
-        点击任意相册进入二级页面，查看完整图片内容。
+        打开相册浏览大图。<template v-if="withGallery">点击文章封面的标题可阅读原文。</template>
       </p>
 
       <div class="albums-grid">
@@ -25,19 +25,26 @@
           <p class="album-desc">{{ album.description }}</p>
         </router-link>
       </div>
-      <p v-if="!isLoading && !albums.length" class="empty-tip">暂无相册内容</p>
+      <p v-if="isLoading" role="status">正在加载相册…</p>
+      <p v-else-if="error" role="alert">{{ error }}加载失败。<button @click="loadAlbums">重试</button></p>
+      <p v-else-if="!albums.length" class="empty-tip">暂无相册内容</p>
     </div>
   </div>
 </template>
 
 <script>
+import { sectionEnabled } from '../studio';
+import { readPublications } from '@/usePublications';
+import { coverAlbum } from '@/utils/publications';
 import { fetchAlbums } from '@/api';
 
 export default {
   name: 'Albums',
   data() {
     return {
+      withGallery: sectionEnabled('gallery'),
       albums: [],
+      error: '',
       isLoading: false
     };
   },
@@ -47,16 +54,19 @@ export default {
   methods: {
     async loadAlbums() {
       this.isLoading = true;
-      try {
-        const resp = await fetchAlbums();
-        const list = resp && Array.isArray(resp.data) ? resp.data : [];
-        this.albums = list;
-      } catch (error) {
-        console.error('加载相册失败:', error);
-        this.albums = [];
-      } finally {
-        this.isLoading = false;
+      const [albums, posts] = await Promise.allSettled([fetchAlbums(), this.withGallery ? readPublications() : []]);
+      const list = albums.value?.data;
+      const failed = [];
+      this.albums = Array.isArray(list) ? [...list] : [];
+      if (!Array.isArray(list)) failed.push('相册');
+      if (posts.status === 'fulfilled') {
+        const covers = coverAlbum(posts.value);
+        if (covers.photos.length) this.albums.push(covers);
+      } else {
+        failed.push('文章封面');
       }
+      this.error = failed.join('、');
+      this.isLoading = false;
     },
     getCover(album, index) {
       const covers = album && Array.isArray(album.coverImages) ? album.coverImages : [];
@@ -76,7 +86,7 @@ export default {
   padding: 20px;
   width: 100%;
   box-sizing: border-box;
-  color: white;
+  color: var(--ink);
   display: flex;
   justify-content: center;
   min-height: calc(100vh - 68px);
@@ -88,28 +98,27 @@ export default {
 }
 
 .albums-header {
-  font-family: 'Bebas Neue', Arial, sans-serif;
+  font-family: var(--mono);
   margin-bottom: 8px;
 }
 
 .albums-tagline {
-  font-size: 20px;
-  letter-spacing: 4px;
-  color: #cccccc;
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: var(--quiet);
 }
 
 .albums-title {
   font-size: 46px;
   letter-spacing: 6px;
-  background-image: linear-gradient(to right, #abe6a8, #00b828);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  font-family: var(--serif);
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .albums-subtitle {
   margin: 6px 0 24px;
-  color: #cccccc;
+  color: var(--quiet);
 }
 
 .albums-grid {
@@ -151,7 +160,7 @@ export default {
   height: 165px;
   object-fit: cover;
   border-radius: 10px;
-  border: 4px solid #ffffff;
+  border: 4px solid var(--rule);
   box-shadow: none;
   transition: transform 0.2s ease;
 }
@@ -197,12 +206,12 @@ export default {
 .album-desc {
   font-size: 13px;
   line-height: 1.5;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--quiet);
   margin: 8px 0 0;
 }
 
 .empty-tip {
-  color: #cccccc;
+  color: var(--quiet);
   margin-top: 12px;
 }
 

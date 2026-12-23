@@ -2,10 +2,10 @@
   <div class="links">
     <div class="links-inner">
       <div class="links-header">
-        <div class="links-tagline">WELCOME&nbsp;TO</div>
-        <div class="links-title-gradient">AYEEZ&nbsp;LINKS</div>
+        <div class="links-tagline section-label">LINKS</div>
+        <h1 class="links-title-gradient">{{ $route.meta.title }}</h1>
       </div>
-      <p class="links-subtitle">这里是阿叶 Ayeez 的友链小角落，欢迎互相串门。</p>
+      <p class="links-subtitle">这里是{{ $site.owner }} 的友链小角落，欢迎互相串门。</p>
       <p v-if="loadingLinks" class="links-status">友链加载中...</p>
       <p v-else-if="linksError" class="links-status links-status-error">{{ linksError }}</p>
 
@@ -42,7 +42,7 @@
         <ul>
           <li>
             你已经将
-            <span class="highlight">阿叶Ayeez 的博客</span>
+            <span class="highlight">{{ $site.name }}</span>
             添加至贵站友链
           </li>
           <li>
@@ -61,11 +61,10 @@
 
         <h3 class="rules-subtitle-strong">我的友链信息：</h3>
         <pre class="links-code">
-- name: 阿叶Ayeez的小站
-  link: https://blog.Ayeez.cn
-  avatar: https://qiniu.ayeez.cn/avatar.jpg
-  descr: 记录学习历程，记录美好生活
-  siteshot:
+- name: {{ $site.name }}
+  link: {{ siteLink }}
+  avatar: {{ $site.logo || siteLink + '/mark.svg' }}
+  descr: {{ $site.bio }}
         </pre>
 
         <h3 class="rules-subtitle-strong">你可以按这个格式留言：</h3>
@@ -100,6 +99,7 @@ export default {
   name: 'Links',
   data() {
     return {
+      siteLink: location.origin,
       friendGroups: [],
       loadingLinks: false,
       linksError: '',
@@ -119,6 +119,7 @@ export default {
     await this.$nextTick();
     const el = this.$refs.twikooLink;
     if (!el) return;
+    if (!envId) { el.textContent = '站长暂未开启评论'; return; }
     try {
       const tw = await loadTwikoo();
       await Promise.resolve(
@@ -237,8 +238,8 @@ export default {
   padding: 20px;
   width: 100%;
   box-sizing: border-box;
-  color: white;
-  background: rgba(0, 0, 0, 0.7);
+  color: var(--ink);
+  background: var(--paper);
   display: flex;
   justify-content: center;
 }
@@ -249,37 +250,36 @@ export default {
 }
 
 .links-header {
-  font-family: 'Bebas Neue', Arial, sans-serif;
+  font-family: var(--mono);
   margin-bottom: 8px;
 }
 
 .links-tagline {
-  font-size: 20px;
-  letter-spacing: 4px;
-  color: #cccccc;
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: var(--quiet);
 }
 
 .links-title-gradient {
   font-size: 46px;
   letter-spacing: 6px;
-  background-image: linear-gradient(to right, #abe6a8, #00b828);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  font-family: var(--serif);
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .links-subtitle {
   margin-bottom: 24px;
-  color: #cccccc;
+  color: var(--quiet);
 }
 
 .links-status {
   margin: 0 0 20px;
-  color: #d8d8d8;
+  color: var(--quiet);
 }
 
 .links-status-error {
-  color: #ff9b9b;
+  color: var(--danger);
 }
 
 .links-grid {
@@ -300,7 +300,7 @@ export default {
   background: linear-gradient(135deg,
       rgba(108, 171, 106, 0.3),
       rgba(42, 184, 73, 0.6));
-  border: 2px solid #ffffff00;
+  border: 2px solid var(--rule);
   box-shadow:
     inset 0 0 10px rgba(255, 255, 255, 0.15),
     0 4px 15px rgba(0, 0, 0, 0.35);
@@ -325,15 +325,15 @@ export default {
   left: 0;
   width: 100%;
   height: 5px;
-  background: linear-gradient(to bottom, transparent, #00b828, transparent);
+  background: var(--rule);
   z-index: 1;
   opacity: 0;
 }
 
 .link-card:hover {
   transform: translateY(-5px);
-  border: 2px solid #00b828;
-  box-shadow: 0 6px 15px rgba(0, 184, 40, 0.4);
+  border: 2px solid var(--rule);
+  box-shadow: none;
 }
 
 .link-card:hover::before {
@@ -353,7 +353,7 @@ export default {
   height: 54px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid rgba(255, 255, 255, 0.6);
+  border: 2px solid var(--rule);
 }
 
 .link-meta {
@@ -361,7 +361,7 @@ export default {
 }
 
 .link-name {
-  color: #ffffff;
+  color: var(--ink);
   font-size: 1.1rem;
   margin: 0 0 4px 0;
 }
@@ -369,7 +369,7 @@ export default {
 .link-descr {
   margin: 0;
   font-size: 0.9rem;
-  color: #cccccc;
+  color: var(--quiet);
   white-space: normal;
   text-overflow: clip;
   overflow: visible;
@@ -379,9 +379,9 @@ export default {
   margin-top: 24px;
   margin-bottom: 24px;
   padding: 16px 18px;
-  background-color: rgba(0, 0, 0, 0.8);
+  background-color: var(--base);
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
+  border: 1px solid var(--rule);
   font-size: 0.95rem;
 }
 
@@ -389,18 +389,18 @@ export default {
   margin-top: 0;
   margin-bottom: 6px;
   font-size: 1.2rem;
-  color: #ffffff;
+  color: var(--ink);
 }
 
 .rules-subtitle {
   margin: 4px 0;
-  color: #dddddd;
+  color: var(--quiet);
 }
 
 .rules-subtitle-strong {
   margin: 10px 0 4px;
   font-size: 1.05rem;
-  color: #ffffff;
+  color: var(--ink);
 }
 
 .links-rules ul {
@@ -413,7 +413,7 @@ export default {
 }
 
 .highlight {
-  color: #7af58f;
+  color: var(--note);
   font-weight: 600;
 }
 
@@ -428,28 +428,28 @@ export default {
 }
 
 .links-code {
-  background-color: #111;
+  background-color: var(--base);
   border-radius: 6px;
   padding: 10px 12px;
   font-family: 'Courier New', monospace;
   font-size: 0.85rem;
   white-space: pre;
   overflow-x: auto;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: 1px solid var(--rule);
   margin-bottom: 12px;
 }
 
 .links-tip {
   margin-top: 4px;
-  color: #cccccc;
+  color: var(--quiet);
 }
 
 .comment-card {
-  background-color: rgba(0, 0, 0, 0.8);
+  background-color: var(--base);
   border-radius: 10px;
   padding: 20px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow: none;
+  border: 1px solid var(--rule);
   margin-top: 24px;
 }
 
@@ -459,6 +459,6 @@ export default {
 }
 
 #tlinkcomment {
-  color: white;
+  color: var(--ink);
 }
 </style>

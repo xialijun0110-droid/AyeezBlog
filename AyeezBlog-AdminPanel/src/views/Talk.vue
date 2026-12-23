@@ -166,7 +166,7 @@ export default {
   -webkit-box-orient: vertical;
   white-space: pre-wrap;
   word-break: break-word;
-  color: #111827;
+  color: var(--ink);
 }
 </style>
 

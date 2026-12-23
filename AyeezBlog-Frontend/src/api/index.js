@@ -41,6 +41,7 @@ export const fetchPosts = (
   pageSize = 10,
   orderBy = 'update_time',
   orderType = 'desc',
+  { topic, featured, includeTopics } = {},
 ) => {
   const params = new URLSearchParams({
     page: String(page),
@@ -48,14 +49,17 @@ export const fetchPosts = (
     orderBy,
     orderType,
   });
+  if (includeTopics) params.set('includeTopics', 'true');
+  if (topic) params.set('topic', topic);
+  if (typeof featured === 'boolean') params.set('featured', String(featured));
   return request('GET', `/api/post/list?${params.toString()}`);
 };
 
 // 归档和评论聚合按服务端实际页大小读取，兼容严格模式。
-export const fetchAllPosts = async () => {
+export const fetchAllPosts = async (options = {}) => {
   const posts = [];
   for (let page = 1; ; page++) {
-    const { data } = await fetchPosts(page, 50);
+    const { data } = await fetchPosts(page, 50, 'update_time', 'desc', options);
     if (!Array.isArray(data?.rows) || !Number.isSafeInteger(data.total) || !Number.isInteger(data.pageSize) || data.pageSize < 1) {
       throw new Error('文章分页响应格式错误');
     }

@@ -10,5 +10,3 @@ Disallow: /fc
 
 User-agent: Mediapartners-Google
 Allow: /
-
-Sitemap: https://blog.ayeez.cn/sitemap.xml

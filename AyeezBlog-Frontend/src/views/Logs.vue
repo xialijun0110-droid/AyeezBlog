@@ -301,9 +301,9 @@ export default {
 .logs {
   width: 100%;
   padding: 20px;
-  color: white;
+  color: var(--ink);
   font-family: 'Arial', sans-serif;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--paper);
   /* 半透明黑色背景 */
   box-sizing: border-box;
 }
@@ -317,7 +317,7 @@ export default {
   text-align: center;
   margin-bottom: 30px;
   font-size: 2em;
-  color: #fff;
+  color: var(--ink);
 }
 
 /* 时间线容器 */
@@ -335,7 +335,7 @@ export default {
   top: 0;
   bottom: 0;
   width: 2px;
-  background: #ccc;
+  background: var(--rule);
   transform: translateX(-50%);
 }
 
@@ -361,26 +361,26 @@ export default {
   text-align: right;
   padding-right: 20px;
   font-weight: bold;
-  color: #ffcc00;
+  color: var(--danger);
   /* 黄金色日期 */
 }
 
 .content {
   flex: 3;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--wash);
   padding: 15px;
   border-radius: 10px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+  box-shadow: none;
   transition: transform 0.3s ease;
 }
 
 .content.current {
-  background: rgba(255, 204, 0, 0.12);
-  border: 1px solid rgba(255, 204, 0, 0.35);
+  background: var(--tint);
+  border: 1px solid var(--rule);
 }
 
 .content.current h2 {
-  color: #ffcc00;
+  color: var(--danger);
 }
 
 .current-badge {
@@ -391,8 +391,8 @@ export default {
   font-size: 0.6em;
   font-weight: 700;
   background: rgba(103, 194, 58, 0.18);
-  color: #67c23a;
-  border: 1px solid rgba(103, 194, 58, 0.35);
+  color: var(--quiet);
+  border: 1px solid var(--rule);
   vertical-align: middle;
 }
 
@@ -406,15 +406,15 @@ export default {
 }
 
 .date.future-inactive-date {
-  color: #9ca3af;
+  color: var(--quiet);
 }
 
 .content.future-inactive li {
-  color: #a3a3a3;
+  color: var(--quiet);
 }
 
 .content.future-inactive li::before {
-  color: #9ca3af;
+  color: var(--quiet);
 }
 
 .content:hover {
@@ -424,7 +424,7 @@ export default {
 
 .content h2 {
   margin-top: 0;
-  color: #fff;
+  color: var(--ink);
   font-size: 1.5em;
 }
 
@@ -435,14 +435,14 @@ export default {
 
 .content li {
   margin: 8px 0;
-  color: #ddd;
+  color: var(--quiet);
   position: relative;
   padding-left: 20px;
 }
 
 .content li::before {
   content: '•';
-  color: #ffcc00;
+  color: var(--danger);
   position: absolute;
   left: 0;
 }

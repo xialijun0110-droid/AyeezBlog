@@ -19,6 +19,14 @@ const TalkDetail = () => import('@/views/TalkDetail.vue');
 const NotFound = () => import('@/views/NotFound.vue');
 
 const routes = [
+  ...Object.entries({ explore: '搜索与问答', resume: '个人简历' })
+    .map(([name, title]) => ({ path: '/' + name, name, component: () => import('@/views/Studio.vue'), meta: { title } })),
+  { path: '/open-source', alias: '/themes', name: 'opensource', component: () => import('@/views/OpenSource.vue'), meta: { title: '开源' } },
+  { path: '/support-me', name: 'support', component: () => import('@/views/Support.vue'), meta: { title: '支持作者' } },
+  { path: '/projects', name: 'projects', component: () => import('@/views/Projects.vue'), meta: { title: '项目展示' } },
+  { path: '/project', redirect: '/projects' },
+  { path: '/works', redirect: '/projects' },
+  { path: '/blog', redirect: '/archive' },
   {
     path: '/',
     name: 'Home',
@@ -26,7 +34,7 @@ const routes = [
     meta: {
       title: '',
       description:
-        '阿叶 Ayeez 的个人技术博客，记录 Java、Spring Boot、MySQL、Docker、网络原理与项目实战学习笔记。',
+        '',
       allowAds: true
     }
   },
@@ -36,7 +44,7 @@ const routes = [
     component: About,
     meta: {
       title: '关于我',
-      description: '关于阿叶 Ayeez：软件工程在读大学生，技术栈、开源项目与联系方式介绍。',
+      description: '关于本站：技术栈、开源项目与联系方式介绍。',
       allowAds: false
     }
   },
@@ -46,7 +54,7 @@ const routes = [
     component: Privacy,
     meta: {
       title: '隐私政策',
-      description: '阿叶 Ayeez 的博客隐私政策，说明访问统计、评论、Cookie 与第三方服务使用方式。',
+      description: '本站 的博客隐私政策，说明访问统计、评论、Cookie 与第三方服务使用方式。',
       robots: 'noindex, follow',
       allowAds: false
     }
@@ -57,7 +65,7 @@ const routes = [
     component: Archive,
     meta: {
       title: '文章归档',
-      description: '按时间轴浏览阿叶 Ayeez 博客的全部技术文章与学习笔记。',
+      description: '按时间轴浏览本站 博客的全部技术文章与学习笔记。',
       allowAds: false
     }
   },
@@ -67,7 +75,7 @@ const routes = [
     component: Links,
     meta: {
       title: '友情链接',
-      description: '阿叶 Ayeez 博客的友情链接集合。',
+      description: '本站 博客的友情链接集合。',
       robots: 'noindex, follow',
       allowAds: false
     }
@@ -78,7 +86,7 @@ const routes = [
     component: Comments,
     meta: {
       title: '留言板',
-      description: '阿叶 Ayeez 博客的全站评论与留言互动区。',
+      description: '本站 博客的全站评论与留言互动区。',
       robots: 'noindex, follow',
       allowAds: false
     }
@@ -89,7 +97,7 @@ const routes = [
     component: Logs,
     meta: {
       title: '更新日志',
-      description: '阿叶 Ayeez 博客的版本迭代与功能更新记录。',
+      description: '本站 博客的版本迭代与功能更新记录。',
       robots: 'noindex, follow',
       allowAds: false
     }
@@ -100,7 +108,7 @@ const routes = [
     component: Albums,
     meta: {
       title: '相册',
-      description: '阿叶 Ayeez 的摄影与生活相册。',
+      description: '本站 的摄影与生活相册。',
       robots: 'noindex, follow',
       allowAds: false
     }
@@ -121,7 +129,7 @@ const routes = [
     component: Talks,
     meta: {
       title: '说说',
-      description: '阿叶 Ayeez 的日常随记与状态动态。',
+      description: '本站 的日常随记与状态动态。',
       robots: 'noindex, follow',
       allowAds: false
     }
@@ -165,6 +173,7 @@ const router = createRouter({
   history: createWebHistory(),
   routes,
   scrollBehavior(_to, _from, savedPosition) {
+    if (_to.path === _from.path && !savedPosition && !_to.hash) return false;
     return resolveScrollBehaviorWithLenis(savedPosition);
   }
 });

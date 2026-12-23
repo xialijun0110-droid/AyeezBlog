@@ -61,8 +61,8 @@ export default {
   props: ['id'],
   data() {
     return {
-      authorName: '阿叶Ayeez',
-      authorAvatar: 'https://qiniu.ayeez.cn/avatar.jpg',
+      authorName: this.$site.owner,
+      authorAvatar: this.$site.logo || '/mark.svg',
       talk: {},
       loading: false,
       error: '',
@@ -124,6 +124,7 @@ export default {
       const el = this.$refs.twikooTalk
       if (!el) return
       try {
+        if (!getTwikooEnvId()) { el.textContent = '站长暂未开启评论'; return }
         const tw = await loadTwikoo()
         await Promise.resolve(
           tw.init({
@@ -166,8 +167,8 @@ export default {
 .talk-detail {
   width: 100%;
   box-sizing: border-box;
-  color: white;
-  background: rgba(0, 0, 0, 0.7);
+  color: var(--ink);
+  background: var(--paper);
   display: flex;
   justify-content: center;
   min-height: calc(100vh - 68px);
@@ -187,9 +188,9 @@ export default {
 .card {
   border-radius: 12px;
   padding: 18px;
-  background: rgba(0, 0, 0, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  background: var(--base);
+  border: 1px solid var(--rule);
+  box-shadow: none;
   width: 100%;
   max-width: 760px;
 }
@@ -198,7 +199,7 @@ export default {
   display: flex;
   gap: 10px;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--quiet);
   white-space: nowrap;
 }
 
@@ -206,22 +207,22 @@ export default {
   height: 32px;
   padding: 0 12px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.06);
-  color: #fff;
+  border: 1px solid var(--rule);
+  background: var(--wash);
+  color: var(--ink);
   cursor: pointer;
 }
 
 .back-btn:hover {
-  border: 1px solid rgba(0, 184, 40, 0.85);
+  border: 1px solid var(--rule);
 }
 
 .state {
-  color: rgba(255, 255, 255, 0.82);
+  color: var(--quiet);
 }
 
 .state--error {
-  color: #ffb4b4;
+  color: var(--danger);
 }
 
 .moment {
@@ -241,7 +242,7 @@ export default {
   height: 44px;
   border-radius: 10px;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid var(--rule);
   flex: 0 0 auto;
 }
 
@@ -251,7 +252,7 @@ export default {
 
 .nick {
   font-weight: 700;
-  color: #7af58f;
+  color: var(--note);
   font-size: 14px;
 }
 
@@ -261,7 +262,7 @@ export default {
   line-height: 1.8;
   white-space: pre-wrap;
   word-break: break-word;
-  color: rgba(255, 255, 255, 0.92);
+  color: var(--quiet);
   text-align: left;
   padding: 0;
 }
@@ -301,7 +302,7 @@ export default {
   height: auto;
   object-fit: cover;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid var(--rule);
   cursor: zoom-in;
 }
 
@@ -318,7 +319,7 @@ export default {
 }
 
 #tcomment-talk {
-  color: #ffffff;
+  color: var(--ink);
   min-height: 120px;
 }
 
@@ -381,7 +382,7 @@ export default {
   position: fixed;
   inset: 0;
   z-index: 5000;
-  background: rgba(0, 0, 0, 0.86);
+  background: rgba(0,0,0,.85);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -394,7 +395,7 @@ export default {
   max-height: 92vh;
   object-fit: contain;
   border-radius: 12px;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  box-shadow: none;
 }
 
 .preview-close {
@@ -405,8 +406,8 @@ export default {
   width: 40px;
   height: 40px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--rule);
+  background: rgba(0,0,0,.85);
   color: #fff;
   font-size: 24px;
   line-height: 1;

@@ -27,6 +27,15 @@ public class PostQueryParam {
      * 兼容字段：部分前端使用 keyword 传搜索词
      */
     private String keyword;
+
+    /** 按分类、上级分类或标签的完整名称筛选。 */
+    private String topic;
+
+    /** 为 null 时不限定推荐状态。 */
+    private Boolean featured;
+
+    /** 归档、文章合集按需查询分类和标签，普通分页不增加关联开销。 */
+    private boolean includeTopics;
     
     /**
      * 开始时间

@@ -1,198 +1,243 @@
 <template>
-  <div class="article-list page-card">
+  <section class="article-list page-card">
+    <span class="edition">WRITING</span>
+    <header>
+      <h1>
+        文章管理 <small v-if="!failed && !loading">{{ total }} 篇</small>
+      </h1>
+      <el-button type="primary" @click="goToAddArticle">＋ 添加文章</el-button>
+    </header>
     <div class="page-toolbar">
       <el-input
         v-model="searchKeyword"
         placeholder="请输入文章标题关键词"
+        aria-label="文章标题关键词"
         class="toolbar-input"
         clearable
+        @clear="handleSearch"
         @keyup.enter="handleSearch"
       />
-      <el-button type="primary" @click="handleSearch">搜索</el-button>
-      <el-button type="success" @click="goToAddArticle">添加文章</el-button>
+      <el-button @click="handleSearch" :loading="loading">搜索</el-button>
     </div>
-
-    <div class="table-wrap">
-      <el-table :data="articles" stripe style="width: 100%;">
-      <el-table-column prop="title" label="标题" min-width="260" />
-      <el-table-column label="角标" min-width="200" align="left">
-        <template #default="{ row }">
-          <div class="article-badges">
-            <el-tag v-if="isTruthy(row.pinned)" size="small" effect="dark" class="article-badge article-badge--pinned">
-              置顶
-            </el-tag>
-            <el-tag v-if="isTruthy(row.featured)" size="small" effect="dark" class="article-badge article-badge--featured">
-              推荐
-            </el-tag>
-            <el-tag v-if="isTruthy(row.editing)" size="small" effect="dark" class="article-badge article-badge--editing">
-              正在编辑
-            </el-tag>
-            <el-tag v-if="isTruthy(row.water)" size="small" effect="dark" class="article-badge article-badge--water">
-              水
-            </el-tag>
-            <span v-if="!hasAnyBadge(row)" class="article-badges-none">—</span>
-          </div>
-        </template>
-      </el-table-column>
-      <el-table-column prop="cover" label="封面" width="300">
-        <template #default="scope">
-          <img v-if="scope.row.cover" :src="normalizeCoverUrl(scope.row.cover)" alt="封面" class="cover-img" />
-          <span v-else>无封面</span>
-        </template>
-      </el-table-column>
-      <el-table-column prop="createTime" label="创建时间" width="150" />
-      <el-table-column prop="updateTime" label="更新时间" width="150" />
-
-      <!-- 操作列：编辑和删除按钮 -->
-      <el-table-column label="操作" width="200">
-        <template #default="scope">
-          <div class="row-actions">
-            <el-button size="small" type="primary" @click="editArticle(scope.row)">编辑</el-button>
-            <el-button size="small" type="danger" @click="deleteArticle(scope.row)">删除</el-button>
-          </div>
-        </template>
-      </el-table-column>
-      </el-table>
+    <el-skeleton v-if="loading" animated :rows="5" />
+    <p v-else-if="failed" role="alert">
+      获取文章列表失败 <el-button text @click="fetchArticles">重试</el-button>
+    </p>
+    <div class="empty" v-else-if="!articles.length">
+      <el-empty :image-size="94" :description="searchKeyword.trim() ? '没有匹配的文章' : '暂无文章'" />
     </div>
-
-    <!-- 分页组件 -->
-    <el-pagination v-model:current-page="currentPage" :page-size="effectivePageSize" :total="total"
-      layout="prev, pager, next" @current-change="handlePageChange" class="page-pagination" />
-  </div>
+    <template v-else>
+      <article v-for="row in articles" :key="row.id">
+        <img v-if="row.cover" :src="normalizeCoverUrl(row.cover)" alt="封面" class="cover-img" />
+        <div class="details">
+          <h2>{{ row.title }}</h2>
+          <div class="badges" v-if="hasAnyBadge(row)">
+            <span v-if="isTruthy(row.pinned)" class="pinned">置顶</span>
+            <span v-if="isTruthy(row.featured)">推荐</span>
+            <span v-if="isTruthy(row.editing)">正在编辑</span>
+            <span v-if="isTruthy(row.water)">水</span>
+          </div>
+          <p class="time">
+            <span>创建时间 {{ row.createTime || '—' }}</span>
+            <span>更新时间 {{ row.updateTime || '—' }}</span>
+          </p>
+        </div>
+        <div class="row-actions">
+          <el-button size="small" @click="editArticle(row)">编辑</el-button>
+          <el-button size="small" type="danger" text @click="deleteArticle(row)">删除</el-button>
+        </div>
+      </article>
+    </template>
+    <el-pagination
+      v-if="!failed && total > effectivePageSize"
+      v-model:current-page="currentPage"
+      :page-size="effectivePageSize"
+      :total="total"
+      :pager-count="5"
+      layout="prev, pager, next"
+      @current-change="handlePageChange"
+      class="page-pagination"
+    />
+  </section>
 </template>
 
 <script>
-import { getPostList,deletePost } from '@/api'; // 引入接口
+import { getPostList, deletePost } from '@/api' // 引入接口
 
 export default {
   data() {
     return {
+      loading: false,
+      failed: false,
       articles: [], // 文章列表
       total: 0, // 总数
       currentPage: 1, // 当前页码
       pageSize: 10, // 每页条数
       effectivePageSize: 10, // 后端严格模式下可能覆盖请求值
-      searchKeyword: '' // 搜索关键词
-    };
+      searchKeyword: '', // 搜索关键词
+    }
   },
   mounted() {
-    this.fetchArticles(); // 初始化加载数据
+    this.fetchArticles() // 初始化加载数据
   },
   methods: {
     async fetchArticles() {
+      this.loading = true
+      this.failed = false
       try {
         const data = await getPostList({
           page: this.currentPage,
           pageSize: this.pageSize,
-          title: this.searchKeyword?.trim() || undefined
-        });
+          title: this.searchKeyword?.trim() || undefined,
+        })
 
-        this.articles = data.rows;
-        this.total = data.total;
-        this.effectivePageSize = data.pageSize || this.pageSize;
+        this.articles = data.rows
+        this.total = data.total
+        this.effectivePageSize = data.pageSize || this.pageSize
       } catch (error) {
-        console.error('获取文章列表失败:', error);
-        this.$message.error('获取文章列表失败，请稍后再试');
+        console.error('获取文章列表失败:', error)
+        this.failed = true
+      } finally {
+        this.loading = false
       }
     },
     handleSearch() {
-      this.currentPage = 1;
-      this.fetchArticles();
+      this.currentPage = 1
+      this.fetchArticles()
     },
     handlePageChange(page) {
-      this.currentPage = page;
-      this.fetchArticles(); // 切换页码重新加载数据
+      this.currentPage = page
+      this.fetchArticles() // 切换页码重新加载数据
     },
     isTruthy(v) {
-      return v === true || v === 1 || v === '1';
+      return v === true || v === 1 || v === '1'
     },
     hasAnyBadge(row) {
       return (
-        this.isTruthy(row?.pinned)
-        || this.isTruthy(row?.featured)
-        || this.isTruthy(row?.editing)
-        || this.isTruthy(row?.water)
-      );
+        this.isTruthy(row?.pinned) ||
+        this.isTruthy(row?.featured) ||
+        this.isTruthy(row?.editing) ||
+        this.isTruthy(row?.water)
+      )
     },
     normalizeCoverUrl(url) {
-      const raw = (url || '').trim();
-      if (!raw) return '';
-      if (/^https?:\/\//i.test(raw)) return raw;
-      if (/^\/\//.test(raw)) return `https:${raw}`;
-      return `https://${raw}`;
+      const raw = (url || '').trim()
+      if (!raw) return ''
+      if (/^https?:\/\//i.test(raw)) return raw
+      if (/^\/\//.test(raw)) return `https:${raw}`
+      return `https://${raw}`
     },
     editArticle(row) {
       this.$router.push(`/edit-article/${row.id}`)
     },
     deleteArticle(row) {
-  this.$confirm(`确定删除文章 "${row.title}" 吗？`, '提示', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: 'warning'
-  })
-    .then(async () => {
-      try {
-        await deletePost({ id: row.id });
-        this.$message.success('删除成功');
-        this.fetchArticles();
-      } catch (error) {
-        console.error('删除失败:', error);
-        this.$message.error('删除失败，请稍后再试');
-      }
-    })
-    .catch(() => {
-      this.$message.info('已取消删除');
-    });
-}, goToAddArticle() {
-      this.$router.push('/add-article'); // 跳转到添加文章页面
-    }
-
-  }
-};
+      this.$confirm(`确定删除文章 "${row.title}" 吗？`, '提示', {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning',
+      })
+        .then(async () => {
+          try {
+            await deletePost({ id: row.id })
+            this.$message.success('删除成功')
+            this.fetchArticles()
+          } catch (error) {
+            console.error('删除失败:', error)
+            this.$message.error('删除失败，请稍后再试')
+          }
+        })
+        .catch(() => {
+          this.$message.info('已取消删除')
+        })
+    },
+    goToAddArticle() {
+      this.$router.push('/add-article') // 跳转到添加文章页面
+    },
+  },
+}
 </script>
 
 <style scoped>
-.article-list {
-  padding: 16px;
-}
-
-.cover-img {
-  width: 100px;
-  height: 60px;
-  object-fit: cover;
-  border-radius: 6px;
-}
-
-.article-badges {
+header,
+article,
+.time,
+.badges {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
   align-items: center;
+  gap: 16px;
 }
-
-.article-badges-none {
-  color: #c0c4cc;
-  font-size: 13px;
+header {
+  margin: 12px 0 20px;
+  justify-content: space-between;
 }
-
-.article-badge {
-  border: none;
+h1 small {
+  font: 13px var(--mono);
+  color: var(--quiet);
+  white-space: nowrap;
 }
-
-.article-badge--pinned {
-  background: linear-gradient(135deg, #ef4444, #dc2626) !important;
+article,
+.empty {
+  border-top: 1px solid var(--thin);
+  padding: 20px 0;
 }
-
-.article-badge--featured {
-  background: linear-gradient(135deg, #22c55e, #16a34a) !important;
+.cover-img {
+  width: 102px;
+  height: 70px;
+  object-fit: cover;
+  border-radius: 7px;
 }
-
-.article-badge--editing {
-  background: linear-gradient(135deg, #7dd3fc, #38bdf8) !important;
-  color: #0c4a6e !important;
+.details {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-
-.article-badge--water {
-  background: linear-gradient(135deg, #3b82f6, #2563eb) !important;
+h2 {
+  font: 600 19px/1.4 var(--serif);
+}
+.time,
+.badges {
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--quiet);
+  margin-top: 7px;
+  gap: 4px 12px;
+}
+.badges {
+  gap: 6px;
+}
+.badges span {
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--wash);
+}
+.badges .pinned {
+  background: var(--spot);
+  color: #211c0e;
+}
+@media (max-width: 650px) {
+  article {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .cover-img {
+    width: 68px;
+    height: 54px;
+  }
+  .row-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .time {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .page-toolbar .toolbar-input {
+    width: auto;
+    flex: 1;
+  }
+  .page-toolbar .el-button {
+    flex: none;
+  }
 }
 </style>

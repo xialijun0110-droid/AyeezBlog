@@ -9,6 +9,14 @@
       </div>
     </header>
 
+    <WriterTools :id="articleId" :title="form.title" :content="markdownContent"
+      @apply="applyWriting" @restore="restoreVersion" />
+    <el-alert v-if="savedDraft" type="warning" :closable="false" style="margin-bottom:12px">
+      发现此浏览器的本地草稿 · {{ savedDraft.time }}
+      <el-button @click="restoreDraft" text>载入</el-button>
+      <el-button @click="forgetDraft" text>丢弃</el-button>
+    </el-alert>
+    <p role="status" style="color:var(--quiet);font-size:13px">{{draftStatus || '自动保存仅在本机浏览器生效。提交文章后内容将公开。'}}</p>
     <div class="article-meta-grid">
       <section class="article-panel">
         <h2 class="article-panel__title">基本信息</h2>
@@ -40,7 +48,7 @@
                 :disabled="loading"
                 @click="generateDescriptionByAi"
               >
-                根据正文生成简介
+                生成简介（独立 DeepSeek 服务）
               </el-button>
             </div>
             <p v-if="aiDescriptionLoading && aiDescriptionHint" class="ai-progress-hint">
@@ -162,7 +170,7 @@
                 <el-switch v-model="form.featured" />
               </div>
               <div class="badge-switch-item">
-                <span class="badge-switch-item__label">正在编辑</span>
+                <span class="badge-switch-item__label">正在编辑（仍公开）</span>
                 <el-switch v-model="form.editing" />
               </div>
               <div class="badge-switch-item">
@@ -207,7 +215,7 @@
 
     <footer class="article-actions">
       <el-button size="large" @click="resetForm">重置</el-button>
-      <el-button type="primary" size="large" @click="submitArticle">
+      <el-button type="primary" :loading="submitting" size="large" @click="submitArticle">
         {{ isEdit ? '保存修改' : '提交文章' }}
       </el-button>
     </footer>
@@ -215,6 +223,7 @@
 </template>
 
 <script>
+import WriterTools from '../components/WriterTools.vue';
 import MarkdownIt from 'markdown-it';
 import markdownItTexmath from 'markdown-it-texmath';
 import katex from 'katex';
@@ -225,9 +234,17 @@ import 'katex/dist/katex.min.css';
 import { addPost, getPostDetail, updatePost, uploadQiniuImage, generateArticleDescription, generateArticleCover } from '../api/index';
 
 export default {
+  components: { WriterTools },
   data() {
     return {
       loading: false,
+      submitting: false,
+      savedDraft: null,
+      draftStatus: '',
+      draftReady: false,
+      draftKey: this.$route.params.id ? 'ayeez.draft.v1.post.' + this.$route.params.id : 'ayeez.draft.v1.new',
+      draftDirty: false,
+      draftTimer: null,
       /** 从表单写回 Markdown 时跳过 parse 对表单的覆盖，避免循环 */
       suppressParseToForm: false,
       /** 正在从 Markdown 解析回填表单，禁止触发表单→正文同步 */
@@ -281,6 +298,7 @@ export default {
     }
   },
   watch: {
+    markdownContent() { this.queueDraft(); },
     coverPreviewSrc() {
       this.coverPreviewError = false;
     },
@@ -288,6 +306,7 @@ export default {
       deep: true,
       handler() {
         if (this.suppressFormWatch || this.loading || this.syncingFromParse) return;
+        this.queueDraft();
         clearTimeout(this._formSyncTimer);
         this._formSyncTimer = setTimeout(() => {
           this.applyFormToMarkdown();
@@ -296,6 +315,10 @@ export default {
     }
   },
   beforeUnmount() {
+    this.disposed = true;
+    window.removeEventListener('pagehide', this.saveDraft);
+    this.saveDraft();
+    clearTimeout(this.draftTimer);
     clearTimeout(this._formSyncTimer);
     this.clearAiHintTimers();
   },
@@ -307,8 +330,68 @@ export default {
     if (this.isEdit) {
       await this.loadArticle();
     }
+    await this.$nextTick();
+    if (this.disposed) return;
+    try {
+      this.savedDraft = JSON.parse(localStorage.getItem(this.draftKey) || 'null');
+    } catch { this.draftStatus = '当前浏览器无法读取草稿'; }
+    this.draftReady = true;
+    window.addEventListener('pagehide', this.saveDraft);
   },
   methods: {
+    queueDraft() {
+      if (!this.draftReady || this.loading || this.submitting || this.savedDraft) return;
+      this.draftDirty = true;
+      clearTimeout(this.draftTimer);
+      this.draftTimer = setTimeout(this.saveDraft, 900);
+    },
+    saveDraft() {
+      if (!this.draftReady || !this.draftDirty || this.savedDraft) return;
+      try {
+        const time = new Date().toLocaleString();
+        const draft = { form: this.form, content: this.markdownContent, time };
+        localStorage.setItem(this.draftKey, JSON.stringify(draft));
+        this.draftDirty = false;
+        this.draftStatus = '本地草稿已保存 · ' + time;
+      } catch { this.draftStatus = '草稿保存失败，请备份正文'; }
+    },
+    forgetDraft() {
+      try {
+        localStorage.removeItem(this.draftKey);
+        this.savedDraft = null;
+        this.draftStatus = '';
+        this.draftDirty = false;
+      } catch { this.draftStatus = '无法移除浏览器草稿'; }
+    },
+    restoreDraft() {
+      const draft = this.savedDraft;
+      this.savedDraft = null;
+      this.markdownContent = draft.content;
+      this.parseFrontMatter();
+      Object.assign(this.form, draft.form);
+      this.$nextTick(this.applyFormToMarkdown);
+    },
+    restoreVersion(old) {
+      this.markdownContent = old.content;
+      this.parseFrontMatter();
+      for (const key of ['title', 'description', 'cover', 'date', 'updated']) this.form[key] = old[key] || '';
+      for (const key of ['pinned','featured','editing','water']) this.form[key] = Boolean(old[key]);
+      this.$nextTick(this.applyFormToMarkdown);
+      this.$message.success('已载入旧版，点击保存修改后才会发布');
+    },
+    applyWriting(action, text) {
+      if (action === 'title') this.form.title = text.slice(0, 255);
+      if (action === 'summary') this.form.description = text.slice(0, 255);
+      if (action === 'tags') this.form.tags = text.replace(/，/g, ',');
+      if (action === 'cover') this.coverAiUserPrompt = text.slice(0, 300);
+      if (action === 'continue' || action === 'polish') {
+        const parsed = fm(this.markdownContent);
+        const body = action === 'polish' ? text : parsed.body + '\n\n' + text;
+        this.markdownContent = this.assembleMarkdownWithFrontMatter(
+          { ...parsed.attributes, ...this.buildAttributesFromForm() }, body);
+        this.parseFrontMatter();
+      }
+    },
     sanitizeHtml(html) {
       return DOMPurify.sanitize(html || '');
     },
@@ -511,8 +594,10 @@ export default {
         this.form.water = Boolean(post.water);
         this.markdownContent = post.content || '';
 
-        // 触发一次解析/渲染（如果无 Front-Matter 也不会影响）
+        const columns = { ...this.form };
+        // 列值包含后端生成的摘要，回显时不能被旧的 Markdown 元数据覆盖。
         this.parseFrontMatter();
+        Object.assign(this.form, columns, { tags: this.form.tags, category: this.form.category });
         if (!this.renderedHtml) {
           const parsed = fm(this.markdownContent || '');
           this.renderedHtml = this.sanitizeHtml(this.md.render(parsed.body || ''));
@@ -584,7 +669,7 @@ export default {
 
         if (!this.suppressParseToForm) {
           this.syncingFromParse = true;
-          this.form.title = attributes.title || '';
+          if (attributes.title !== undefined) this.form.title = attributes.title;
           const tagsArr = this.normalizeToArray(attributes.tags);
           const categoriesRaw =
             attributes.categories != null ? attributes.categories : attributes.category;
@@ -595,9 +680,8 @@ export default {
 
           this.form.tags = tagsArr.join(',');
           this.form.category = categoriesArr.join(',');
-          this.form.description =
-            attributes.description != null ? String(attributes.description) : '';
-          this.form.cover = this.normalizeCoverUrl(attributes.cover || '');
+          if (attributes.description != null) this.form.description = String(attributes.description);
+          if (attributes.cover !== undefined) this.form.cover = this.normalizeCoverUrl(attributes.cover || '');
           // 编辑页以路由/接口中的文章 id 为准，避免 front matter 未写 abbrlink 时被清空
           if (this.isEdit) {
             this.form.abbrlink = String(this.articleId || '');
@@ -646,11 +730,19 @@ export default {
     return ''; // 不合法则返回空字符串
   },
     async submitArticle() {
-      if (!this.form.title || !this.markdownContent.trim()) {
+      if (this.submitting) return;
+      if (this.savedDraft) return this.$message.warning('请先载入或丢弃当前本地草稿');
+      clearTimeout(this._formSyncTimer);
+      let body;
+      try { body = fm(this.markdownContent).body; }
+      catch { return this.$message.error('请检查 Markdown 元数据'); }
+      if (!this.form.title.trim() || !body.trim()) {
         this.$message.warning('请填写完整信息');
         return;
       }
 
+      this.applyFormToMarkdown();
+      this.submitting = true;
       const postData = {
         id: this.isEdit ? this.articleId : (this.form.abbrlink || undefined),
         title: this.form.title,
@@ -674,9 +766,6 @@ export default {
         water: !!this.form.water
       };
 
-      // 以 JSON 形式输出提交数据
-      console.log(JSON.stringify(postData, null, 2));
-
       try {
         if (this.isEdit) {
           await updatePost(postData);
@@ -685,8 +774,12 @@ export default {
           await addPost(postData);
           this.$message.success('文章提交成功');
         }
+        this.forgetDraft();
+        this.draftReady = false;
         this.$router.push('/article');
       } catch (error) {
+        this.submitting = false;
+        this.queueDraft();
         console.error(this.isEdit ? '更新文章失败:' : '添加文章失败:', error);
         this.$message.error(this.isEdit ? '更新文章失败，请稍后再试' : '添加文章失败，请稍后再试');
       }
@@ -723,10 +816,10 @@ export default {
 
 <style scoped>
 .add-article {
-  --article-accent: #3b82f6;
-  --article-border: #e5e7eb;
-  --article-muted: #64748b;
-  --article-surface: #f8fafc;
+  --article-accent: var(--note);
+  --article-border: var(--rule);
+  --article-muted: var(--quiet);
+  --article-surface: var(--wash);
   /* 与右侧预览同高：整栏占满视口 */
   --editor-pane-h: calc(100vh - 32px);
 
@@ -749,7 +842,7 @@ export default {
   font-size: 1.5rem;
   font-weight: 600;
   letter-spacing: -0.02em;
-  color: #0f172a;
+  color: var(--ink);
 }
 
 .article-page-desc {
@@ -787,12 +880,12 @@ export default {
   margin: 0 0 14px;
   font-size: 0.9375rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--ink);
 }
 
 .article-form :deep(.el-form-item__label) {
   font-weight: 500;
-  color: #475569;
+  color: var(--ink);
 }
 
 .article-form__row {
@@ -817,7 +910,7 @@ export default {
   margin: 8px 0 0;
   font-size: 0.8125rem;
   line-height: 1.5;
-  color: #64748b;
+  color: var(--quiet);
 }
 
 .badge-switch-row {
@@ -832,14 +925,14 @@ export default {
   justify-content: space-between;
   gap: 10px;
   padding: 8px 12px;
-  background: #fff;
-  border: 1px solid #e2e8f0;
+  background: var(--base);
+  border: 1px solid var(--rule);
   border-radius: 8px;
 }
 
 .badge-switch-item__label {
   font-size: 0.8125rem;
-  color: #475569;
+  color: var(--ink);
 }
 
 .editor-split {
@@ -869,14 +962,14 @@ export default {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
-  background: linear-gradient(180deg, #fff 0%, #f8fafc 100%);
+  background: var(--wash);
   border-bottom: 1px solid var(--article-border);
 }
 
 .editor-pane__label {
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--ink);
 }
 
 .editor-pane__hint {
@@ -894,7 +987,7 @@ export default {
   min-height: 0;
   padding: 12px 14px 14px;
   overflow: auto;
-  background: #fff;
+  background: var(--base);
 }
 
 .editor-textarea {
@@ -918,7 +1011,7 @@ export default {
   border: none;
   box-shadow: none;
   padding: 10px 12px;
-  background: #f1f5f9;
+  background: var(--wash);
   border-radius: 8px;
   min-height: 200px;
   height: 100% !important;
@@ -926,8 +1019,8 @@ export default {
 }
 
 .editor-textarea :deep(textarea:focus) {
-  background: #fff;
-  outline: 2px solid rgba(59, 130, 246, 0.25);
+  background: var(--base);
+  outline: 2px solid var(--spot);
   outline-offset: 0;
 }
 
@@ -947,14 +1040,14 @@ export default {
   min-height: 0;
   overflow: auto;
   padding: 12px 14px 14px;
-  background: #fafafa;
+  background: var(--wash);
 }
 
 .cover-preview-label {
   display: block;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #64748b;
+  color: var(--quiet);
   margin-bottom: 8px;
 }
 
@@ -967,8 +1060,8 @@ export default {
   aspect-ratio: 16 / 9;
   border-radius: 10px;
   overflow: hidden;
-  border: 1px solid #e2e8f0;
-  background: #f1f5f9;
+  border: 1px solid var(--rule);
+  background: var(--wash);
 }
 
 .cover-preview-wrap--meta .cover-preview-img {
@@ -991,10 +1084,10 @@ export default {
   padding: 8px 10px;
   font-size: 0.75rem;
   line-height: 1.35;
-  color: #94a3b8;
+  color: var(--quiet);
   border-radius: 10px;
-  border: 1px dashed #cbd5e1;
-  background: #fff;
+  border: 1px dashed var(--rule);
+  background: var(--base);
   text-align: center;
   box-sizing: border-box;
 }
@@ -1008,9 +1101,9 @@ export default {
   margin: 0;
   padding: 8px;
   font-size: 0.75rem;
-  color: #b45309;
+  color: var(--note);
   text-align: center;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--base);
 }
 
 .cover-preview-wrap--meta {
@@ -1026,7 +1119,7 @@ export default {
   margin: 8px 0 0;
   font-size: 12px;
   line-height: 1.45;
-  color: #64748b;
+  color: var(--quiet);
 }
 
 .cover-actions-form-item {
@@ -1048,7 +1141,7 @@ export default {
 .md-preview {
   font-size: 0.9375rem;
   line-height: 1.65;
-  color: #1e293b;
+  color: var(--ink);
   padding: 0 4px 8px;
 }
 
@@ -1058,12 +1151,12 @@ export default {
   margin: 1.1em 0 0.5em;
   font-weight: 600;
   line-height: 1.35;
-  color: #0f172a;
+  color: var(--ink);
 }
 
 .md-preview :deep(h1) {
   font-size: 1.35rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--rule);
   padding-bottom: 0.35em;
 }
 
@@ -1078,14 +1171,14 @@ export default {
 .md-preview :deep(code) {
   font-family: ui-monospace, Menlo, Consolas, monospace;
   font-size: 0.85em;
-  background: #f1f5f9;
+  background: var(--wash);
   padding: 0.15em 0.4em;
   border-radius: 4px;
 }
 
 .md-preview :deep(pre) {
-  background: #1e293b;
-  color: #e2e8f0;
+  background: #242422;
+  color: #f7f7f3;
   padding: 12px 14px;
   border-radius: 8px;
   overflow-x: auto;
@@ -1101,9 +1194,9 @@ export default {
 .md-preview :deep(blockquote) {
   margin: 0.75em 0;
   padding: 0.35em 0 0.35em 0.9em;
-  border-left: 3px solid #cbd5e1;
-  color: #475569;
-  background: rgba(241, 245, 249, 0.6);
+  border-left: 3px solid var(--rule);
+  color: var(--ink);
+  background: var(--wash);
 }
 
 .md-preview :deep(img) {

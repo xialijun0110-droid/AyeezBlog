@@ -1,787 +1,114 @@
-<template>
-  <div class="archive">
-    <div class="archive-inner">
-      <div class="archive-header">
-        <div class="archive-tagline">BROWSE&nbsp;ALL</div>
-        <div class="archive-title-gradient">ARCHIVES</div>
-      </div>
-      <p class="archive-subtitle">
-        以时间轴快速浏览所有文章，支持搜索、筛选与排序。
-      </p>
+<script setup>
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { usePublications } from '@/usePublications'
+import { topicCounts } from '@/utils/publications'
+import PostRows from '@/components/PostRows.vue'
 
-      <!-- 工具栏 -->
-      <div class="archive-toolbar">
-        <div class="toolbar-left">
-          <div class="toolbar-item">
-            <span class="toolbar-label">搜索</span>
-            <input
-              v-model.trim="keyword"
-              class="toolbar-input"
-              type="text"
-              placeholder="标题 / 描述关键词"
-              @keydown.enter="noop"
-            />
-          </div>
-
-          <div class="toolbar-item">
-            <span class="toolbar-label">年份</span>
-            <select v-model="year" class="toolbar-select">
-              <option value="">全部</option>
-              <option v-for="y in yearOptions" :key="y" :value="String(y)">
-                {{ y }}
-              </option>
-            </select>
-          </div>
-
-          <div class="toolbar-item">
-            <span class="toolbar-label">月份</span>
-            <select v-model="month" class="toolbar-select" :disabled="!year">
-              <option value="">全部</option>
-              <option v-for="m in monthOptions" :key="m" :value="String(m)">
-                {{ pad2(m) }}
-              </option>
-            </select>
-          </div>
-        </div>
-
-        <div class="toolbar-right">
-          <div class="toolbar-item">
-            <span class="toolbar-label">排序</span>
-            <button
-              class="toolbar-btn"
-              :class="{ 'toolbar-btn--active': orderType === 'desc' }"
-              @click="setOrder('desc')"
-              type="button"
-              title="从新到旧"
-            >
-              倒序
-            </button>
-            <button
-              class="toolbar-btn"
-              :class="{ 'toolbar-btn--active': orderType === 'asc' }"
-              @click="setOrder('asc')"
-              type="button"
-              title="从旧到新"
-            >
-              正序
-            </button>
-          </div>
-
-          <div class="toolbar-item">
-            <button class="toolbar-btn toolbar-btn--ghost" type="button" @click="resetFilters">
-              清空
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 结果信息 -->
-      <div class="archive-summary">
-        <span class="summary-pill">
-          共 {{ filteredPosts.length }} 篇
-        </span>
-        <span v-if="isLoading" class="summary-muted">加载中...</span>
-        <span v-else-if="loadError" class="summary-error">加载失败：{{ loadError }}</span>
-      </div>
-
-      <!-- 时间轴 -->
-      <div v-if="!isLoading && !loadError" class="timeline">
-        <div v-if="!timelineGroups.length" class="empty-state">
-          没有匹配的文章。
-        </div>
-
-        <div v-for="group in timelineGroups" :key="group.key" class="timeline-group">
-          <div class="group-label">
-            <span class="group-label__pill">{{ group.label }}</span>
-          </div>
-
-          <div class="group-items">
-            <router-link
-              v-for="post in group.items"
-              :key="post.id"
-              :to="{ name: 'PostDetail', params: { id: post.id } }"
-              class="timeline-item row-reveal-item"
-            >
-              <div class="timeline-card">
-                <div class="timeline-title" :title="post.title">{{ post.title || '未命名文章' }}</div>
-                <div class="timeline-desc">
-                  {{ post.description || '暂无描述' }}
-                </div>
-                <div class="timeline-date">{{ formatDate(post.updateTime) }}</div>
-              </div>
-            </router-link>
-          </div>
-        </div>
-      </div>
-
-      <div v-if="!isLoading && !loadError" class="archive-footer">
-        <a class="archive-footer__link" href="https://butterfly.ayeez.cn/archives" target="_blank" rel="noopener">
-          想看旧站归档？点这里
-        </a>
-      </div>
-    </div>
-  </div>
-</template>
-
-<script>
-import { fetchAllPosts } from '@/api';
-
-export default {
-  name: 'Archive'
-  ,
-  data() {
-    return {
-      isLoading: true,
-      loadError: '',
-
-      posts: [],
-
-      keyword: '',
-      year: '',
-      month: '',
-      orderType: 'desc',
-      rowObserver: null,
-      revealTimer: null,
-      revealFallbackTimer: null
-    };
-  },
-  computed: {
-    normalizedKeyword() {
-      return (this.keyword || '').trim().toLowerCase();
-    },
-    filteredPosts() {
-      const kw = this.normalizedKeyword;
-      const year = this.year ? Number(this.year) : null;
-      const month = this.month ? Number(this.month) : null;
-
-      return (this.posts || []).filter((p) => {
-        const dt = new Date(p.updateTime || p.createTime || '');
-        if (year && (!this.isValidDate(dt) || dt.getFullYear() !== year)) return false;
-        if (month && (!this.isValidDate(dt) || dt.getMonth() + 1 !== month)) return false;
-
-        if (!kw) return true;
-        const title = (p.title || '').toLowerCase();
-        const desc = (p.description || '').toLowerCase();
-        return title.includes(kw) || desc.includes(kw);
-      });
-    },
-    yearOptions() {
-      const ys = new Set();
-      (this.posts || []).forEach((p) => {
-        const dt = new Date(p.updateTime || p.createTime || '');
-        if (!this.isValidDate(dt)) return;
-        ys.add(dt.getFullYear());
-      });
-      return Array.from(ys).sort((a, b) => b - a);
-    },
-    monthOptions() {
-      if (!this.year) return [];
-      const targetYear = Number(this.year);
-      const ms = new Set();
-      (this.posts || []).forEach((p) => {
-        const dt = new Date(p.updateTime || p.createTime || '');
-        if (!this.isValidDate(dt)) return;
-        if (dt.getFullYear() !== targetYear) return;
-        ms.add(dt.getMonth() + 1);
-      });
-      return Array.from(ms).sort((a, b) => b - a);
-    },
-    timelineGroups() {
-      const groups = new Map();
-      const list = this.filteredPosts.slice();
-
-      // 二次排序：保障在客户端也按 updateTime 排
-      list.sort((a, b) => {
-        const ta = new Date(a.updateTime || a.createTime || '').getTime();
-        const tb = new Date(b.updateTime || b.createTime || '').getTime();
-        if (Number.isNaN(ta) && Number.isNaN(tb)) return 0;
-        if (Number.isNaN(ta)) return 1;
-        if (Number.isNaN(tb)) return -1;
-        return this.orderType === 'asc' ? ta - tb : tb - ta;
-      });
-
-      list.forEach((p) => {
-        const dt = new Date(p.updateTime || p.createTime || '');
-        const y = this.isValidDate(dt) ? dt.getFullYear() : 0;
-        const m = this.isValidDate(dt) ? dt.getMonth() + 1 : 0;
-        const key = `${y}-${this.pad2(m)}`;
-        const label = y && m ? `${y} / ${this.pad2(m)}` : '未知时间';
-        if (!groups.has(key)) groups.set(key, { key, label, items: [] });
-        groups.get(key).items.push(p);
-      });
-
-      // 分组顺序：按年月排序，方向跟 orderType 同步
-      const arr = Array.from(groups.values());
-      arr.sort((a, b) => {
-        if (a.key === '0-00') return 1;
-        if (b.key === '0-00') return -1;
-        const [ay, am] = a.key.split('-').map(Number);
-        const [by, bm] = b.key.split('-').map(Number);
-        const va = ay * 100 + am;
-        const vb = by * 100 + bm;
-        return this.orderType === 'asc' ? va - vb : vb - va;
-      });
-      return arr;
-    }
-  },
-  watch: {
-    year() {
-      // 切换年份后，如果月份不在该年份范围内，自动清空
-      if (!this.year) {
-        this.month = '';
-        this.$nextTick(() => this.setupArchiveRowReveal());
-        return;
-      }
-      if (this.month && !this.monthOptions.includes(Number(this.month))) {
-        this.month = '';
-      }
-      this.$nextTick(() => this.setupArchiveRowReveal());
-    },
-    month() {
-      this.$nextTick(() => this.setupArchiveRowReveal());
-    },
-    keyword() {
-      this.scheduleArchiveReveal();
-    },
-    orderType() {
-      this.$nextTick(() => this.setupArchiveRowReveal());
-    }
-  },
-  async mounted() {
-    await this.loadAllPosts();
-  },
-  beforeUnmount() {
-    if (this.rowObserver) {
-      this.rowObserver.disconnect();
-      this.rowObserver = null;
-    }
-    if (this.revealTimer) {
-      clearTimeout(this.revealTimer);
-      this.revealTimer = null;
-    }
-    if (this.revealFallbackTimer) {
-      clearTimeout(this.revealFallbackTimer);
-      this.revealFallbackTimer = null;
-    }
-  },
-  methods: {
-    noop() {},
-    isValidDate(d) {
-      return d instanceof Date && !Number.isNaN(d.getTime());
-    },
-    pad2(n) {
-      return String(n).padStart(2, '0');
-    },
-    formatDate(dateString) {
-      const d = new Date(dateString || '');
-      if (!this.isValidDate(d)) return '未知';
-      return d.toLocaleDateString('zh-CN');
-    },
-    setOrder(type) {
-      this.orderType = type;
-    },
-    resetFilters() {
-      this.keyword = '';
-      this.year = '';
-      this.month = '';
-      this.$nextTick(() => this.setupArchiveRowReveal());
-    },
-    goToPost(id) {
-      if (!id && id !== 0) return;
-      this.$router.push({ name: 'PostDetail', params: { id } });
-    },
-    async loadAllPosts() {
-      this.isLoading = true;
-      this.loadError = '';
-      try {
-        this.posts = await fetchAllPosts();
-        this.$nextTick(() => this.setupArchiveRowReveal());
-      } catch (e) {
-        this.loadError = e && e.message ? e.message : '未知错误';
-      } finally {
-        this.isLoading = false;
-      }
-    },
-    scheduleArchiveReveal() {
-      if (this.revealTimer) clearTimeout(this.revealTimer);
-      this.revealTimer = setTimeout(() => {
-        this.setupArchiveRowReveal();
-      }, 120);
-    },
-    setupArchiveRowReveal() {
-      if (this.revealFallbackTimer) {
-        clearTimeout(this.revealFallbackTimer);
-        this.revealFallbackTimer = null;
-      }
-
-      const items = document.querySelectorAll('.timeline .row-reveal-item');
-      if (typeof window === 'undefined' || !('IntersectionObserver' in window)) {
-        items.forEach((item) => item.classList.add('row-revealed'));
-        return;
-      }
-      if (this.rowObserver) this.rowObserver.disconnect();
-
-      items.forEach((item) => item.classList.remove('row-revealed'));
-
-      this.rowObserver = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          entry.target.classList.add('row-revealed');
-          this.rowObserver.unobserve(entry.target);
-        });
-      }, {
-        threshold: 0.12,
-        rootMargin: '0px 0px -10% 0px'
-      });
-
-      items.forEach((item) => this.rowObserver.observe(item));
-
-      // 兜底：避免无滚动爬虫快照时条目长期透明
-      this.revealFallbackTimer = setTimeout(() => {
-        items.forEach((item) => item.classList.add('row-revealed'));
-      }, 600);
-    }
+const route = useRoute()
+const router = useRouter()
+const { posts, failed, loading, reload } = usePublications()
+const topics = computed(() => topicCounts(posts.value))
+const param = key => typeof route.query[key] === 'string' ? route.query[key] : ''
+const topic = computed(() => param('topic'))
+const byYear = computed(() => param('year'))
+const byMonth = computed(() => param('month'))
+const ascending = computed(() => param('order') === 'asc')
+function set(values) {
+  const query = { ...route.query, ...values }
+  for (const key of Object.keys(query)) if (!query[key]) delete query[key]
+  router.replace({ name: 'Archive', query })
+}
+const dated = computed(() => posts.value.map(post => {
+  const d = new Date(post.date)
+  const valid = Number.isFinite(d.getTime())
+  return { ...post, year: valid ? String(d.getFullYear()) : '', month: valid ? String(d.getMonth()+1).padStart(2,'0') : '' }
+}))
+const years = computed(() => [...new Set(dated.value.map(p => p.year).filter(Boolean))])
+const months = computed(() => [...new Set(dated.value.filter(p => !byYear.value || p.year === byYear.value)
+  .map(p => p.month).filter(Boolean))].sort())
+const visible = computed(() => {
+  const term = param('q').trim().toLowerCase()
+  const matches = dated.value.filter(post =>
+    (!topic.value || post.topics.includes(topic.value)) &&
+    (!byYear.value || byYear.value === post.year) && (!byMonth.value || byMonth.value === post.month) &&
+    (!term || [post.title, post.description, ...post.topics].join(' ').toLowerCase().includes(term)))
+  return ascending.value ? matches.reverse() : matches
+})
+const groups = computed(() => {
+  const result = new Map()
+  for (const post of visible.value) {
+    const key = post.year ? post.year + ' / ' + post.month : '未标日期'
+    if (!result.has(key)) result.set(key, [])
+    result.get(key).push(post)
   }
-};
+  return [...result]
+})
 </script>
 
+<template>
+  <section class="archive-inner">
+    <header class="archive-header">
+      <span class="section-label">BLOG</span>
+      <h1 class="archive-title-gradient">文章归档</h1>
+      <p class="archive-subtitle">按主题和时间浏览文章，或去
+        <router-link :to="{path:'/explore',query:{q:param('q') || topic || undefined}}">搜索全文 ↗</router-link>
+      </p>
+    </header>
+    <p v-if="loading" role="status">正在读取文章…</p>
+    <p v-else-if="failed" role="alert">文章加载失败。<button @click="reload">重试</button></p>
+    <template v-else>
+      <div class="filters">
+        <input type="search" :value="param('q')" maxlength="120" aria-label="搜索文章" placeholder="搜索标题、描述或标签"
+          @input="!$event.isComposing && set({q:$event.target.value})" @compositionend="set({q:$event.target.value})">
+        <select aria-label="年份" :value="byYear" @change="set({year:$event.target.value,month:''})">
+          <option value="">全部年份</option><option v-for="y in years" :key="y" :value="y">{{ y }} 年</option>
+        </select>
+        <select aria-label="月份" :value="byMonth" @change="set({month:$event.target.value})">
+          <option value="">全部月份</option><option v-for="m in months" :key="m" :value="m">{{ m }} 月</option>
+        </select>
+        <button :aria-pressed="!ascending" @click="set({order:''})">倒序</button>
+        <button :aria-pressed="ascending" @click="set({order:'asc'})">正序</button>
+        <button @click="router.replace('/archive')">清空</button>
+      </div>
+      <div class="topics" role="group" aria-label="文章合集">
+        <button :aria-pressed="!topic" @click="set({topic:''})">全部 ({{ posts.length }})</button>
+        <button v-for="item in topics.slice(0,5)" :key="item.name" :aria-pressed="topic===item.name"
+          @click="set({topic:item.name})">{{ item.name }}</button>
+        <select v-if="topics.length>5" aria-label="更多标签" :value="topics.slice(5).some(t=>t.name===topic) ? topic : ''"
+          @change="set({topic:$event.target.value})">
+          <option value="">更多标签</option>
+          <option v-for="t in topics.slice(5)" :key="t.name" :value="t.name">{{ t.name }} ({{ t.count }})</option>
+        </select>
+      </div>
+      <div class="total" role="status">{{ topic ? topic + ' · ' : '' }}共 {{ visible.length }} 篇</div>
+      <p v-if="!visible.length">没有匹配的文章。<button @click="router.replace('/archive')">查看全部</button></p>
+      <section v-for="[label, items] in groups" :key="label">
+        <h2>{{ label }}</h2>
+        <PostRows :posts="items" />
+      </section>
+    </template>
+  </section>
+</template>
+
 <style scoped>
-.archive {
-  padding: 20px;
-  width: 100%;
-  box-sizing: border-box;
-  color: white;
-  background: rgba(0, 0, 0, 0.7);
-  display: flex;
-  justify-content: center;
-  min-height: calc(100vh - 68px);
-}
-
-.archive-inner {
-  width: 100%;
-  max-width: 1100px;
-}
-
-.archive-header {
-  font-family: 'Bebas Neue', Arial, sans-serif;
-  margin-bottom: 8px;
-}
-
-.archive-tagline {
-  font-size: 20px;
-  letter-spacing: 4px;
-  color: #cccccc;
-}
-
-.archive-title-gradient {
-  font-size: 46px;
-  letter-spacing: 6px;
-  background-image: linear-gradient(to right, #abe6a8, #00b828);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.archive-subtitle {
-  margin-bottom: 18px;
-  color: #cccccc;
-}
-
-.archive-toolbar {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 14px 14px;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-}
-
-.toolbar-left,
-.toolbar-right {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.toolbar-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.toolbar-label {
-  font-size: 12px;
-  color: #d0d0d0;
-  letter-spacing: 0.04em;
-}
-
-.toolbar-input,
-.toolbar-select {
-  height: 34px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-  padding: 0 10px;
-  outline: none;
-}
-
-/* 下拉框：自定义箭头 + 更贴合站内风格 */
-.toolbar-select {
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  padding-right: 34px;
-  cursor: pointer;
-  background-image:
-    linear-gradient(135deg, rgba(108, 171, 106, 0.12), rgba(42, 184, 73, 0.18)),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24'%3E%3Cpath fill='%23a7f0b5' d='M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6z'/%3E%3C/svg%3E");
-  background-repeat: no-repeat, no-repeat;
-  background-position: 0 0, right 10px center;
-  background-size: 100% 100%, 18px 18px;
-}
-
-.toolbar-input:focus,
-.toolbar-select:focus {
-  border: 1px solid rgba(0, 184, 40, 0.9);
-  box-shadow: 0 0 0 3px rgba(0, 184, 40, 0.16);
-}
-
-.toolbar-select:hover:not(:disabled) {
-  border: 1px solid rgba(0, 184, 40, 0.75);
-}
-
-.toolbar-input {
-  width: 240px;
-}
-
-.toolbar-input::placeholder {
-  color: rgba(255, 255, 255, 0.55);
-}
-
-.toolbar-select:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-/* 选项列表（不同浏览器支持度不一，但尽量统一） */
-.toolbar-select option {
-  background-color: #111;
-  color: #fff;
-}
-
-.toolbar-btn {
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-  cursor: pointer;
-  transition: transform 0.15s ease, border 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
-}
-
-.toolbar-btn:hover {
-  transform: translateY(-1px);
-  border: 1px solid rgba(0, 184, 40, 0.9);
-  box-shadow: 0 6px 14px rgba(0, 184, 40, 0.22);
-}
-
-.toolbar-btn--active {
-  border: 1px solid rgba(0, 184, 40, 0.9);
-  background: rgba(0, 184, 40, 0.18);
-}
-
-.toolbar-btn--ghost {
-  background: transparent;
-}
-
-.archive-summary {
-  margin-top: 12px;
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.summary-pill {
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: rgba(0, 184, 40, 0.16);
-  border: 1px solid rgba(0, 184, 40, 0.45);
-  color: #dfffe5;
-  font-size: 12px;
-}
-
-.summary-muted {
-  font-size: 12px;
-  color: #c8c8c8;
-}
-
-.summary-error {
-  font-size: 12px;
-  color: #ffb4b4;
-}
-
-.timeline {
-  margin-top: 14px;
-  padding: 8px 0 24px;
-}
-
-.timeline-group {
-  position: relative;
-  padding: 10px 0 18px;
-}
-
-.group-label {
-  position: sticky;
-  top: 72px;
-  z-index: 5;
-  margin-bottom: 10px;
-}
-
-.group-label__pill {
-  display: inline-flex;
-  align-items: center;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  color: #ffffff;
-  font-size: 12px;
-  letter-spacing: 0.05em;
-}
-
-.group-items {
-  position: relative;
-  padding-left: 22px;
-}
-
-.group-items::before {
-  content: '';
-  position: absolute;
-  left: 10px;
-  top: 6px;
-  bottom: 8px;
-  width: 2px;
-  background: linear-gradient(to bottom, rgba(0, 184, 40, 0.9), rgba(255, 255, 255, 0.15));
-  border-radius: 999px;
-  box-shadow: 0 0 10px rgba(0, 184, 40, 0.25);
-}
-
-.timeline-item {
-  position: relative;
-  display: flex;
-  gap: 10px;
-  padding: 10px 0;
-  cursor: pointer;
-  outline: none;
-  text-decoration: none;
-  color: inherit;
-  opacity: 0;
-  transform: translateY(24px);
-}
-
-.timeline-item.row-revealed {
-  opacity: 1;
-  transform: translateY(0);
-  transition: opacity 0.55s ease, transform 0.55s ease;
-}
-
-.timeline-item:focus-visible .timeline-card {
-  border: 1px solid rgba(0, 184, 40, 0.95);
-  box-shadow: 0 8px 18px rgba(0, 184, 40, 0.18);
-}
-
-.timeline-card {
-  width: 100%;
-  padding: 14px 14px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, rgba(108, 171, 106, 0.28), rgba(42, 184, 73, 0.55));
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.12), 0 6px 16px rgba(0, 0, 0, 0.35);
-  transition: transform 0.15s ease, border 0.15s ease, box-shadow 0.15s ease;
-  position: relative;
-  padding-bottom: 34px;
-}
-
-.timeline-item:hover .timeline-card {
-  transform: translateY(-2px);
-  border: 1px solid rgba(0, 184, 40, 0.85);
-  box-shadow: 0 8px 18px rgba(0, 184, 40, 0.18);
-}
-
-.timeline-date {
-  position: absolute;
-  right: 14px;
-  bottom: 10px;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.75);
-  white-space: nowrap;
-}
-
-.timeline-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: #fff;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: left;
-}
-
-.timeline-desc {
-  margin-top: 8px;
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.82);
-  line-height: 1.4;
-}
-
-.empty-state {
-  padding: 40px 0;
-  text-align: center;
-  color: #cfcfcf;
-}
-
-.archive-footer {
-  margin-top: 18px;
-  padding-bottom: 20px;
-}
-
-.archive-footer__link {
-  color: #7af58f;
-  text-decoration: none;
-}
-
-.archive-footer__link:hover {
-  text-decoration: underline;
-}
-
-@media (max-width: 768px) {
-  .archive {
-    padding: 16px;
-  }
-
-  .archive-title-gradient {
-    font-size: 38px;
-  }
-
-  .toolbar-input {
-    width: 200px;
-  }
-
-  .group-label {
-    top: 60px;
-  }
-
-  .timeline-title {
-    font-size: 15px;
-  }
-}
-
-@media (max-width: 520px) {
-  .archive-tagline {
-    font-size: 18px;
-    letter-spacing: 3px;
-  }
-
-  .archive-title-gradient {
-    font-size: 34px;
-    letter-spacing: 4px;
-  }
-
-  .archive-subtitle {
-    margin-bottom: 14px;
-    font-size: 13px;
-    line-height: 1.6;
-  }
-
-  .archive-toolbar {
-    padding: 12px 12px;
-    gap: 10px;
-  }
-
-  .toolbar-left,
-  .toolbar-right {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
-  .toolbar-item {
-    width: 100%;
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    align-items: flex-start;
-  }
-
-  .toolbar-label {
-    width: 100%;
-  }
-
-  .toolbar-input,
-  .toolbar-select {
-    width: 100%;
-    min-width: 0;
-  }
-
-  .toolbar-btn {
-    flex: 1 1 auto;
-  }
-
-  .toolbar-right .toolbar-item {
-    justify-content: flex-start;
-  }
-
-  .group-label {
-    top: 56px;
-  }
-
-  .group-items {
-    padding-left: 18px;
-  }
-
-  .group-items::before {
-    left: 8px;
-  }
-
-  .timeline-card {
-    padding: 12px 12px;
-    padding-bottom: 34px;
-  }
-
-  .timeline-date {
-    right: 12px;
-  }
-}
-
-@media (max-width: 360px) {
-  .archive {
-    padding: 12px;
-  }
-
-  .archive-title-gradient {
-    font-size: 30px;
-    letter-spacing: 3px;
-  }
-
-  .archive-toolbar {
-    padding: 10px 10px;
-  }
-
-  .group-items {
-    padding-left: 16px;
-  }
-
-  .group-items::before {
-    left: 7px;
-  }
+.archive-inner { width:min(92%, 860px); margin:0 auto; padding:20px 0 36px; }
+.filters,.topics { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.filters { padding:14px 0; border-block:1px dashed var(--rule); }
+.topics { justify-content:center; margin:20px auto; }
+button,input,select { font-size:14px; padding:8px 14px; border:1px solid var(--rule); background:var(--base); border-radius:22px; min-height:38px; }
+input { flex:1; min-width:180px; border-radius:10px; }
+select { max-width:100%; }
+button:hover { background:var(--wash); }
+button[aria-pressed=true] { background:var(--ink); color:var(--base); }
+.total { text-align:center; color:var(--quiet); font-size:13px; }
+h2 { margin:30px 0 0; padding:0 0 12px; font:600 14px var(--mono); border-bottom:1px solid var(--rule); }
+@media(max-width:740px) {
+  .filters { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); }
+  .filters input { grid-column:span 6; min-width:0; font-size:16px; }
+  .filters select { grid-column:span 3; width:100%; }
+  .filters button { grid-column:span 2; }
+  button,select { flex:auto; padding:7px 9px; font-size:13px; }
+  .filters,.topics { gap:6px; }
 }
 </style>

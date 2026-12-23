@@ -222,8 +222,8 @@ export default {
 .current-info {
   margin: 12px 0;
   padding: 10px 12px;
-  background: #ffffff;
-  border: 1px solid #ebeef5;
+  background: var(--base);
+  border: 1px solid var(--rule);
   border-radius: 8px;
 }
 

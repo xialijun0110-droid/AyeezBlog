@@ -270,10 +270,10 @@ export default {
 
 .tree-wrap {
   margin-top: 18px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--rule);
   border-radius: 8px;
   padding: 12px;
-  background: #fff;
+  background: var(--base);
 }
 
 .tree-header {
@@ -305,7 +305,7 @@ export default {
 }
 
 .tree-node-icon {
-  color: #909399;
+  color: var(--quiet);
 }
 
 .tree-node-actions {

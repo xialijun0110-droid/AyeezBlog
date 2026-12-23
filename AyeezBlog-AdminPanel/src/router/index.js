@@ -1,10 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { checkAdminSession } from '@/api/index'
-import Home from '@/views/Home.vue'
 import Article from '@/views/Article.vue'
 import Category from '@/views/Category.vue'
 import Tag from '@/views/Tag.vue'
-import AddArticle from '@/views/AddArticle.vue'
 import Contact from '@/views/Contact.vue'
 import Login from '@/views/Login.vue'
 import Links from '@/views/Links.vue'
@@ -18,8 +16,10 @@ import AddTalk from '@/views/AddTalk.vue'
 import TalkSidebar from '@/views/TalkSidebar.vue'
 
 const routers = [
+  { path: '/showcase', name: 'Showcase', component: () => import('@/views/Showcase.vue'), meta: { requiresAuth: true } },
+  { path: '/studio', name: 'Studio', component: () => import('@/views/Studio.vue'), meta: { requiresAuth: true } },
   { path: '/login', name: 'Login', component: Login, meta: { requiresAuth: false } },
-  { path: '/', name: 'Home', component: Home, meta: { requiresAuth: true } },
+  { path: '/', name: 'Home', component: () => import('@/views/Home.vue'), meta: { requiresAuth: true } },
   { path: '/article', name: 'Article', component: Article, meta: { requiresAuth: true } },
   { path: '/category', name: 'Category', component: Category, meta: { requiresAuth: true } },
   { path: '/tag', name: 'Tag', component: Tag, meta: { requiresAuth: true } },
@@ -31,8 +31,8 @@ const routers = [
   { path: '/about-anime', name: 'AboutAnime', component: AboutAnime, meta: { requiresAuth: true } },
   { path: '/logs', name: 'Logs', component: Logs, meta: { requiresAuth: true } },
   { path: '/logs/content', name: 'LogsView', component: LogsView, meta: { requiresAuth: true } },
-  { path: '/add-article', name: 'AddArticle', component: AddArticle, meta: { requiresAuth: true } },
-  { path: '/edit-article/:id', name: 'EditArticle', component: AddArticle, meta: { requiresAuth: true } },
+  { path: '/add-article', name: 'AddArticle', component: () => import('@/views/AddArticle.vue'), meta: { requiresAuth: true } },
+  { path: '/edit-article/:id', name: 'EditArticle', component: () => import('@/views/AddArticle.vue'), meta: { requiresAuth: true } },
   { path: '/add-talk', name: 'AddTalk', component: AddTalk, meta: { requiresAuth: true } },
   { path: '/edit-talk/:id', name: 'EditTalk', component: AddTalk, meta: { requiresAuth: true } }
 ];

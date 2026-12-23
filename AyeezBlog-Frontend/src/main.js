@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import { site, loadSite } from './studio'
 import App from './App.vue'
 import router from './router'
 import { initSmoothScroll } from './plugins/smoothScroll'
@@ -12,9 +13,9 @@ import './assets/css/style.css'
 
 const app = createApp(App)
 
-app.use(router)
-
-app.mount('#app')
-
-// 全站启用丝滑滚动阻尼效果
-initSmoothScroll()
+app.config.globalProperties.$site = site
+loadSite().then(() => {
+  app.use(router)
+  app.mount('#app')
+  initSmoothScroll()
+})

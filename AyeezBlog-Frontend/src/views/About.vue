@@ -11,14 +11,13 @@
           </div>
         </div>
 
-        <div class="tags-container" aria-label="标签列表">
+        <div v-if="tags.length" class="tags-container" aria-label="标签列表">
           <span
-            v-for="t in tagsWithStyle"
-            :key="t.text"
+            v-for="t in tags"
+            :key="t"
             class="about-tag"
-            :style="{ background: t.bg }"
           >
-            {{ t.text }}
+            {{ t }}
           </span>
         </div>
       </section>
@@ -26,137 +25,26 @@
       <!-- 个人简介 -->
       <section class="section-card">
         <h2 class="section-title">个人简介</h2>
-        <ul class="info-list">
-          <li><strong>很高兴认识你</strong></li>
-          <li>软件工程在读大学生</li>
-          <li>喜欢瞎折腾的小趴菜,拥有众多兴趣爱好</li>
-          <li>
-            <strong>兴趣爱好：</strong>
-            <span class="accent-text">
-              画画、弹钢琴、做饭、乒乓球、中长跑、排球、我的世界（生电及建筑）、魔方、骑行、桌球、国际象棋、摄影、手工木作等。
-            </span>
-          </li>
-          <li>
-            <strong>核心开发与框架：</strong>
-            <span class="accent-text">
-              Java SE/EE、Spring Boot 3.x、Spring、MyBatis、MyBatis Plus。
-            </span>
-          </li>
-          <li>
-            <strong>中间件与数据存储：</strong>
-            <span class="accent-text">
-              MySQL、Redis、RabbitMQ、MQTT。
-            </span>
-          </li>
-          <li>
-            <strong>运维、测试与工具：</strong>
-            <span class="accent-text">
-              Docker、Linux、Nginx、JMeter、Git、Maven、Gradle、CI/CD。
-            </span>
-          </li>
-          <li><strong>IP：</strong>广东</li>
-        </ul>
-
-        <!-- 完全不完全统计：直接放进个人简介卡片内部 -->
-        <div class="stats-inline">
-          <div class="stats-title-row">
-            <h3 class="section-title section-title--stats">完全不完全统计</h3>
-            <img :src="wakatimeBadge" alt="WakaTime Badge" class="stats-img stats-img--stats stats-img--badge" loading="lazy" @error="hideImage" />
-          </div>
-          <!-- <p class="muted muted--stats">喜欢看数据的人……这里也随便放一点。</p> -->
-          <div class="stats-images stats-images--stats">
-            <img :src="wakatimeCompact" alt="WakaTime Compact" class="stats-img stats-img--stats" loading="lazy" @error="hideImage" />
-            <img :src="githubStats" alt="GitHub Stats" class="stats-img stats-img--stats" loading="lazy" @error="hideImage" />
-          </div>
-        </div>
-      </section>
-
-      <!-- 社交账号 -->
-      <section class="section-card">
-        <h2 class="section-title">我的一些社交账号</h2>
-        <div class="social-grid">
-          <a href="https://github.com/Ayeez757" target="_blank" rel="noopener" class="social-button">
-            <i class="fab fa-github"></i><span>GitHub</span>
-          </a>
-          <a href="https://space.bilibili.com/499974079" target="_blank" rel="noopener" class="social-button">
-            <i class="fas fa-tv"></i><span>哔哩哔哩</span>
-          </a>
-          <a href="https://www.zhihu.com/people/71-12-85-62-28" target="_blank" rel="noopener" class="social-button">
-            <i class="fab fa-zhihu"></i><span>知乎</span>
-          </a>
-          <a
-            href="https://www.douyin.com/user/MS4wLjABAAAArHlMaFbHsJL__6xl2PdkHefaBuKlXbyhZZ8wPGwfb6s"
-            target="_blank"
-            rel="noopener"
-            class="social-button"
-          >
-            <i class="fab fa-tiktok"></i><span>抖音</span>
-          </a>
-          <a href="https://www.xiaohongshu.com/user/profile/63c16665000000002702b0d1" target="_blank" rel="noopener" class="social-button">
-            <i class="fas fa-book"></i><span>小红书</span>
-          </a>
-          <a href="https://blog.csdn.net/Aye_Jun?type=blog" target="_blank" rel="noopener" class="social-button">
-            <i class="fas fa-code"></i><span>CSDN</span>
-          </a>
-          <a href="mailto:ayeez757@gmail.com" class="social-button">
-            <i class="fas fa-envelope"></i><span>邮箱</span>
-          </a>
-        </div>
+        <p>{{ $site.bio }}</p>
+        <router-link to="/projects">项目展示</router-link> ·
+        <router-link to="/resume">个人简历</router-link> ·
+        <router-link to="/open-source">开源项目</router-link>
+        <a v-if="$site.github" :href="'https://github.com/' + $site.github" target="_blank" rel="noopener"> · GitHub ↗</a>
       </section>
 
       <!-- 技术栈 -->
-      <section class="section-card">
+      <section v-if="$site.skills" class="section-card">
         <h2 class="section-title">我的技术栈</h2>
-        <div class="tech-marquee" aria-label="技术栈图标滚动">
+        <p>{{ $site.skills }}</p>
+        <div v-if="techIcons.length" class="tech-marquee" aria-label="技术栈图标">
           <div class="tech-marquee-row tech-marquee-row--left">
-            <img
-              v-for="item in techIcons"
-              :key="item.src"
-              :src="item.src"
-              :alt="item.name"
-              :title="item.name"
-              class="tech-icon"
-              loading="lazy"
-              @error="techIconError"
-            />
-            <img
-              v-for="item in techIcons"
-              :key="'dup-' + item.src"
-              :src="item.src"
-              :alt="item.name"
-              :title="item.name"
-              class="tech-icon"
-              loading="lazy"
-              @error="techIconError"
-            />
-          </div>
-          <div class="tech-marquee-row tech-marquee-row--right">
-            <img
-              v-for="item in techIcons"
-              :key="item.src + '-r'"
-              :src="item.src"
-              :alt="item.name"
-              :title="item.name"
-              class="tech-icon"
-              loading="lazy"
-              @error="techIconError"
-            />
-            <img
-              v-for="item in techIcons"
-              :key="'dup-r-' + item.src"
-              :src="item.src"
-              :alt="item.name"
-              :title="item.name"
-              class="tech-icon"
-              loading="lazy"
-              @error="techIconError"
-            />
+            <img v-for="item in techIcons" :key="item.src" :src="item.src" :alt="item.name" width="42" height="42" @error="techIconError" />
           </div>
         </div>
       </section>
-
+      <AuthorWork v-if="$site.showcase.sections.includes('authorWork')" />
       <!-- 追番 -->
-      <section class="section-card">
+      <section v-if="animeList.length" class="section-card">
         <div class="anime-title-row">
           <h2 class="section-title">追番列表</h2>
           <button
@@ -194,55 +82,18 @@
 </template>
 
 <script>
+import AuthorWork from '@/components/AuthorWork.vue';
 import { fetchAboutAnimeList } from '@/api';
 
 export default {
   name: 'About',
+  components: { AuthorWork },
   data() {
     return {
-      avatarUrl: 'https://qiniu.ayeez.cn/avatar.jpg',
-
-      titleText: '我叫阿叶Ayeez',
-      subtitleText: '很高兴认识你Hi~ o(*￣▽￣*)ブ',
-
-      tags: [
-        '#软件工程',
-        '#热衷于开发',
-        '#学习能力MAX',
-        '#喜欢瞎折腾',
-        '#喜欢体验各种事物',
-        '#画画、钢琴、运动、技术控',
-        '#Minecraft'
-      ],
-      tagsWithStyle: [],
-      gradientPool: [
-        'linear-gradient(135deg, #B05F6D, #D18A94)',
-        'linear-gradient(135deg, #B86D6D, #D19A9A)',
-        'linear-gradient(135deg, #A66363, #C48C8C)',
-        'linear-gradient(135deg, #8A6E9C, #A88EB8)',
-        'linear-gradient(135deg, #947AA3, #B29AC4)',
-        'linear-gradient(135deg, #7D7094, #9B8EBA)',
-        'linear-gradient(135deg, #6B8CAD, #8AA9C9)',
-        'linear-gradient(135deg, #7193A6, #91B3C9)',
-        'linear-gradient(135deg, #69859C, #87A3BD)',
-        'linear-gradient(135deg, #7DA48C, #9DC2AA)',
-        'linear-gradient(135deg, #86A486, #A4C2A4)',
-        'linear-gradient(135deg, #8FA68A, #ADC4A7)',
-        'linear-gradient(135deg, #C49B71, #D9B995)',
-        'linear-gradient(135deg, #B8A27D, #D1C09D)',
-        'linear-gradient(135deg, #BFA07A, #D9C2A0)',
-        'linear-gradient(135deg, #B48A9D, #D1A8BA)',
-        'linear-gradient(135deg, #A88C9C, #C6AAB9)',
-        'linear-gradient(135deg, #B095A8, #CDB3C5)',
-        'linear-gradient(135deg, #7DA7A7, #9DC2C2)',
-        'linear-gradient(135deg, #859D9D, #A3BDBD)',
-        'linear-gradient(135deg, #7D9C9C, #9BB9B9)',
-        'linear-gradient(135deg, #8A9494, #A8B2B2)',
-        'linear-gradient(135deg, #9C948A, #BAB2A8)',
-        'linear-gradient(135deg, #8A9C94, #A8BAAE)',
-        'linear-gradient(135deg, #948A9C, #B2A8BA)',
-        'linear-gradient(135deg, #9C9C8A, #BABAA8)'
-      ],
+      avatarUrl: this.$site.logo || '/mark.svg',
+      titleText: this.$site.owner || this.$site.name,
+      subtitleText: this.$site.name,
+      tags: this.$site.skills?.split(/[,，、]/).filter(Boolean) || [],
 
       // 技术栈图标：本地 assets/imgs/icon
       techIconFiles: [
@@ -264,7 +115,7 @@ export default {
         'uniapp.png'
       ],
 
-      animeBase: 'https://qiniu.ayeez.cn/',
+
       /** @type {{ id: number|null, imageUrl: string, title: string|null, linkUrl: string|null }[]} */
       animeList: [],
       animeCollapsed: true,
@@ -277,6 +128,7 @@ export default {
   computed: {
     techIcons() {
       return (this.techIconFiles || [])
+        .filter(file => this.$site.skills?.toLowerCase().includes(file.split('-')[0].split('.')[0]))
         .map((file) => ({
           src: this.getTechIconSrc(file),
           name: this.getTechIconName(file)
@@ -288,15 +140,6 @@ export default {
       const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect x="6" y="6" width="52" height="52" rx="14" fill="rgba(0,184,40,0.12)" stroke="rgba(0,184,40,0.28)" /><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" fill="#7af58f">?</text></svg>';
       return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
     },
-    githubStats() {
-      return 'https://stats.ayeez.cn/api?username=Ayeez757&show_icons=true';
-    },
-    wakatimeBadge() {
-      return 'https://wakatime.com/badge/user/923b7fe9-128b-4a46-b1d9-d4494ac957da.svg';
-    },
-    wakatimeCompact() {
-      return 'https://stats.ayeez.cn/api/wakatime?username=Ayeez757&cache_seconds=1800&layout=compact';
-    },
     animeDisplayedItems() {
       if (!this.animeCollapsed) return this.animeList;
       const count = this.animeVisibleCount || this.animeRowsToShow;
@@ -304,11 +147,6 @@ export default {
     }
   },
   mounted() {
-    // 标签随机渐变：只在首次进入页面时生成，避免轮播/滚动引起重算闪烁
-    this.tagsWithStyle = (this.tags || []).map((text) => ({
-      text,
-      bg: this.gradientPool[Math.floor(Math.random() * this.gradientPool.length)]
-    }));
 
     this.initAnimatedTitles();
     this.loadAnimeList();
@@ -318,7 +156,7 @@ export default {
     });
     window.addEventListener('resize', this.onAnimeResize);
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('resize', this.onAnimeResize);
   },
   methods: {
@@ -494,66 +332,9 @@ export default {
           }
         }
       } catch (err) {
-        console.warn('追番列表接口不可用，使用本地兜底顺序', err);
+        console.warn('追番列表接口不可用', err);
       }
-      this.initAnimeImagesFallback();
-    },
-    initAnimeImagesFallback() {
-      const files = [
-        'p45.jpg',
-        'p1.jpg',
-        'p2.jpg',
-        'p22.jpg',
-        'p17.jpg',
-        'p24.jpg',
-        'p27.jpg',
-        'p3.png',
-        'p34.jpg',
-        'p4.jpeg',
-        'p5.jpg',
-        'p37.jpg',
-        'p18.jpg',
-        'p8.jpg',
-        'p9.png',
-        'p10.jpg',
-        'p19.jpg',
-        'p11.jpeg',
-        'p7.jpg',
-        'p46.jpg',
-        'p12.jpg',
-        'p13.jpg',
-        'p14.jpg',
-        'p15.jpg',
-        'p16.jpg',
-        'p6.jpg',
-        'p20.jpg',
-        'p21.jpg',
-        'p23.jpg',
-        'p25.jpg',
-        'p26.jpg',
-        'p28.jpg',
-        'p29.jpg',
-        'p30.jpg',
-        'p31.jpg',
-        'p32.jpg',
-        'p33.jpg',
-        'p35.jpg',
-        'p36.jpg',
-        'p38.jpg',
-        'p39.jpg',
-        'p40.jpg',
-        'p41.jpg',
-        'p42.jpg',
-        'p43.jpg',
-        'p44.jpg'
-      ];
-      this.animeList = files.map((f) => ({
-        id: null,
-        imageUrl: `${this.animeBase}${f}`,
-        title: null,
-        linkUrl: null
-      }));
-      this.$nextTick(() => this.updateAnimeVisibleCount());
+      this.animeList = [];
     },
     onAnimeResize() {
       // 轻量 debounce，避免频繁计算
@@ -608,10 +389,10 @@ export default {
   min-height: calc(100vh - 68px);
   padding: 20px;
   box-sizing: border-box;
-  color: #fff;
+  color: var(--ink);
   display: flex;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.7);
+  background: var(--paper);
 }
 
 .about-inner {
@@ -620,50 +401,37 @@ export default {
 }
 
 .hero {
-  padding: 22px 18px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: linear-gradient(135deg, rgba(108, 171, 106, 0.12), rgba(0, 0, 0, 0.76));
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  text-align:center;
+  padding: 20px 0 26px;
 }
-
 .hero-top {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 15px;
 }
-
 .hero-avatar {
-  width: 110px;
-  height: 110px;
-  border-radius: 18px;
-  object-fit: cover;
-  border: 2px solid rgba(255, 255, 255, 0.55);
-  box-shadow: 0 0 0 6px rgba(0, 184, 40, 0.12);
+  width: 76px;
+  height: 76px;
+  border-radius:50%;
+  object-fit:cover;
 }
-
-.hero-titles {
-  flex: 1;
-  min-width: 0;
-}
-
+.hero-titles {overflow-wrap:anywhere;max-width:100%}
 .hero-title {
   margin: 0;
-  font-family: 'Bebas Neue', Arial, sans-serif;
   font-size: 46px;
   line-height: 1.05;
   letter-spacing: 0.06em;
-  background-image: linear-gradient(to right, #abe6a8, #00b828);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  font-family: var(--serif);
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .hero-subtitle {
   margin: 10px 0 0;
   font-size: 16px;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--quiet);
 }
 
 .title-char,
@@ -702,6 +470,7 @@ export default {
 }
 
 .tags-container {
+  justify-content:center;
   margin-top: 14px;
   display: flex;
   flex-wrap: wrap;
@@ -709,40 +478,37 @@ export default {
 }
 
 .about-tag {
+  background: var(--wash);
   display: inline-flex;
   align-items: center;
   padding: 7px 12px;
   border-radius: 999px;
   font-size: 13px;
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.08);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  box-shadow: none;
 }
 
 .section-card {
   margin-top: 18px;
   padding: 20px 18px;
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(0, 0, 0, 0.68);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--rule);
+  background: var(--base);
+  box-shadow: none;
 }
 
 .section-title {
   margin: 0 0 12px;
-  font-family: 'Bebas Neue', Arial, sans-serif;
-  font-size: 34px;
-  letter-spacing: 0.09em;
-  background-image: linear-gradient(to right, #abe6a8, #00b828);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  font-size: 24px;
+  font-family: var(--serif);
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .muted {
   margin: 0 0 14px;
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--quiet);
 }
 
 .stats-card {
@@ -770,7 +536,7 @@ export default {
 .muted--stats {
   margin-bottom: 10px;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--quiet);
 }
 
 .stats-images.stats-images--stats {
@@ -810,7 +576,7 @@ export default {
 
 .info-list li {
   line-height: 1.65;
-  color: rgba(255, 255, 255, 0.92);
+  color: var(--quiet);
   padding-left: 14px;
   position: relative;
 }
@@ -823,12 +589,12 @@ export default {
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: rgba(0, 184, 40, 0.95);
-  box-shadow: 0 0 12px rgba(0, 184, 40, 0.3);
+  background: var(--tint);
+  box-shadow: none;
 }
 
 .accent-text {
-  color: rgba(122, 245, 143, 0.95);
+  color: var(--note);
   font-weight: 600;
 }
 
@@ -846,16 +612,16 @@ export default {
   gap: 10px;
   padding: 14px 12px;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.04);
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.18);
-  color: #fff;
+  border: 1px solid var(--rule);
+  background: var(--wash);
+  box-shadow: none;
+  color: var(--ink);
   transition: transform 0.15s ease, box-shadow 0.15s ease, border 0.15s ease, background 0.15s ease;
 }
 
 .social-button i {
   font-size: 18px;
-  color: rgba(122, 245, 143, 0.95);
+  color: var(--note);
 }
 
 .social-button span {
@@ -865,9 +631,9 @@ export default {
 
 .social-button:hover {
   transform: translateY(-2px);
-  border: 1px solid rgba(0, 184, 40, 0.85);
-  background: rgba(0, 184, 40, 0.08);
-  box-shadow: 0 16px 34px rgba(0, 184, 40, 0.12);
+  border: 1px solid var(--rule);
+  background: var(--tint);
+  box-shadow: none;
 }
 
 .stats-images {
@@ -881,8 +647,8 @@ export default {
   /* width: 100%; */
   margin: 0 auto;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--rule);
+  background: var(--wash);
 }
 
 .tech-marquee {
@@ -948,9 +714,9 @@ export default {
 
 .anime-collapse-btn {
   flex: 0 0 auto;
-  background: rgba(0, 184, 40, 0.14);
-  border: 1px solid rgba(0, 184, 40, 0.35);
-  color: rgba(255, 255, 255, 0.95);
+  background: var(--tint);
+  border: 1px solid var(--rule);
+  color: var(--quiet);
   padding: 8px 12px;
   border-radius: 12px;
   cursor: pointer;
@@ -959,13 +725,13 @@ export default {
 }
 
 .anime-collapse-btn:hover {
-  border-color: rgba(0, 184, 40, 0.6);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+  border-color: var(--rule);
+  box-shadow: none;
 }
 
 .anime-collapse-btn:focus {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(0, 184, 40, 0.25);
+  box-shadow: none;
 }
 
 .tech-icon {
@@ -992,10 +758,10 @@ export default {
 .anime-card {
   position: relative;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--rule);
+  background: var(--wash);
   overflow: hidden;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+  box-shadow: none;
   transition: transform 0.15s ease, border 0.15s ease, box-shadow 0.15s ease;
   text-decoration: none;
 }
@@ -1007,7 +773,7 @@ export default {
   top: -30%;
   width: 140%;
   height: 55px;
-  background: linear-gradient(to bottom, transparent, rgba(0, 184, 40, 0.55), transparent);
+  background: var(--rule);
   transform: translateY(-60px);
   opacity: 0;
   transition: opacity 0.15s ease, transform 0.25s ease;
@@ -1016,8 +782,8 @@ export default {
 
 .anime-card:hover {
   transform: translateY(-3px);
-  border-color: rgba(0, 184, 40, 0.85);
-  box-shadow: 0 18px 40px rgba(0, 184, 40, 0.12);
+  border-color: var(--rule);
+  box-shadow: none;
 }
 
 .anime-card:hover::before {
@@ -1060,8 +826,8 @@ export default {
   }
 
   .hero-avatar {
-    width: 96px;
-    height: 96px;
+    width: 62px;
+    height: 62px;
   }
 
   .hero-title {

@@ -314,7 +314,7 @@ export default {
 .page-head {
   margin-bottom: 12px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--rule);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -325,7 +325,7 @@ export default {
   margin: 0 0 6px;
   font-size: 1.5rem;
   font-weight: 600;
-  color: #0f172a;
+  color: var(--ink);
 }
 
 .head-actions {
@@ -334,8 +334,8 @@ export default {
 }
 
 .panel {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
+  background: var(--base);
+  border: 1px solid var(--rule);
   border-radius: 14px;
   padding: 12px 12px;
 }
@@ -364,8 +364,8 @@ export default {
 }
 
 .img-item {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--wash);
+  border: 1px solid var(--rule);
   border-radius: 12px;
   padding: 6px;
   overflow: hidden;
@@ -412,14 +412,14 @@ export default {
 
 .empty {
   margin-top: 12px;
-  color: #94a3b8;
+  color: var(--quiet);
   font-size: 13px;
 }
 
 .actions {
   margin-top: 18px;
   padding-top: 16px;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--rule);
   display: flex;
   justify-content: flex-end;
   gap: 12px;

@@ -1,78 +1,159 @@
 :root {
-  --blog-link-color: #8dff98;
-  --blog-link-hover-color: #c8ffb8;
-  --blog-link-color-on-light: #179447;
-  --blog-link-hover-color-on-light: #0f7a39;
+  color-scheme: light;
+  --paper: #faf9f7;
+  --ink: #191918;
+  --base: #fff;
+  --quiet: #666560;
+  --rule: #dfdedb;
+  --thin: #e9e7e3;
+  --wash: color-mix(in srgb, var(--ink) 5%, var(--base));
+  --spot: var(--accent, #ffda51);
+  --tint: color-mix(in srgb, var(--spot) 15%, var(--base));
+  --note: #93600c;
+  --danger: #b13221;
+  --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --serif: 'Songti SC', STSong, 'Noto Serif CJK SC', 'Source Han Serif SC', 'Times New Roman', serif;
+  --blog-link-color: var(--ink);
+  --blog-link-hover-color: var(--note);
+  --blog-link-color-on-light: #885708;
+  --blog-link-hover-color-on-light: #563807;
+  font: 15px/1.6 -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei',
+    sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  scroll-padding-top: 74px;
+  scrollbar-color: var(--rule) var(--paper);
 }
-
-html,
-body {
-  width: 100%;
-  overflow-x: clip; /* 裁剪横向溢出且不破坏 sticky */
-  overscroll-behavior-x: none;
-  /* 强制统一各浏览器（尤其 Chrome）的英文字体为 Segoe UI 等系统 UI 字体 */
-  font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue',
-    Arial, sans-serif;
+html.dark {
+  color-scheme: dark;
+  --paper: #191917;
+  --ink: #f6f5ef;
+  --base: #20201e;
+  --quiet: #bdbbb4;
+  --rule: #464640;
+  --thin: #383834;
+  --note: #f2cc6f;
+  --danger: #ffb4b4;
 }
-
-#app {
-  width: 100%;
-  overflow-x: clip;
-  overscroll-behavior-x: none;
-}
-
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
-
-body {
-  background-image: url('https://qiniu.ayeez.cn/20260220211049919.jpg');
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-attachment: fixed;
-  overflow-y: scroll; /* 强制显示垂直滚动条 */
-  color: white;
-  touch-action: pan-y;
+html,
+body,
+#app {
+  margin: 0;
+  width: 100%;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
 }
-
-a,
-a:visited {
-  color: var(--blog-link-color);
-  text-decoration-color: currentColor;
+.app-root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
-
+.app-main {
+  flex: 1;
+  min-width: 0;
+}
+a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
 a:hover,
 a:focus-visible {
-  color: var(--blog-link-hover-color);
+  color: var(--note);
 }
-
-/* 磁力框选光标：隐藏系统原生光标，仅显示自定义光标 */
-@media (pointer: fine) {
-  html,
-  body,
-  body * {
-    cursor: none !important;
-  }
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
 }
-
-/* 自定义滚动条样式 */
-::-webkit-scrollbar {
-  width: 12px;
+button:not(:disabled),
+select:not(:disabled) {
+  cursor: pointer;
 }
-
-::-webkit-scrollbar-track {
-  background: #000000;
-  /* border-radius: 10px; */
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
-
-::-webkit-scrollbar-thumb {
-  background: #1e211e;
-  border-radius: 10px;
+:focus-visible {
+  outline: 2px solid var(--note);
+  outline-offset: 3px;
 }
-
-::-webkit-scrollbar-thumb:hover {
-  background: #646464;
+::selection {
+  background: var(--spot);
+  color: var(--spot-ink, #191918);
+}
+/* 旧栏目保留独立布局与交互，共用同一套标题、分隔线和页面宽度。 */
+.app-root
+  .app-main
+  :is(
+    .archive-inner,
+    .talks-inner,
+    .links-inner,
+    .comments-inner,
+    .albums-inner,
+    .about-inner,
+    .privacy-inner,
+    .album-detail-inner
+  ) {
+  max-width: 882px;
+  margin-inline: auto;
+  min-width: 0;
+}
+.app-root .app-main :is(.archive-header, .comments-header, .talks-header, .links-header, .albums-header) {
+  text-align: center;
+  margin: 20px 0 0;
+}
+.app-root .app-main .section-label {
+  width: fit-content;
+  display: table;
+  margin: 0 auto;
+  padding: 4px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  color: var(--quiet);
+  font: 11px var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.app-root
+  .app-main
+  :is(
+    .archive-title-gradient,
+    .comments-title-gradient,
+    .talks-title-gradient,
+    .links-title-gradient,
+    .albums-title
+  ) {
+  font: 700 clamp(30px, 5vw, 44px) / 1.35 var(--serif);
+  letter-spacing: -0.035em;
+  color: var(--ink);
+  background: none;
+  margin: 10px 0;
+}
+.app-root
+  .app-main
+  :is(.archive-subtitle, .comments-subtitle, .talks-subtitle, .links-subtitle, .albums-subtitle) {
+  color: var(--quiet);
+  font-size: 14px;
+  text-align: center;
+  margin: 0 auto 28px;
+}
+.app-root
+  .app-main
+  :is(.section-card, .archive-toolbar, .timeline-card, .comment-card, .talk-card, .moment-card, .link-card) {
+  background: var(--base);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  box-shadow: none;
+}
+.app-root .app-main :is(.toolbar-btn--active, .seg-btn--active) {
+  background: var(--ink);
+  color: var(--base);
+  border-color: var(--ink);
 }

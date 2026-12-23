@@ -7,12 +7,12 @@
         <span class="button minimize"></span>
         <span class="button maximize"></span>
       </div>
-      <div class="header-title">root@ayeez-blog: ~</div>
+      <div class="header-title">user@blog: ~</div>
     </div>
     <div class="terminal-body">
       <pre ref="output" class="output"></pre>
       <div class="input-line">
-        <span class="prompt">root@ayeez-blog:~$ </span>
+        <span class="prompt">user@blog:~$ </span>
         <span class="cursor"></span>
       </div>
     </div>

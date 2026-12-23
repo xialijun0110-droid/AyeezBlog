@@ -14,22 +14,22 @@ export default defineConfig({
     }
   },
    server: {
-    port: 5173,
+    port: 45174, strictPort: true,
     proxy: {
       '/api': {
-        target: 'http://localhost:8080',  // 后端地址
+        target: process.env.BLOG_BACKEND || 'http://127.0.0.1:18091',  // 后端地址
         changeOrigin: true,  // 允许跨域
         rewrite: (path) => path.replace(/^\/api/, '')
       },
-      '/twikoo-proxy': {
-        target: 'https://twikoo.ayeez.cn',
+      ...process.env.BLOG_COMMENTS ? { '/twikoo-proxy': {
+        target: process.env.BLOG_COMMENTS,
         changeOrigin: true,
         secure: true,
         rewrite: (path) => {
           const p = path.replace(/^\/twikoo-proxy/, '')
           return p || '/'
         }
-      }
+      }} : {}
     }
   }
 })

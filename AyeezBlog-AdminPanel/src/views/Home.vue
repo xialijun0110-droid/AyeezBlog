@@ -2,14 +2,14 @@
   <div class="dashboard">
     <div class="dashboard-head">
       <div class="head-left">
+        <span class="edition">OVERVIEW</span>
         <h2 class="head-title">管理控制台</h2>
-        <div class="head-sub">访问流量（PV/UV） + 最近评论</div>
       </div>
 
       <div class="head-right">
         <el-date-picker
           v-model="dateRange"
-          size="small"
+          size="default"
           type="daterange"
           range-separator="至"
           start-placeholder="开始日期"
@@ -21,13 +21,15 @@
           class="date-range"
           @change="loadDashboard"
         />
-        <el-button type="primary" size="small" :loading="loadingDashboard" @click="loadDashboard">
+        <el-button type="primary" size="default" :loading="loadingDashboard" @click="loadDashboard">
           刷新流量
         </el-button>
       </div>
     </div>
 
-    <div class="metric-row">
+    <el-alert v-if="dashboardFailed" type="error" :closable="false" title="流量数据加载失败，请点击「刷新流量」重试。" />
+    <el-skeleton v-else-if="loadingDashboard" animated :rows="4"/>
+    <div class="metric-row" v-show="!dashboardFailed && !loadingDashboard">
       <el-card shadow="never" class="metric-card">
         <div class="metric-label">总访问量（PV）</div>
         <div class="metric-value">{{ pageViews || 0 }}</div>
@@ -41,35 +43,36 @@
       </el-card>
     </div>
 
-    <el-row :gutter="16" class="chart-row">
-      <el-col :span="12" :xs="24">
+    <p class="chart-empty" v-if="!dashboardFailed && !loadingDashboard && !history.length">所选日期暂无访问趋势</p>
+    <el-row :gutter="16" class="chart-row" v-show="!dashboardFailed && !loadingDashboard && history.length">
+      <el-col :span="24" :lg="12">
         <el-card shadow="never" class="chart-card">
           <template #header>
             <span>累计 PV/UV（可叠加）</span>
           </template>
           <div class="chart-controls">
             <el-checkbox-group v-model="legendSelectedTotal" @change="updateTotalLegend">
-              <el-checkbox label="累计 PV" />
-              <el-checkbox label="累计 UV" />
-              <el-checkbox label="PV（日）" />
-              <el-checkbox label="UV（日）" />
+              <el-checkbox value="累计 PV">累计 PV</el-checkbox>
+              <el-checkbox value="累计 UV">累计 UV</el-checkbox>
+              <el-checkbox value="PV（日）">PV（日）</el-checkbox>
+              <el-checkbox value="UV（日）">UV（日）</el-checkbox>
             </el-checkbox-group>
           </div>
           <div ref="totalChartRef" class="chart"></div>
         </el-card>
       </el-col>
 
-      <el-col :span="12" :xs="24">
+      <el-col :span="24" :lg="12">
         <el-card shadow="never" class="chart-card">
           <template #header>
             <span>每日 PV/UV（可叠加）</span>
           </template>
           <div class="chart-controls">
             <el-checkbox-group v-model="legendSelectedDaily" @change="updateDailyLegend">
-              <el-checkbox label="PV（日）" />
-              <el-checkbox label="UV（日）" />
-              <el-checkbox label="累计 PV" />
-              <el-checkbox label="累计 UV" />
+              <el-checkbox value="PV（日）">PV（日）</el-checkbox>
+              <el-checkbox value="UV（日）">UV（日）</el-checkbox>
+              <el-checkbox value="累计 PV">累计 PV</el-checkbox>
+              <el-checkbox value="累计 UV">累计 UV</el-checkbox>
             </el-checkbox-group>
           </div>
           <div ref="dailyChartRef" class="chart"></div>
@@ -82,7 +85,7 @@
         <div class="comments-head">
           <span>最新评论列表</span>
           <div class="head-actions">
-            <el-button type="text" size="small" :loading="loadingComments" @click="loadLatestComments">
+            <el-button text size="small" :loading="loadingComments" @click="loadLatestComments">
               刷新
             </el-button>
           </div>
@@ -93,7 +96,8 @@
         <el-skeleton :rows="8" animated />
       </div>
 
-      <el-table v-else :data="latestComments" height="320" style="width: 100%;">
+      <el-alert v-else-if="commentsFailed" type="error" :closable="false" title="最新评论加载失败，请刷新重试。" />
+      <el-table v-else :data="latestComments" max-height="320" empty-text="暂无最新评论数据" style="width: 100%;">
         <el-table-column prop="nick" label="昵称" width="130" />
         <el-table-column prop="timeText" label="时间" width="190" />
         <el-table-column prop="page" label="页面" width="180" />
@@ -106,14 +110,14 @@
         </el-table-column>
       </el-table>
 
-      <div v-if="!loadingComments && !latestComments.length" class="empty-tips">
-        暂无最新评论数据
-      </div>
     </el-card>
   </div>
 </template>
 
 <script>
+import { markRaw } from 'vue'
+import request from '@/utils/request'
+import { setCommentsUrl } from '@/utils/twikoo'
 import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
@@ -142,7 +146,9 @@ export default {
     return {
       dateRange: [],
 
-      loadingDashboard: false,
+      loadingDashboard: true,
+      dashboardFailed: false,
+      commentsFailed: false,
       loadingComments: false,
 
       pageViews: 0,
@@ -185,6 +191,8 @@ export default {
     },
   },
   mounted() {
+    this.themeObserver = new MutationObserver(() => this.renderCharts())
+    this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
     // 默认：最近 14 天
     this.dateRange = lastNDaysRange(14)
     this.loadDashboard()
@@ -192,6 +200,7 @@ export default {
     window.addEventListener('resize', this.handleResize)
   },
   beforeUnmount() {
+    this.themeObserver?.disconnect()
     window.removeEventListener('resize', this.handleResize)
     if (this.totalChart) this.totalChart.dispose()
     if (this.dailyChart) this.dailyChart.dispose()
@@ -199,6 +208,7 @@ export default {
   methods: {
     async loadDashboard() {
       this.loadingDashboard = true
+      this.dashboardFailed = false
       try {
         const [startDate, endDate] = Array.isArray(this.dateRange) ? this.dateRange : []
         const params =
@@ -209,24 +219,27 @@ export default {
         this.pageViews = data?.pageViews || 0
         this.uniqueVisitors = data?.uniqueVisitors || 0
         this.history = Array.isArray(data?.history) ? data.history : []
+        this.loadingDashboard = false
+        // 等待图表容器恢复可见，避免图表在隐藏时按零宽度初始化。
+        await this.$nextTick()
         this.renderCharts()
       } catch (e) {
+        this.dashboardFailed = true
         console.error('加载仪表盘流量失败:', e)
-        this.$message.error('加载流量数据失败')
       } finally {
         this.loadingDashboard = false
       }
     },
 
     renderCharts() {
-      if (!Array.isArray(this.history) || !this.history.length) return
+      if (this.loadingDashboard || this.dashboardFailed || !this.history.length) return
 
       const totalEl = this.$refs.totalChartRef
       const dailyEl = this.$refs.dailyChartRef
       if (!totalEl || !dailyEl) return
 
-      if (!this.totalChart) this.totalChart = echarts.init(totalEl)
-      if (!this.dailyChart) this.dailyChart = echarts.init(dailyEl)
+      if (!this.totalChart) this.totalChart = markRaw(echarts.init(totalEl))
+      if (!this.dailyChart) this.dailyChart = markRaw(echarts.init(dailyEl))
 
       const xData = this.history.map((i) => i.date)
       const pvData = this.history.map((i) => i.pageViews || 0)
@@ -244,7 +257,14 @@ export default {
         uvTotalData.push(uvSum)
       }
 
+      // 图表使用画布绘制，切换主题时需重新取色。
+      const dark = document.documentElement.classList.contains('dark')
+      const styles = getComputedStyle(document.documentElement)
+      const ink = styles.getPropertyValue('--ink').trim()
+      const muted = styles.getPropertyValue('--quiet').trim()
+      const gold = dark ? '#ffda51' : '#bb8105'
       const baseLegend = {
+        textStyle: { color: muted },
         show: true,
         type: 'scroll',
         orient: 'horizontal',
@@ -257,8 +277,8 @@ export default {
       const baseCommon = {
         tooltip: { trigger: 'axis' },
         grid: { left: 10, right: 10, bottom: 0, top: 60, containLabel: true },
-        xAxis: { type: 'category', data: xData, boundaryGap: false, axisLabel: { color: '#666' } },
-        yAxis: { type: 'value', axisLabel: { color: '#666' } },
+        xAxis: { type: 'category', data: xData, boundaryGap: false, axisLabel: { color: muted } },
+        yAxis: { type: 'value', splitLine: { lineStyle: { color: dark ? '#363632' : '#eeede9' } }, axisLabel: { color: muted } },
         series: [
           {
             name: 'PV（日）',
@@ -266,7 +286,7 @@ export default {
             data: pvData,
             smooth: true,
             lineStyle: { width: 2 },
-            itemStyle: { color: '#22c55e' },
+            itemStyle: { color: ink },
             areaStyle: { opacity: 0.03 },
           },
           {
@@ -275,7 +295,7 @@ export default {
             data: uvData,
             smooth: true,
             lineStyle: { width: 2 },
-            itemStyle: { color: '#3b82f6' },
+            itemStyle: { color: gold },
             areaStyle: { opacity: 0.03 },
           },
           {
@@ -284,7 +304,7 @@ export default {
             data: pvTotalData,
             smooth: true,
             lineStyle: { width: 2 },
-            itemStyle: { color: '#16a34a' },
+            itemStyle: { color: dark ? '#b9bab8' : '#707270' },
             areaStyle: { opacity: 0.08 },
           },
           {
@@ -293,7 +313,7 @@ export default {
             data: uvTotalData,
             smooth: true,
             lineStyle: { width: 2 },
-            itemStyle: { color: '#1d4ed8' },
+            itemStyle: { color: dark ? '#dba162' : '#996038' },
             areaStyle: { opacity: 0.08 },
           },
         ],
@@ -316,6 +336,8 @@ export default {
         },
       }
 
+      this.totalChart.resize()
+      this.dailyChart.resize()
       this.totalChart.setOption(totalOption)
       this.dailyChart.setOption(dailyOption)
     },
@@ -384,8 +406,12 @@ export default {
 
     async loadLatestComments() {
       this.loadingComments = true
+      this.commentsFailed = false
       this.latestComments = []
       try {
+        const site = await request.get('/admin/studio/site')
+        if (!site.comments && !import.meta.env.VITE_TWIKOO_URL) return
+        setCommentsUrl(site.comments)
         const resp = await getPostList({ page: 1, pageSize: 20, orderBy: 'update_time', orderType: 'desc' })
         const posts = resp?.rows || []
 
@@ -397,6 +423,7 @@ export default {
         const out = []
         const concurrency = 3
         let idx = 0
+        let failedPages = 0
 
         const worker = async () => {
           while (idx < urlKeys.length) {
@@ -405,6 +432,7 @@ export default {
               const items = await this.fetchTopCommentsForUrl(u, 3)
               out.push(...items)
             } catch (e) {
+              failedPages++
               console.warn('拉取评论失败:', u, e)
             }
           }
@@ -412,6 +440,7 @@ export default {
 
         const workers = Array.from({ length: Math.min(concurrency, urlKeys.length) }, () => worker())
         await Promise.all(workers)
+        this.commentsFailed = failedPages === urlKeys.length
 
         const dedup = new Map()
         for (const c of out) {
@@ -431,7 +460,7 @@ export default {
         this.latestComments = list
       } catch (e) {
         console.error('加载最新评论失败:', e)
-        this.$message.error('加载最新评论失败')
+        this.commentsFailed = true
       } finally {
         this.loadingComments = false
       }
@@ -442,7 +471,8 @@ export default {
 
 <style scoped>
 .dashboard {
-  padding: 16px;
+  max-width: 1240px;
+  margin: 0 auto;
 }
 
 .dashboard-head {
@@ -450,18 +480,7 @@ export default {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 14px;
-}
-
-.head-title {
-  margin: 0;
-  font-size: 18px;
-}
-
-.head-sub {
-  color: #6b7280;
-  font-size: 13px;
-  margin-top: 4px;
+  margin-bottom: 26px;
 }
 
 .head-right {
@@ -483,26 +502,28 @@ export default {
 
 .metric-card {
   min-height: 110px;
+  position:relative;
 }
 
 .metric-label {
-  color: #6b7280;
+  color: var(--quiet);
   font-size: 13px;
   margin-bottom: 8px;
 }
 
 .metric-value {
-  font-size: 28px;
+  font: 36px/1.15 var(--mono);
   font-weight: 700;
-  color: #111827;
+  color: var(--ink);
 }
 
 .metric-extra {
   margin-top: 8px;
-  color: #6b7280;
+  color: var(--quiet);
   font-size: 13px;
 }
 
+.chart-empty {text-align:center;padding:24px 0;color:var(--quiet)}
 .chart-row {
   margin-bottom: 16px;
 }
@@ -515,6 +536,14 @@ export default {
 .chart-controls {
   margin-bottom: 8px;
   font-size: 12px;
+}
+.chart-controls :deep(.el-checkbox-group) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.chart-controls :deep(.el-checkbox) {
+  margin-right: 0;
 }
 
 .comments-card {
@@ -536,21 +565,32 @@ export default {
   white-space: nowrap;
 }
 
-.empty-tips {
-  padding: 12px 0 0;
-  color: #9ca3af;
-  font-size: 13px;
-  text-align: center;
-}
-
 .loading-wrap {
   padding: 6px 0;
 }
 
+.metric-card::after {
+  content: '';
+  position: absolute;
+  right: 22px;
+  top: 24px;
+  width: 32px;
+  height: 9px;
+  background: repeating-linear-gradient(-45deg, currentColor 0 1px, transparent 1px 4px);
+  color: var(--quiet);
+}
+.metric-card + .metric-card::after {color:var(--note)}
+.chart-row{row-gap:16px}
+@media (max-width: 960px) {
+  .dashboard-head {align-items:flex-start;flex-direction:column}
+  .head-right{width:100%;flex-wrap:wrap}
+  .head-right :deep(.el-date-editor){max-width:100%;min-width:210px;width:auto;flex:1}
+}
 @media (max-width: 768px) {
-  .metric-row {
-    grid-template-columns: 1fr;
-  }
+  .metric-row { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .metric-row :deep(.el-card__body) { padding: 14px }
+  .metric-card::after { display: none }
+  .metric-value { font-size: 26px; overflow-wrap:anywhere }
   .chart {
     height: 260px;
   }

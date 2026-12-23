@@ -32,6 +32,8 @@ public interface PostMapper {
      */
     void update(PostBody postBody);
 
+    int saveRevision(String id);
+
     /**
      * 删除文章
      */

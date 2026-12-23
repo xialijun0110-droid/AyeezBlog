@@ -1,17 +1,9 @@
-const PROD_TWIKOO_URL = 'https://twikoo.ayeez.cn'
-const TWIKOO_HOSTNAME = (() => {
-  try {
-    return new URL(PROD_TWIKOO_URL).hostname
-  } catch {
-    return 'twikoo.ayeez.cn'
-  }
-})()
-
+let commentsUrl = ''
+export function setCommentsUrl(url) {
+  commentsUrl = url
+}
 function getTwikooEnvId() {
-  if (typeof window === 'undefined') return PROD_TWIKOO_URL
-  const host = window.location.hostname
-  if (host === TWIKOO_HOSTNAME) return PROD_TWIKOO_URL
-  return `${window.location.origin}/twikoo-proxy/`
+  return commentsUrl || import.meta.env.VITE_TWIKOO_URL || ''
 }
 
 export function htmlToText(html) {
@@ -49,6 +41,7 @@ export function twikooKeysForUrl(rawUrl) {
 }
 
 export async function twikooCommentGet({ url, before }) {
+  if (!getTwikooEnvId()) return { data: [], count: 0 }
   const payload = { event: 'COMMENT_GET', url }
   if (before) payload.before = before
   const envId = getTwikooEnvId()

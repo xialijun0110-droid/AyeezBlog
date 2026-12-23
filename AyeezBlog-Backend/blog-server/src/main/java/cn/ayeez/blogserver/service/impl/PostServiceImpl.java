@@ -154,6 +154,10 @@ public class PostServiceImpl implements PostService {
         normalizeCardBadges(postBody);
         articleSummaryAiService.fillDescriptionIfBlank(postBody);
 
+        if (postMapper.saveRevision(postBody.getId()) != 1) {
+            throw new IllegalArgumentException("原文章已不存在，请重新加载");
+        }
+
         // 1. 更新分类
         Long categoryId = taxonomyService.resolveCategoryPath(postBody.getCategories());
         postBody.setCategoryId(categoryId);
@@ -218,6 +222,12 @@ public class PostServiceImpl implements PostService {
     private void normalizeCardBadges(PostBody postBody) {
         if (postBody == null) {
             return;
+        }
+        if (postBody.getCreateTime() == null) {
+            postBody.setCreateTime(java.time.LocalDateTime.now());
+        }
+        if (postBody.getUpdateTime() == null) {
+            postBody.setUpdateTime(java.time.LocalDateTime.now());
         }
         if (postBody.getPinned() == null) {
             postBody.setPinned(false);
