@@ -104,7 +104,7 @@ server:
 logging:
   level:
     cn.ayeez.blogserver.service.ai: DEBUG
-    cn.ayeez.blogserver.controller.admin.AdminAiController: DEBUG
+    cn.ayeez.blogserver.controller.ai.AdminAiController: DEBUG
 
 # =========================
 # Aliyun OSS（当前项目代码中未见使用点，如后续使用再按需配置）

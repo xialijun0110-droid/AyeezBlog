@@ -27,7 +27,7 @@ logging:
   level:
     root: WARN
     # Avoid log spam from hot paths during load.
-    cn.ayeez.blogserver.controller.user: WARN
+    cn.ayeez.blogserver.controller: WARN
     cn.ayeez.blogserver.service: WARN
 
 blog:
