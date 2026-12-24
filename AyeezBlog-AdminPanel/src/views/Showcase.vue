@@ -31,6 +31,9 @@ const issue = ref('')
 const topics = ref([])
 const topicError = ref(false)
 const list = computed(() => lists[tab.value])
+function addRow() {
+  form.value[tab.value].unshift(structuredClone(list.value.blank))
+}
 const channels = { wechat: '微信支付', alipay: '支付宝' }
 const codes = ref(null)
 const codeError = ref('')
@@ -169,15 +172,15 @@ onMounted(() => { load(); loadTopics(); loadCodes() })
       </template>
       <template v-if="tab === 'cards'">
         <el-form-item label="项目分组标题"><el-input v-model="form.projectHeading" maxlength="40" /></el-form-item>
-        <p>支持站内路径和外部 HTTPS 链接。关闭封面相册后，指向该画廊的卡片自动隐藏。</p>
+        <p>演示地址支持站内路径或 HTTPS 链接。展示中的内容对访客公开，请勿填写私有仓库地址或密钥。关闭封面相册后，指向该画廊的卡片自动隐藏。</p>
       </template>
       <template v-if="tab === 'libraries'">
-        <p>这里维护搭建本站用到的开源项目。个人仓库由 <router-link to="/studio">站点配置中心</router-link> 的 GitHub 账号自动同步。</p>
+        <p>通过「项目展示」勾选的卡片将单独显示在「精选项目」，不计入 GitHub 统计。下方维护搭建本站用到的开源项目。个人仓库由 <router-link to="/studio">站点配置中心</router-link> 的 GitHub 账号自动同步。</p>
       </template>
       <template v-if="list">
         <div class="title">
           <h2>{{ list.title }} <small>{{ form[tab].length }} / {{ list.max }}</small></h2>
-          <el-button :disabled="form[tab].length >= list.max" @click="form[tab].unshift({...list.blank})">＋ 新增{{ list.title }}</el-button>
+          <el-button :disabled="form[tab].length >= list.max" @click="addRow">＋ 新增{{ list.title }}</el-button>
         </div>
         <p v-if="!form[tab].length">尚未添加{{ list.title }}。</p>
         <article v-for="(item,i) in form[tab]" :key="tab + i">
@@ -200,7 +203,7 @@ onMounted(() => { load(); loadTopics(); loadCodes() })
             <div class="fields">
               <el-input aria-label="项目名称" v-model="item.name" maxlength="60" placeholder="项目名称" />
               <el-input v-if="tab === 'libraries'" aria-label="仓库路径" v-model="item.repo" maxlength="150" placeholder="GitHub 用户名/仓库名" />
-              <el-input v-else aria-label="项目地址" v-model="item.path" maxlength="500" placeholder="/archive 或 https://…" />
+              <el-input v-else aria-label="项目演示地址" v-model="item.path" maxlength="500" placeholder="演示地址，如 /archive 或 https://…" />
             </div>
             <div :class="{fields:tab==='cards'}">
               <el-select v-if="tab==='cards'" v-model="item.icon" aria-label="项目图标">
@@ -209,6 +212,17 @@ onMounted(() => { load(); loadTopics(); loadCodes() })
               </el-select>
               <el-input aria-label="项目简介" v-model="item.description" maxlength="240" placeholder="一句话介绍项目" />
             </div>
+            <template v-if="tab === 'cards'">
+              <div class="fields">
+                <MediaUpload folder="site" label="上传项目封面" @uploaded="item.cover = $event" />
+                <el-input v-model="item.cover" clearable maxlength="500" aria-label="项目封面" placeholder="HTTPS 封面地址，留空使用原动效或图标" />
+              </div>
+              <div class="fields">
+                <el-checkbox v-model="item.onOpenSource">同时在开源页展示</el-checkbox>
+                <el-input-tag v-model="item.techStack" :max="8" :maxlength="24" save-on-blur
+                  aria-label="技术栈" placeholder="输入技术栈后按回车，最多 8 个" />
+              </div>
+            </template>
           </template>
         </article>
       </template>

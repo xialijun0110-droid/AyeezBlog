@@ -63,7 +63,7 @@ onBeforeUnmount(() => document.removeEventListener('click', close))
 </script>
 
 <template>
-  <header class="blog-header" @keydown.esc="close()">
+  <header class="blog-header" :class="{ 'home-header': route.name === 'Home' }" @keydown.esc="close()">
     <div class="bar page-width" :class="{ 'support-bar': route.name === 'support', 'account-bar': route.name === 'Account' }">
       <router-link to="/" class="brand" :aria-label="site.name + ' 首页'">
         <img :src="site.logo || '/mark.svg'" alt="" width="36" height="36" />
@@ -112,10 +112,27 @@ onBeforeUnmount(() => document.removeEventListener('click', close))
 
 <style scoped>
 .blog-header {
-  background: var(--paper);
+  --nav-glass: color-mix(in srgb, var(--paper) 68%, transparent);
+  background: var(--nav-glass);
+  backdrop-filter: blur(10px);
   z-index: 50;
   position: sticky;
   top: 0;
+}
+.blog-header.home-header {
+  background: var(--paper);
+  backdrop-filter: none;
+}
+@supports (animation-timeline: scroll()) {
+  .blog-header:not(.home-header) {
+    animation: nav-glass linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 64px;
+  }
+  @keyframes nav-glass {
+    from { background: transparent; backdrop-filter: blur(0); }
+    to { background: var(--nav-glass); backdrop-filter: blur(10px); }
+  }
 }
 .bar,
 .brand,

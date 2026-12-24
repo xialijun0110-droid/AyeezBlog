@@ -20,6 +20,7 @@ const key = ref('')
 const busy = ref(false)
 const problem = ref('')
 const report = ref(null)
+const githubConfigured = ref(null)
 const url = '/admin/studio/'
 watch(selected, () => { key.value = '' })
 async function run(fn) {
@@ -33,6 +34,8 @@ async function run(fn) {
 function load() {
   run(async () => {
     form.value = await request.get(url + 'site')
+    request.get(url + 'github-token-configured').then(value => { githubConfigured.value = value })
+      .catch(() => { githubConfigured.value = null })
     models.value = await request.get(url + 'models')
     selected.value = models.value.active
     report.value = await request.get(url + 'analytics')
@@ -98,7 +101,8 @@ onMounted(load)
         </el-form-item>
         <el-form-item label="GitHub 用户名">
           <el-input v-model="form.github" placeholder="仅拉取公开原创仓库" maxlength="39"/>
-          <span>保存后自动同步最近更新的 100 个仓库中的原创项目，缓存 30 分钟。</span>
+          <span class="hint">仅同步最近更新的 100 个公开仓库中的原创项目，缓存 30 分钟。</span>
+          <span class="hint">GitHub 同步 · {{ githubConfigured === null ? '配置状态未知' : githubConfigured ? '已配置 Token' : '匿名访问' }}。仅在服务端设置 BLOG_GITHUB_TOKEN，保存后可点击同步验证。</span>
         </el-form-item>
         <el-form-item label="Twikoo 公开评论地址（可选）">
           <el-input v-model="form.comments" maxlength="400" placeholder="https://… 仅填公开服务地址，不填密钥"/>

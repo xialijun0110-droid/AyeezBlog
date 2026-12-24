@@ -36,6 +36,7 @@ services:
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       SPRING_PROFILES_ACTIVE: dev
+      BLOG_GITHUB_TOKEN: ${BLOG_GITHUB_TOKEN:-}
       BLOG_SITE_URL: "https://${BLOG_HOST:?请设置博客公网主机名}"
       RUNTIME_CONFIG_PATH: ${RUNTIME_CONFIG_PATH:-/app/config/runtime-config.yml}
       HM_DB_HOST: mysql

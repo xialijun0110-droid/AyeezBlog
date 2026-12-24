@@ -1,6 +1,6 @@
 export const lists = {
   filters: { title: '筛选项', max: 12, blank: { label: '', topic: '' } },
-  cards: { title: '项目卡片', max: 24, blank: { name: '', description: '', path: '', icon: 'rocket', visible: true } },
+  cards: { title: '项目卡片', max: 24, blank: { name: '', description: '', path: '', icon: 'rocket', visible: true, cover: '', techStack: [], onOpenSource: false } },
   libraries: { title: '开源项目', max: 36, blank: { name: '', repo: '', description: '', visible: true } },
 }
 
@@ -33,6 +33,14 @@ export function validateShowcase(form) {
   }
   if (!form.projectHeading.trim()) return ['cards', '请填写项目分组标题']
   for (const [i, item] of form.cards.entries()) {
+    const cover = item.cover?.trim()
+    if (cover && !/^\/api\/media\/images\/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(cover) && !isPublicLink(cover)) {
+      return ['cards', '第 ' + (i+1) + ' 张卡片请上传封面或填写 HTTPS 图片地址']
+    }
+    const tags = item.techStack || []
+    if (tags.length > 8 || tags.some(tag => !tag.trim() || tag.trim().length > 24)) {
+      return ['cards', '第 ' + (i+1) + ' 张卡片最多 8 个技术标签，每个 1 至 24 字']
+    }
     const path = item.path.trim()
     if (!item.name.trim() || (!/^\/(?!\/)[a-zA-Z0-9_/-]*$/.test(path) && !isPublicLink(path))) {
       return ['cards', '请检查第 ' + (i+1) + ' 张卡片的名称和地址，使用站内路径或 HTTPS 链接']

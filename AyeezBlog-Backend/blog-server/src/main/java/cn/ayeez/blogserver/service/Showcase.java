@@ -27,7 +27,12 @@ public record Showcase(List<String> sections, String writingTopic, String journa
         }
     }
 
-    public record Card(String name, String description, String path, String icon, boolean visible) {
+    public record Card(String name, String description, String path, String icon, boolean visible,
+                       String cover, List<String> techStack, Boolean onOpenSource) {
+        public Card(String name, String description, String path, String icon, boolean visible) {
+            this(name, description, path, icon, visible, "", List.of(), false);
+        }
+
         public Card {
             name = required(name, 60, "卡片名称");
             description = text(description, 240);
@@ -35,6 +40,11 @@ public record Showcase(List<String> sections, String writingTopic, String journa
             if (!path.matches("/[A-Za-z0-9_/-]*") || path.startsWith("//")) {
                 https(path);
             }
+            cover = text(cover, 500);
+            if (!cover.isEmpty() && !MediaStore.managed(cover)) https(cover);
+            techStack = techStack == null ? List.of() : checked(techStack, 8).stream()
+                    .map(tag -> required(tag, 24, "技术标签")).distinct().toList();
+            onOpenSource = Boolean.TRUE.equals(onOpenSource);
             if (icon == null || !ICONS.contains(icon)) throw new Invalid("请选择有效的卡片图标");
         }
     }

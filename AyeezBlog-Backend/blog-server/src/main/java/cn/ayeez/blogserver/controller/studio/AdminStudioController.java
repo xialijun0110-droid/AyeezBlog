@@ -57,6 +57,9 @@ public class AdminStudioController {
                 ? cause.getMessage() : "请检查配置格式、字段长度和链接地址");
     }
 
+    @GetMapping("/github-token-configured")
+    public Result<?> githubTokenConfigured() { return Result.success(projects.tokenConfigured()); }
+
     @PostMapping("/sync")
     public Result<?> sync() { return Result.success(projects.get(settings.site().github(), true)); }
 
