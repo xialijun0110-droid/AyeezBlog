@@ -1,6 +1,7 @@
 package cn.ayeez.blogserver.controller.media;
 
 import cn.ayeez.blogcommon.util.Result;
+import cn.ayeez.blogserver.service.MediaDeletion;
 import cn.ayeez.blogserver.service.MediaStore;
 import cn.ayeez.blogserver.service.QiniuImagePublisher;
 import lombok.RequiredArgsConstructor;
@@ -18,11 +19,25 @@ import java.util.UUID;
 public class MediaController {
     private final MediaStore store;
     private final QiniuImagePublisher images;
+    private final MediaDeletion deletion;
 
     @GetMapping
     public Result<?> list(@RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="") String folder,
                           @RequestParam(defaultValue="") String q) {
         return Result.success(store.list(page, folder, q));
+    }
+
+    @GetMapping("/{id}/references")
+    public Result<?> references(@PathVariable UUID id, @RequestParam String sha) {
+        return Result.success(deletion.preview(id, sha));
+    }
+
+    @DeleteMapping("/{id}")
+    public Result<?> delete(@PathVariable UUID id, @RequestParam String version) {
+        if (!deletion.delete(id, version)) {
+            return Result.error(409, "删除期间出现新引用，已保留本地图片。七牛备份已移除，请重新同步");
+        }
+        return Result.success(true);
     }
 
     @PostMapping("/{id}/sync")

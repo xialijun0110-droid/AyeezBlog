@@ -44,7 +44,7 @@
 
       <div v-if="images.length" class="img-grid">
         <div v-for="(url, idx) in images" :key="url + idx" class="img-item">
-          <img :src="url" alt="" class="img" />
+          <img :src="url" alt="" class="img" decoding="async" />
           <div class="img-overlay">
             <button class="ov-btn" type="button" @click.stop="move(idx, -1)" :disabled="idx === 0">↑</button>
             <button class="ov-btn" type="button" @click.stop="move(idx, 1)" :disabled="idx === images.length - 1">↓</button>
@@ -57,7 +57,7 @@
 
     <footer class="actions">
       <el-button size="large" @click="goBack">返回</el-button>
-      <el-button type="primary" size="large" @click="submit">
+      <el-button type="primary" size="large" :disabled="uploading || loading" @click="submit">
         {{ isEdit ? '保存' : '发布' }}
       </el-button>
     </footer>
@@ -65,14 +65,18 @@
 </template>
 
 <script>
+import { ElProgress, ElUpload } from 'element-plus'
 import { addTalk, getTalkDetail, updateTalk, uploadQiniuImage } from '@/api'
+import { goBack, previousPage } from '@/utils/navigation'
 
 export default {
+  components: { ElProgress, ElUpload },
   name: 'AddTalk',
   data() {
     return {
       loading: false,
-      uploading: false,
+      uploads: 0,
+      original: null,
       uploadProgress: 0,
       form: {
         id: null,
@@ -85,6 +89,9 @@ export default {
     }
   },
   computed: {
+    uploading() {
+      return this.uploads > 0
+    },
     isEdit() {
       return Boolean(this.$route.params && this.$route.params.id)
     },
@@ -100,12 +107,34 @@ export default {
       }
     }
   },
-  async created() {
-    if (this.isEdit) {
-      await this.loadDetail()
-    }
+  created() {
+    if (this.isEdit) this.loadDetail()
+    else this.original = this.snapshot()
+  },
+  beforeRouteLeave(to) {
+    if (to.name !== 'Login') return this.confirmLeave()
+  },
+  beforeRouteUpdate(to, from) {
+    if (to.params.id !== from.params.id) return this.confirmLeave()
+  },
+  beforeUnmount() {
+    this.disposed = true
   },
   methods: {
+    snapshot() {
+      return JSON.stringify([this.form.content, this.form.published, this.images])
+    },
+    confirmLeave() {
+      if (this.original === null) return true
+      if (this.loading) {
+        this.$message.warning('正在提交说说，请稍候')
+        return false
+      }
+      if (!this.uploading && this.original === this.snapshot()) return true
+      return this.$confirm('说说还有未保存的改动，离开后将丢失。', '离开页面', {
+        type: 'warning', confirmButtonText: '放弃并离开', cancelButtonText: '继续编辑'
+      }).then(() => true, () => false)
+    },
     /**
      * 图片压缩（前端）：缩放到最大边 <= maxDim，转换为 JPEG（可大幅减小体积）
      * - 透明 PNG 会丢失透明（转 JPEG）；说说配图一般可接受
@@ -118,24 +147,18 @@ export default {
         return file
       }
 
-      const readAsDataUrl = (f) =>
-        new Promise((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(reader.result)
-          reader.onerror = reject
-          reader.readAsDataURL(f)
-        })
-
-      const loadImg = (src) =>
-        new Promise((resolve, reject) => {
-          const img = new Image()
-          img.onload = () => resolve(img)
+      // 多图上传直接解码文件，避免先把每张大图复制成一份 Base64 字符串。
+      const src = URL.createObjectURL(file)
+      const img = new Image()
+      try {
+        await new Promise((resolve, reject) => {
+          img.onload = resolve
           img.onerror = reject
           img.src = src
         })
-
-      const dataUrl = await readAsDataUrl(file)
-      const img = await loadImg(dataUrl)
+      } finally {
+        URL.revokeObjectURL(src)
+      }
       const w = img.naturalWidth || img.width
       const h = img.naturalHeight || img.height
       if (!w || !h) return file
@@ -187,15 +210,18 @@ export default {
       this.loading = true
       try {
         const talk = await getTalkDetail({ id: this.talkId })
+        if (this.disposed) return
         this.form.id = talk.id
         this.form.content = talk.content || ''
         this.form.published = talk.published === 1 ? 1 : 0
         this.form.images = talk.images || ''
         this.images = this.safeParseImages(talk.images)
+        this.original = this.snapshot()
       } catch (e) {
+        if (this.disposed || e.response?.status === 401) return
         console.error('加载说说失败:', e)
         this.$message.error('加载说说失败')
-        this.$router.push('/talk')
+        this.goBack()
       } finally {
         this.loading = false
       }
@@ -234,32 +260,36 @@ export default {
         onError && onError(new Error('未选择文件'))
         return
       }
-      this.uploading = true
+      this.uploads++
       this.uploadProgress = 0
       try {
         const compressedFile = await this.compressImageFile(file)
+        if (this.disposed) return
         const { url, key } = await uploadQiniuImage(compressedFile, 'talks', (evt) => {
           if (!evt || !evt.total) return
           const percent = Math.min(99, Math.round((evt.loaded / evt.total) * 100))
           this.uploadProgress = percent
           onProgress && onProgress({ percent })
         })
+        if (this.disposed) return
         this.images = [...this.images, url]
         this.syncImagesToForm()
 
         this.uploadProgress = 100
         onSuccess && onSuccess({ url, key })
       } catch (e) {
+        if (this.disposed) return
         console.error('上传失败:', e)
         const serverMsg = e?.response?.data?.error || e?.response?.data?.message || ''
         this.$message.error(serverMsg || (e && e.message ? e.message : '上传失败'))
         onError && onError(e)
       } finally {
-        this.uploading = false
-        setTimeout(() => (this.uploadProgress = 0), 600)
+        this.uploads--
+        if (!this.uploading) this.uploadProgress = 0
       }
     },
     async submit() {
+      if (this.loading || this.uploading || this.original === null) return
       const content = (this.form.content || '').trim()
       if (!content) {
         this.$message.warning('请先填写说说正文')
@@ -284,13 +314,16 @@ export default {
       try {
         if (this.isEdit) {
           await updateTalk(payload)
-          this.$message.success('保存成功')
         } else {
           await addTalk(payload)
-          this.$message.success('发布成功')
         }
-        this.$router.push('/talk')
+        if (this.disposed) return
+        this.original = null
+        this.$message.success(this.isEdit ? '保存成功' : '发布成功')
+        if (previousPage(this.$router)?.split(/[?#]/)[0] === '/talk') this.goBack()
+        else this.$router.replace('/talk')
       } catch (e) {
+        if (this.disposed) return
         console.error('提交失败:', e)
         this.$message.error('提交失败，请稍后再试')
       } finally {
@@ -298,7 +331,7 @@ export default {
       }
     },
     goBack() {
-      this.$router.push('/talk')
+      goBack(this.$router, '/talk')
     }
   }
 }

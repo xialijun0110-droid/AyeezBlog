@@ -4,12 +4,13 @@
     <el-tabs v-model="activeTab">
       <el-tab-pane label="相册管理" name="album">
         <div class="page-toolbar">
-          <el-button type="primary" @click="loadAlbums">刷新</el-button>
+          <el-button type="primary" :loading="loadingAlbums" @click="loadAlbums">刷新</el-button>
           <el-button type="success" @click="openAlbumAddDialog">新增相册</el-button>
         </div>
 
         <div class="table-wrap">
-          <el-table :data="albumList" stripe style="width: 100%;">
+          <el-table v-loading="loadingAlbums" :data="albumList" row-key="id" stripe style="width: 100%;">
+            <template #empty>{{ loadingAlbums ? '加载中…' : albumsFailed ? '加载失败，请刷新重试' : '暂无相册' }}</template>
             <el-table-column prop="id" label="ID" width="90" />
             <el-table-column prop="title" label="相册标题" min-width="200" />
             <el-table-column prop="description" label="描述" min-width="260" />
@@ -42,23 +43,27 @@
         </div>
       </el-tab-pane>
 
-      <el-tab-pane label="图片管理" name="photo">
+      <el-tab-pane label="图片管理" name="photo" lazy>
         <div class="page-toolbar">
-          <el-select v-model="selectedAlbumId" placeholder="请选择相册" class="toolbar-select" @change="loadPhotos">
+          <el-select v-model="selectedAlbumId" placeholder="请选择相册" class="toolbar-select" :disabled="loadingAlbums">
             <el-option v-for="a in albumList" :key="a.id" :label="a.title" :value="a.id" />
           </el-select>
-          <el-button type="primary" @click="loadPhotos" :disabled="!selectedAlbumId">刷新</el-button>
-          <el-button type="success" @click="openPhotoAddDialog" :disabled="!selectedAlbumId">新增图片</el-button>
+          <el-button type="primary" :loading="loadingAlbums || loadingPhotos" :disabled="!photoAlbumId && !albumsFailed"
+            @click="albumsFailed ? loadAlbums() : loadPhotos()">刷新</el-button>
+          <el-button type="success" @click="openPhotoAddDialog" :disabled="!photoAlbumId || loadingPhotos">新增图片</el-button>
         </div>
 
         <div class="table-wrap">
-          <el-table :data="photoList" stripe style="width: 100%;">
+          <el-table v-loading="loadingAlbums || loadingPhotos" :data="photoList" row-key="id" stripe style="width: 100%;">
+            <template #empty>{{ photoEmptyText }}</template>
             <el-table-column prop="id" label="ID" width="90" />
             <el-table-column label="预览" width="100">
               <template #default="scope">
                 <el-image
                   v-if="scope.row.imageUrl"
-                  :src="scope.row.imageUrl"
+                  :src="mediaCardUrl(scope.row.imageUrl)"
+                  loading="lazy"
+                  decoding="async"
                   fit="cover"
                   style="width: 48px; height: 48px; border-radius: 4px;"
                   :preview-src-list="[scope.row.imageUrl]"
@@ -126,7 +131,10 @@
 </template>
 
 <script>
+import { ElImage, ElInputNumber, ElOption, ElSelect, ElTabPane, ElTable, ElTableColumn, ElTabs } from 'element-plus'
 import MediaUpload from '@/components/MediaUpload.vue'
+import { mediaCardUrl } from '@/utils/mediaCardUrl'
+import { readPageState, savePageState } from '@/utils/navigation'
 import {
   addAlbum,
   addAlbumPhoto,
@@ -140,13 +148,21 @@ import {
 } from '@/api'
 
 export default {
-  components: { MediaUpload },
+  components: { ElImage, ElInputNumber, ElOption, ElSelect, ElTabPane, ElTable, ElTableColumn, ElTabs, MediaUpload },
   data() {
+    const saved = readPageState()
     return {
-      activeTab: 'album',
+      activeTab: saved.activeTab === 'photo' ? 'photo' : 'album',
       albumList: [],
-      selectedAlbumId: null,
+      loadingAlbums: true,
+      albumsFailed: false,
+      albumRequest: 0,
+      selectedAlbumId: saved.selectedAlbumId ?? null,
       photoList: [],
+      photosFailed: false,
+      photoRequest: 0,
+      loadingAlbumId: null,
+      loadedAlbumId: null,
       albumDialogVisible: false,
       photoDialogVisible: false,
       isAlbumEdit: false,
@@ -166,39 +182,91 @@ export default {
       }
     }
   },
+  computed: {
+    photoAlbumId() {
+      return this.activeTab === 'photo' && this.albumList.length ? this.selectedAlbumId : null
+    },
+    loadingPhotos() {
+      return this.loadingAlbumId !== null
+    },
+    photoEmptyText() {
+      if (this.loadingAlbums || this.loadingPhotos) return '加载中…'
+      if (this.albumsFailed || this.photosFailed) return '加载失败，请刷新重试'
+      return this.albumList.length ? '暂无图片' : '请先新增相册'
+    }
+  },
+  watch: {
+    // 直接切换标签、点击「管理图片」和返回页面都走同一个入口。
+    photoAlbumId(id) {
+      if (id && id !== this.loadedAlbumId) this.loadPhotos()
+    }
+  },
   mounted() {
     this.loadAlbums()
   },
+  beforeRouteLeave(_, from) {
+    savePageState(from, { activeTab: this.activeTab, selectedAlbumId: this.selectedAlbumId })
+  },
+  beforeUnmount() {
+    this.albumRequest++
+    this.photoRequest++
+  },
   methods: {
+    mediaCardUrl,
     async loadAlbums() {
+      const request = ++this.albumRequest
+      this.loadingAlbums = true
+      this.albumsFailed = false
       try {
         const data = await getAlbumList()
-        this.albumList = data || []
-        if (!this.selectedAlbumId && this.albumList.length) {
-          this.selectedAlbumId = this.albumList[0].id
+        if (request !== this.albumRequest) return
+        if (!Array.isArray(data)) throw new Error('相册列表格式异常')
+        this.albumList = data
+        if (!data.some(album => album.id === this.selectedAlbumId)) {
+          this.selectedAlbumId = data[0]?.id ?? null
+          this.photoList = []
+          this.photosFailed = false
+          this.loadedAlbumId = null
+          this.loadingAlbumId = null
+          this.photoRequest++
         }
       } catch (error) {
+        if (request !== this.albumRequest) return
+        this.albumsFailed = true
         console.error('获取相册列表失败:', error)
         this.$message.error('获取相册列表失败')
+      } finally {
+        if (request === this.albumRequest) this.loadingAlbums = false
       }
     },
     async loadPhotos() {
-      if (!this.selectedAlbumId) {
+      const albumId = this.photoAlbumId
+      if (!albumId || this.loadingAlbumId === albumId) return
+      const request = ++this.photoRequest
+      this.loadingAlbumId = albumId
+      this.photosFailed = false
+      if (this.loadedAlbumId !== albumId) {
         this.photoList = []
-        return
+        this.loadedAlbumId = null
       }
       try {
-        const data = await getAlbumPhotoList({ albumId: this.selectedAlbumId })
-        this.photoList = data || []
+        const data = await getAlbumPhotoList({ albumId })
+        if (request !== this.photoRequest || albumId !== this.selectedAlbumId) return
+        if (!Array.isArray(data)) throw new Error('图片列表格式异常')
+        this.photoList = data
+        this.loadedAlbumId = albumId
       } catch (error) {
+        if (request !== this.photoRequest || albumId !== this.selectedAlbumId) return
+        this.photosFailed = true
         console.error('获取相册图片失败:', error)
         this.$message.error('获取相册图片失败')
+      } finally {
+        if (request === this.photoRequest) this.loadingAlbumId = null
       }
     },
     openPhotoTab(album) {
       this.activeTab = 'photo'
       this.selectedAlbumId = album.id
-      this.loadPhotos()
     },
     openAlbumAddDialog() {
       this.isAlbumEdit = false

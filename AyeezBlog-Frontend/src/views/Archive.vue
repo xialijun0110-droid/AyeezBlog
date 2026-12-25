@@ -1,9 +1,11 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { getLenis, scrollPageTo } from '@/plugins/smoothScroll'
 import { usePublications } from '@/usePublications'
 import { topicCounts } from '@/utils/publications'
 import PostRows from '@/components/PostRows.vue'
+import PostPager from '@/components/PostPager.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -16,9 +18,10 @@ const byYear = computed(() => param('year'))
 const byMonth = computed(() => param('month'))
 const ascending = computed(() => param('order') === 'asc')
 function set(values) {
-  const query = { ...route.query, ...values }
+  // 筛选和排序从第一页开始，主动翻页时才保留指定页码。
+  const query = { ...route.query, page: undefined, ...values }
   for (const key of Object.keys(query)) if (!query[key]) delete query[key]
-  router.replace({ name: 'Archive', query })
+  return router.replace({ name: 'Archive', query })
 }
 const dated = computed(() => posts.value.map(post => {
   const d = new Date(post.date)
@@ -36,9 +39,25 @@ const visible = computed(() => {
     (!term || [post.title, post.description, ...post.topics].join(' ').toLowerCase().includes(term)))
   return ascending.value ? matches.reverse() : matches
 })
+const pageSize = 10
+const totalPages = computed(() => Math.max(1, Math.ceil(visible.value.length / pageSize)))
+const page = computed(() => {
+  const value = param('page')
+  return /^[1-9]\d*$/.test(value) ? Math.min(Number(value), totalPages.value) : 1
+})
+async function changePage(next) {
+  if (next < 1 || next > totalPages.value || next === page.value) return
+  const failure = await set({ page: next > 1 ? String(next) : undefined })
+  if (failure || route.name !== 'Archive' || page.value !== next) return
+  // 末页可能比上一页短，翻页后先同步实际滚动位置，避免快速点击时停在页尾。
+  getLenis()?.resize()
+  scrollPageTo(0)
+}
 const groups = computed(() => {
+  // 按文章条数分页，再为当前页生成月份标题，避免跨月时漏掉文章。
+  const start = (page.value - 1) * pageSize
   const result = new Map()
-  for (const post of visible.value) {
+  for (const post of visible.value.slice(start, start + pageSize)) {
     const key = post.year ? post.year + ' / ' + post.month : '未标日期'
     if (!result.has(key)) result.set(key, [])
     result.get(key).push(post)
@@ -48,70 +67,87 @@ const groups = computed(() => {
 </script>
 
 <template>
-  <section class="archive-inner page-width">
+  <section class="archive-inner page-width search-filters">
     <header class="archive-header">
-      <span class="section-label">BLOG</span>
       <h1 class="archive-title-gradient">文章归档</h1>
       <p class="archive-subtitle">按主题和时间浏览文章，或去
         <router-link :to="{path:'/explore',query:{q:param('q') || topic || undefined}}">搜索全文 ↗</router-link>
+        · <router-link to="/columns">技术专栏 ↗</router-link>
       </p>
     </header>
-    <p v-if="loading" role="status">正在读取文章…</p>
+    <p v-if="loading" class="motion-loading" role="status"><span class="motion-busy" aria-hidden="true"></span> 正在读取文章…</p>
     <p v-else-if="failed" role="alert">文章加载失败。<button @click="reload">重试</button></p>
     <template v-else>
-      <div class="filters">
-        <label class="search-count">
-          <input type="search" :value="searchTerm" maxlength="120" aria-label="搜索文章" placeholder="搜索标题、描述或标签"
-            @input="!$event.isComposing && set({q:$event.target.value})" @compositionend="set({q:$event.target.value})">
-          <span class="input-count">{{ searchTerm.length }} / 120</span>
-        </label>
-        <select aria-label="年份" :value="byYear" @change="set({year:$event.target.value,month:''})">
-          <option value="">全部年份</option><option v-for="y in years" :key="y" :value="y">{{ y }} 年</option>
-        </select>
-        <select aria-label="月份" :value="byMonth" @change="set({month:$event.target.value})">
-          <option value="">全部月份</option><option v-for="m in months" :key="m" :value="m">{{ m }} 月</option>
-        </select>
-        <button :aria-pressed="!ascending" @click="set({order:''})">倒序</button>
-        <button :aria-pressed="ascending" @click="set({order:'asc'})">正序</button>
-        <button @click="router.replace('/archive')">清空</button>
+      <div class="archive-controls" data-no-trail>
+        <div class="filters motion-options">
+          <label class="search-count">
+            <input type="search" :value="searchTerm" maxlength="120" aria-label="搜索文章" placeholder="搜索标题、描述或标签"
+              @input="!$event.isComposing && set({q:$event.target.value})" @compositionend="set({q:$event.target.value})">
+            <span class="input-count">{{ searchTerm.length }} / 120</span>
+          </label>
+          <select aria-label="年份" :class="{ selected: byYear }" :value="byYear" @change="set({year:$event.target.value,month:''})">
+            <option value="">全部年份</option><option v-for="y in years" :key="y" :value="y">{{ y }} 年</option>
+          </select>
+          <select aria-label="月份" :class="{ selected: byMonth }" :value="byMonth" @change="set({month:$event.target.value})">
+            <option value="">全部月份</option><option v-for="m in months" :key="m" :value="m">{{ m }} 月</option>
+          </select>
+          <button :aria-pressed="!ascending" @click="set({order:''})">倒序</button>
+          <button :aria-pressed="ascending" @click="set({order:'asc'})">正序</button>
+          <button @click="router.replace('/archive')">清空</button>
+        </div>
+        <div class="topics motion-options" role="group" aria-label="文章合集">
+          <button :aria-pressed="!topic" @click="set({topic:''})">全部 ({{ posts.length }})</button>
+          <button v-for="item in topics.slice(0,5)" :key="item.name" :aria-pressed="topic===item.name"
+            @click="set({topic:item.name})">{{ item.name }}</button>
+          <select v-if="topics.length>5" aria-label="更多标签" :value="topics.slice(5).some(t=>t.name===topic) ? topic : ''"
+            @change="set({topic:$event.target.value})">
+            <option value="">更多标签</option>
+            <option v-for="t in topics.slice(5)" :key="t.name" :value="t.name">{{ t.name }} ({{ t.count }})</option>
+          </select>
+        </div>
       </div>
-      <div class="topics" role="group" aria-label="文章合集">
-        <button :aria-pressed="!topic" @click="set({topic:''})">全部 ({{ posts.length }})</button>
-        <button v-for="item in topics.slice(0,5)" :key="item.name" :aria-pressed="topic===item.name"
-          @click="set({topic:item.name})">{{ item.name }}</button>
-        <select v-if="topics.length>5" aria-label="更多标签" :value="topics.slice(5).some(t=>t.name===topic) ? topic : ''"
-          @change="set({topic:$event.target.value})">
-          <option value="">更多标签</option>
-          <option v-for="t in topics.slice(5)" :key="t.name" :value="t.name">{{ t.name }} ({{ t.count }})</option>
-        </select>
-      </div>
-      <div class="total" role="status">{{ topic ? topic + ' · ' : '' }}共 {{ visible.length }} 篇</div>
-      <p v-if="!visible.length">没有匹配的文章。<button @click="router.replace('/archive')">查看全部</button></p>
+      <p v-if="!visible.length" role="status">没有匹配的文章。<button @click="router.replace('/archive')">查看全部</button></p>
       <section v-for="[label, items] in groups" :key="label">
         <h2>{{ label }}</h2>
-        <PostRows :posts="items" />
+        <PostRows :posts="items" cards />
       </section>
+      <PostPager :page="page" :total-pages="totalPages" @change="changePage" />
     </template>
   </section>
 </template>
 
 <style scoped>
 .archive-inner { padding:20px 0 36px; }
+.archive-inner .archive-header, .archive-inner .archive-header .archive-subtitle { text-align:left; }
+.archive-inner .archive-header .archive-title-gradient { font-family:inherit; }
+.archive-subtitle a { display:inline-block; white-space:nowrap; padding-block:7px; margin-block:-7px; }
+.archive-controls { padding:16px; margin-bottom:20px; border-radius:20px; background:var(--base); outline:1px solid var(--rule); }
 .filters,.topics { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-.filters { padding:14px 0; border-block:1px dashed var(--rule); }
-.topics { justify-content:center; margin:20px auto; }
+.topics { margin-top:12px; }
 button,input,select { font-size:14px; padding:8px 14px; border:1px solid var(--rule); background:var(--base); border-radius:22px; min-height:38px; }
 .search-count { flex:1; min-width:180px; }
-input { border-radius:10px; }
+input { border-radius:14px; }
 select { max-width:100%; }
+select.selected { border-color:var(--note); color:var(--note); background:var(--tint); }
+select option { color:var(--ink); background:var(--base); }
+.filters :is(button,input,select) { min-height:42px; }
+@media(prefers-reduced-motion:no-preference) {
+  button { transition:background-color .16s, color .16s, transform .12s; }
+  button:active { transform:scale(.96); }
+}
 button:hover { background:var(--wash); }
-button[aria-pressed=true] { background:var(--ink); color:var(--base); }
-.total { text-align:center; color:var(--quiet); font-size:13px; }
-h2 { margin:30px 0 0; padding:0 0 12px; font:600 14px var(--mono); border-bottom:1px solid var(--rule); }
+button[aria-pressed=true] { background:var(--ink); color:var(--base); border-color:var(--ink); }
+h2 { margin:30px 0 12px; font:600 14px var(--mono); }
+@media (prefers-contrast:more), (forced-colors:active) {
+  .archive-controls { outline-color:var(--ink); }
+  .archive-controls :where(button,input,select) { border-color:var(--ink); box-shadow:none; }
+}
 @media(max-width:740px) {
+  .archive-controls { padding:10px; border-radius:17px; }
   .filters { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); }
   .filters .search-count { grid-column:span 6; min-width:0; }
-  .filters input { font-size:16px; }
+  .filters :is(button,input,select),.topics :is(button,select) { min-height:44px; }
+  .filters input::placeholder { font-size:14px; }
   .filters select { grid-column:span 3; width:100%; }
   .filters button { grid-column:span 2; }
   button,select { flex:auto; padding:7px 9px; font-size:13px; }

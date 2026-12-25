@@ -1,7 +1,12 @@
 <script setup>
 import { settings, saveSettings } from '../center/member'
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { marks } from '@/assets/portfolioMarks'
+import { createTrailMotion } from '@/utils/trailMotion'
+
+defineProps({ showSwitch: Boolean })
+const route = useRoute()
 
 // 两组立体图标来自 3dicons V1 (CC0)，技术图标复用首页技术墙的 symbol。
 const modes = {
@@ -17,9 +22,12 @@ const available = ref(media.matches)
 const mode = ref('DESIGN')
 const layer = ref(null)
 const icons = computed(() => modes[mode.value])
+const active = computed(() => available.value && icons.value.length > 0 && !['off', 'reduced'].includes(settings.value.motion))
 const distance = 80
 const duration = 950
-let frame, last, pointer, follow, index = 0, order = 0
+const motion = createTrailMotion(render)
+const animations = new Map()
+let last, index = 0, order = 0
 
 function cycle() {
   mode.value = choices[(choices.indexOf(mode.value) + 1) % choices.length]
@@ -30,85 +38,86 @@ function cycle() {
 }
 
 function reset() {
-  cancelAnimationFrame(frame)
-  frame = last = pointer = follow = null
+  motion.reset()
+  last = null
   index = order = 0
-  layer.value?.getAnimations({ subtree: true }).forEach(animation => animation.cancel())
+  for (const animation of animations.values()) animation.cancel()
+  animations.clear()
 }
 
 function move(event) {
-  if (event.pointerType !== 'mouse' || event.buttons) return
-  if (event.target?.closest?.('[data-no-trail]')) {
-    if (pointer) reset()
-    return
-  }
-  pointer = { x: event.clientX, y: event.clientY }
-  if (!follow) follow = { ...pointer }
-  if (!frame) frame = requestAnimationFrame(render)
+  if (event.pointerType !== 'mouse') return
+  if (event.buttons) return reset()
+  motion.move(event.clientX, event.clientY, event.target)
 }
 
 // 一个图层循环复用，前半程追上光标，后半程在原位缩小淡出。
-function render() {
-  frame = null
-  if (!layer.value || !pointer) return
-  follow.x += (pointer.x - follow.x) * 0.1
-  follow.y += (pointer.y - follow.y) * 0.1
+function render(pointer, follow, target) {
+  if (!layer.value || target?.closest?.('[data-no-trail], input, textarea, select, [contenteditable], dialog, [role="dialog"]')) {
+    return reset()
+  }
   if (!last || Math.hypot(pointer.x - last.x, pointer.y - last.y) > distance) {
     const icon = layer.value.children[index]
     index = (index + 1) % icons.value.length
-    icon.getAnimations().forEach(animation => animation.cancel())
+    animations.get(icon)?.cancel()
     icon.style.zIndex = ++order
     const start = 'translate3d(' + follow.x + 'px,' + follow.y + 'px,0)'
     const end = 'translate3d(' + pointer.x + 'px,' + pointer.y + 'px,0)'
     const tilt = (index % 2 ? 1 : -1) * (8 + index * 2)
-    icon.animate([
+    const animation = icon.animate([
       { transform: start + ' scale(.65)', opacity: 1, easing: 'cubic-bezier(.25,.46,.45,.94)' },
       { transform: end + ' rotate(' + tilt + 'deg)', offset: 0.44, opacity: 1, easing: 'cubic-bezier(.165,.84,.44,1)' },
       { transform: end + ' translateY(35px) rotate(' + tilt * 2 + 'deg) scale(.3)', opacity: 0 },
     ], duration)
+    animations.set(icon, animation)
     last = pointer
   }
-  // 静止后停止请求帧，不给原有滚动动画增加常驻开销。
-  if (Math.hypot(pointer.x - follow.x, pointer.y - follow.y) > 0.5) frame = requestAnimationFrame(render)
 }
 
 function syncMedia() {
   available.value = media.matches
 }
-watch(() => settings.value.trail, trail => { if (choices.includes(trail)) mode.value=trail })
-watch([mode, available, () => settings.value.motion], (_, __, onCleanup) => {
-  if (!available.value || !icons.value.length || ['off','reduced'].includes(settings.value.motion)) return
-  window.addEventListener('pointermove', move, { passive: true })
-  window.addEventListener('blur', reset)
+// 首次渲染前先读偏好，避免已关闭拖尾的访客也下载默认图标。
+watch(() => settings.value.trail, trail => {
+  try {
+    const saved = trail || localStorage.getItem(key)
+    mode.value = choices.includes(saved) ? saved : 'DESIGN'
+  } catch { /* 禁用本地存储时保留当前模式 */ }
+}, { immediate: true })
+// 路由切换时清掉上页的图标和坐标，避免新页的第一帧从旧位置飞过来。
+watch(() => route.path, reset)
+watch([mode, active], (_, __, onCleanup) => {
+  if (!active.value) return
+  const controller = new AbortController()
+  const { signal } = controller
+  window.addEventListener('pointermove', move, { passive: true, signal })
+  window.addEventListener('pointerdown', reset, { capture: true, signal })
+  document.documentElement.addEventListener('pointerleave', reset, { signal })
+  document.addEventListener('visibilitychange', reset, { signal })
+  window.addEventListener('blur', reset, { signal })
   onCleanup(() => {
-    window.removeEventListener('pointermove', move)
-    window.removeEventListener('blur', reset)
+    controller.abort()
     reset()
   })
 }, { immediate: true })
 
-onMounted(() => {
-  try {
-    const saved = settings.value.trail || localStorage.getItem(key)
-    if (choices.includes(saved)) mode.value = saved
-  } catch { /* 使用默认模式 */ }
-  media.addEventListener('change', syncMedia)
-})
+onMounted(() => media.addEventListener('change', syncMedia))
 onBeforeUnmount(() => media.removeEventListener('change', syncMedia))
 </script>
 
 <template>
-  <button v-if="available" type="button" class="trail-switch" :data-mode="mode"
+  <button v-if="available && showSwitch" type="button" class="trail-switch" :data-mode="mode"
     :aria-label="'切换鼠标拖尾，当前 ' + mode" title="切换鼠标拖尾 · 设计 / 技术 / 渐变 / 关闭" @click="cycle">
     {{ mode }}
   </button>
   <Teleport to="body">
-    <div v-if="available && icons.length" ref="layer" class="trail" aria-hidden="true">
+    <div v-if="active" ref="layer" class="trail" aria-hidden="true">
       <span v-for="icon in icons" :key="mode + icon">
         <svg v-if="mode === 'SKILL'" viewBox="0 0 32 32" fill="currentColor">
           <use :href="'#' + icon" />
         </svg>
-        <img v-else :src="'/trail/' + mode.toLowerCase() + '/' + icon + '.png'" alt="" draggable="false" />
+        <img v-else :src="'/trail/' + mode.toLowerCase() + '/' + icon + '.png.webp'"
+          fetchpriority="low" decoding="async" alt="" draggable="false" />
       </span>
     </div>
   </Teleport>

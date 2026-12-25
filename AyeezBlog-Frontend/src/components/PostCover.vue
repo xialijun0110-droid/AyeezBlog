@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
+import { mediaCardUrl } from '@/utils/publications'
 
 const props = defineProps({ src: { type: String, required: true } })
 const image = ref(null)
@@ -10,8 +11,7 @@ let observer
 const cardUrl = computed(() => {
   if (!visible.value) return undefined
   const src = props.src
-  if (src.startsWith('/api/media/images/')) return src + '?size=card'
-  if (!src.includes('/demo-covers/')) return src
+  if (!src.includes('/demo-covers/')) return mediaCardUrl(src)
   try {
     const url = new URL(src, location.href)
     if (url.origin === location.origin && /^\/demo-covers\/[\w-]+\.png$/.test(url.pathname) && !url.search) {

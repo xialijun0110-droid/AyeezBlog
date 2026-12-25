@@ -1,5 +1,6 @@
 <script setup>
-import { site } from '../studio'
+import ImageTrail from './ImageTrail.vue'
+import { site, sectionEnabled } from '../studio'
 import { ref, onMounted } from 'vue'
 import { fetchSiteStats, trackSiteVisit } from '@/api'
 
@@ -45,18 +46,17 @@ onMounted(() => {
 </script>
 
 <template>
-  <footer class="site-footer page-width">
+  <footer v-if="!$route.meta.resumeTool" class="site-footer page-width">
     <div class="footer-content">
-      <span class="footer-line">{{ $site.name }}</span>
+      <ImageTrail v-if="$route.name === 'Home' && sectionEnabled('trail')" show-switch />
       <span v-if="site.analytics" class="footer-line"
         >总访问量（PV）：{{ pageViews }} ｜ 总访客数（UV）：{{ uniqueVisitors }}</span
       >
       <span class="footer-line">© {{ new Date().getFullYear() }} {{ site.owner }}</span>
       <span class="footer-line">
-        <router-link to="/about">关于我</router-link>
-        ｜
-        <router-link to="/archive">文章归档</router-link>
-        ｜
+        <router-link v-if="site.menu.includes('about')" to="/about">关于我</router-link>
+        <router-link v-if="site.menu.includes('archive')" to="/archive">文章归档</router-link>
+        <router-link v-if="site.menu.includes('support-me')" to="/support-me">支持作者</router-link>
         <router-link to="/privacy">隐私政策</router-link>
       </span>
     </div>
@@ -64,6 +64,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.footer-line a + a { margin-left: 16px; }
 .site-footer {
   margin-top: 22px;
   padding: 16px 0 26px;

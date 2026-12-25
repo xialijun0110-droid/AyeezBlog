@@ -2,7 +2,8 @@
   <section ref="feed" class="feed" aria-label="近期文章" :style="{ minHeight: reservedHeight }">
     <header>
       <h2>近期文章</h2>
-      <router-link to="/explore">搜索文章 · AI 问答 ↗</router-link>
+      <router-link v-if="site.menu.includes('explore')" to="/explore"><Icon name="search" /> 搜索与问答</router-link>
+      <router-link v-if="site.menu.includes('archive')" to="/archive">文章归档 <Icon name="right" /></router-link>
     </header>
     <div class="filters" role="group" aria-label="筛选文章">
       <button v-for="filter in filters" :key="filter.label" type="button"
@@ -10,24 +11,20 @@
         {{ filter.label }}<span v-if="filter === filters[0] && allCount !== null">({{ allCount }})</span>
       </button>
     </div>
-    <p v-if="isLoading && !posts.length" role="status">文章加载中…</p>
+    <p v-if="isLoading && !posts.length" class="motion-loading" role="status"><span class="motion-busy" aria-hidden="true"></span> 文章加载中…</p>
     <p v-else-if="error" role="alert">文章加载失败，<button type="button" @click="loadPosts">重新加载</button></p>
     <p v-else-if="!posts.length" role="status">
       {{ selected === filters[0] ? '这里还没有文章。' : '该分类下暂无文章。' }}
       <router-link v-if="selected.topic === site.showcase.projectTopic" to="/open-source">查看 GitHub 项目 ↗</router-link>
     </p>
-    <TransitionGroup v-else tag="div" class="posts" name="card" :aria-busy="isLoading">
-      <router-link v-for="post in posts" :key="post.id" class="post"
+    <div v-else class="posts" :aria-busy="isLoading">
+      <router-link v-for="post in posts" :key="post.id" class="post" data-no-trail
         :to="{ name: 'PostDetail', params: { id: post.id } }">
-        <div class="meta" aria-hidden="true">
-          <span>- Article -</span><span>({{ post.number }})</span>
-        </div>
         <div class="cover">
           <PostCover v-if="post.cover || post.fallbackCover" :src="post.cover || post.fallbackCover"
             @error="useFallback(post)" />
           <div v-else class="typographic" aria-hidden="true">
             <img :src="$site.logo || '/mark.svg'" alt="" width="36" height="36" />
-            <strong>{{ post.title }}</strong>
           </div>
         </div>
         <div class="summary">
@@ -36,27 +33,27 @@
               <small v-for="badge in post.cardBadges" :key="badge.key" :class="badge.className">{{ badge.label }}</small>
               {{ post.title }}
             </h3>
-            <p>{{ post.description || post.dateLabel || '暂无描述' }}</p>
+            <p v-if="post.description || post.category">{{ post.description || post.category }}</p>
           </div>
+          <time v-if="post.dateLabel">{{ post.dateLabel }}</time>
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"
             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 15L15 5M15 5H7.5M15 5V12.5" />
           </svg>
         </div>
       </router-link>
-    </TransitionGroup>
-    <nav v-if="totalPages > 1 && !error" aria-label="文章翻页">
-      <button type="button" :disabled="isLoading || currentPage === 1" @click="turn(-1)">上一页</button>
-      {{ currentPage }} / {{ totalPages }}
-      <button type="button" :disabled="isLoading || currentPage >= totalPages" @click="turn(1)">下一页</button>
-    </nav>
+    </div>
+    <PostPager v-if="!error" :page="currentPage" :total-pages="totalPages" :loading="isLoading" @change="turn" />
   </section>
 </template>
 
 <script setup>
 import { ref, shallowRef, onMounted } from 'vue'
-import { fetchPosts, fetchAlbums, fetchAlbumById, HOME_PAGE_SIZE, takeHomeFeed } from '@/api'
+import { onBeforeRouteLeave } from 'vue-router'
+import { fetchHomePage, fetchAlbums, fetchAlbumById, takeHomeFeed } from '@/api'
 import PostCover from './PostCover.vue'
+import PostPager from './PostPager.vue'
+import Icon from './ReadingIcon.vue'
 import { getPostCardBadges } from '@/utils/postCardBadges'
 import { displayDate } from '@/utils/portfolio'
 import { site } from '../studio'
@@ -64,23 +61,31 @@ import { getLenis } from '@/plugins/smoothScroll'
 
 const filters = [
   { label: '全部' },
-  { label: '🔥 推荐', featured: true },
+  { label: '推荐', featured: true },
   ...site.showcase.filters,
 ]
-const selected = shallowRef(filters[0])
+// 只在当前历史记录中保留筛选。主动点击首页时仍从全部文章开始。
+const saved = history.state?.homeFeed
+const selected = shallowRef(filters.find(item => item.label === saved?.label) || filters[0])
 const feed = ref(null)
 const reservedHeight = ref('')
 const posts = ref([])
-const allCount = ref(null)
-const currentPage = ref(1)
+const allCount = ref(saved?.total ?? null)
+const currentPage = ref(selected.value.label === saved?.label ? saved.page : 1)
 const totalPages = ref(1)
 const error = ref(false)
 const isLoading = ref(true)
-const pageSize = HOME_PAGE_SIZE
+let serverPageSize
 let requestNo = 0
 let coverPool = []
 let coversTask
-const articleNumbers = new Map()
+
+onBeforeRouteLeave((_, from) => {
+  if (history.state?.current !== from.fullPath) return
+  const homeFeed = selected.value === filters[0] && currentPage.value === 1 ? null
+    : { label: selected.value.label, page: currentPage.value, total: allCount.value }
+  history.replaceState({ ...history.state, homeFeed }, '')
+})
 
 function select(filter) {
   if (selected.value === filter && !error.value) return
@@ -93,11 +98,11 @@ function select(filter) {
   loadPosts()
 }
 
-function turn(delta) {
-  currentPage.value += delta
+function turn(page) {
+  currentPage.value = page
   loadPosts()
   const scroller = getLenis()
-  if (scroller) scroller.scrollTo(feed.value, { offset: -74 })
+  if (scroller) scroller.scrollTo(feed.value)
   else feed.value.scrollIntoView()
 }
 
@@ -106,33 +111,23 @@ async function loadPosts() {
   isLoading.value = true
   error.value = false
   try {
-    const initial = request === 1 ? takeHomeFeed() : null
-    const response = await (initial || fetchPosts(currentPage.value, pageSize, 'update_time', 'desc', selected.value))
-    if (!response) throw new Error('首页文章读取失败')
+    const result = await fetchHomePage(currentPage.value, selected.value, {
+      initial: request === 1 ? takeHomeFeed() : null, serverPageSize,
+    })
     if (request !== requestNo) return
-    const { rows, total, pageSize: perPage } = response.data || {}
-    if (response.code !== 200 || !Array.isArray(rows) || !Number.isSafeInteger(total)) {
-      throw new Error('文章分页响应格式错误')
-    }
-    // 服务端开启严格分页时以它返回的页大小为准。
-    const size = perPage > 0 ? perPage : rows.length || pageSize
-    totalPages.value = Math.max(1, Math.ceil(total / size))
+    const { rows, total } = result
+    serverPageSize = result.serverPageSize
+    currentPage.value = result.page
+    totalPages.value = result.totalPages
     const all = selected.value === filters[0]
     if (all) {
       allCount.value = total
       reservedHeight.value = ''
-      if (currentPage.value === 1) articleNumbers.clear()
     }
-    // 跨页筛选可能命中尚未展示的文章，不混用全局编号和分类内编号。
-    const knownNumbers = !all && rows.every(post => articleNumbers.has(post.id))
-    const offset = (currentPage.value - 1) * size
-    posts.value = rows.map((post, i) => {
-      const ordinal = total - offset - i
-      if (all) articleNumbers.set(post.id, ordinal)
+    posts.value = rows.map(post => {
       const date = displayDate(post.updateTime) || displayDate(post.createTime)
       return {
         ...post,
-        number: String(knownNumbers ? articleNumbers.get(post.id) : ordinal).padStart(3, '0'),
         cardBadges: getPostCardBadges(post),
         dateLabel: date,
         fallbackCover: pickCover(post.id),
@@ -184,195 +179,55 @@ onMounted(loadPosts)
 </script>
 
 <style scoped>
-.feed {
-  --columns: 1;
-  margin-top: 34px;
-  color: var(--ink);
-  font-family: Inter, 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+header, header a, .filters, .post, .summary { display:flex; align-items:center; }
+header { gap:22px; }
+h2 { margin:0 auto 0 0; font-size:clamp(22px,2.2vw,28px); letter-spacing:-.03em; }
+header a, .post { text-decoration:none; }
+header a { gap:3px; min-height:44px; font-size:14px; color:var(--quiet); }
+header a:hover { color:var(--ink); }
+.filters { flex-wrap:wrap; gap:0 24px; margin-top:10px; border-bottom:1px solid var(--thin); }
+button { background:none; border:none; color:var(--quiet); font-size:14px; padding:0; min-height:44px; }
+button:is(:hover,[aria-pressed=true]) { color:var(--ink); }
+button[aria-pressed=true] { font-weight:600; box-shadow:inset 0 -3px var(--spot); }
+button span { margin-left:5px; font-size:12px; }
+.feed > p { padding:40px 0; text-align:center; color:var(--quiet); }
+.posts[aria-busy=true] { opacity:.68; }
+.posts { margin-top:16px; }
+.feed .posts .post {
+  position:relative;
+  min-width:0;
+  gap:20px;
+  padding:14px 20px 14px 14px;
+  border-radius:20px;
+  background:var(--base);
 }
-header, nav, .filters, .meta, .summary {
-  display: flex;
-  align-items: center;
+.post:not(:focus-visible), .summary svg { outline:1px solid var(--rule); }
+.post + .post { margin-top:12px; }
+.cover { flex:none; width:128px; aspect-ratio:1.6; border-radius:12px; background:var(--wash); overflow:hidden; }
+.cover img { width:100%; height:100%; object-fit:cover; }
+.typographic { height:100%; display:grid; place-items:center; background:var(--tint); }
+.typographic img { width:34px; height:34px; }
+.summary { min-width:0; flex:1; gap:22px; }
+.text { flex:1; min-width:0; }
+h3 { margin:0; font-size:18px; font-weight:600; overflow-wrap:anywhere; }
+.text p { margin:5px 0 0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--quiet); font-size:14px; }
+time { color:var(--quiet); font:13px var(--mono); }
+.summary svg { flex:none; width:28px; height:28px; padding:4px; border-radius:50%; color:var(--quiet); pointer-events:none; }
+.post:is(:hover,:focus-visible) .summary svg { color:var(--note); }
+@media (prefers-contrast:more), (forced-colors:active) {
+  .post:not(:focus-visible), .summary svg { outline-color:var(--ink); }
 }
-header {
-  justify-content: space-between;
-  font-size: 14px;
-  color: var(--quiet);
-}
-h2 {
-  margin: 0;
-  color: var(--ink);
-  font: 700 22px var(--serif);
-}
-header a, .post { text-decoration: none; }
-.filters, nav {
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 16px;
-}
-.filters { border-bottom: 1px dashed var(--thin); }
-button {
-  color: var(--ink);
-  background: var(--base);
-  padding: 10px 24px;
-  letter-spacing: .25px;
-  font-size: 15px;
-  line-height: 16px;
-  border: 1px solid color-mix(in srgb, var(--ink) 19%, var(--base));
-  border-radius: 32px;
-  transition: background-color .25s, color .25s;
-  white-space: nowrap;
-}
-button:hover { background: var(--wash); }
-button[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--base);
-  font-weight: 500;
-}
-button span {
-  font-size: 12px;
-  font-weight: 300;
-  vertical-align: bottom;
-  padding-left: 3px;
-  letter-spacing: -.25px;
-  opacity: .75;
-}
-.feed > p {
-  color: var(--quiet);
-  padding: 48px 16px;
-  text-align: center;
-}
-.posts {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  gap: 36px 32px;
-  margin-block: 48px;
-}
-.posts[aria-busy="true"] {
-  opacity: .55;
-  transition: opacity .2s .16s;
-}
-.post {
-  display: block;
-  min-width: 0;
-  color: inherit;
-}
-.meta {
-  justify-content: space-between;
-  margin-bottom: 6px;
-  padding: 0 10px;
-  font-size: 12px;
-  letter-spacing: 1px;
-  line-height: 20px;
-  font-variant-numeric: tabular-nums;
-}
-.cover {
-  position: relative;
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--wash);
-  border: 1px solid var(--thin);
-  padding-bottom: calc(100% * 2 / 3);
-}
-.cover > img, .typographic {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform .5s;
-}
-.typographic {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 9%;
-  background: var(--tint);
-  font: 700 22px/1.35 var(--serif);
-  overflow-wrap: anywhere;
-}
-.typographic strong {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.summary {
-  margin-top: 12px;
-  align-items: flex-start;
-}
-.text { min-width: 0; flex: 1; }
-.text h3, .text p {
-  margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-h3 {
-  color: color-mix(in srgb, var(--ink) 90%, var(--base));
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 27px;
-}
-.text p {
-  color: color-mix(in srgb, var(--ink) 76%, var(--base));
-  font-size: 14px;
-  line-height: 21px;
-  margin-top: 4px;
-}
-small {
-  display: inline-block;
-  vertical-align: middle;
-  padding: 0 8px;
-  margin-right: 6px;
-  background: var(--tint);
-  color: var(--ink);
-  border-radius: 4px;
-  font-size: 12px;
-  line-height: 22px;
-  font-weight: 400;
-  letter-spacing: 1px;
-}
-.post-badge--featured { background: #368aca; color: #fff; }
-.post-badge--pinned { background: var(--spot); color: var(--spot-ink, #191918); }
-.summary svg {
-  width: 29px;
-  height: 32px;
-  padding: 6px 3px 6px 6px;
-  color: var(--quiet);
-  transition: transform .35s ease-in-out;
-}
-@media (hover: hover) {
-  .cover:hover > * { transform: scale(1.05); }
-  .summary svg:hover { transform: rotate(45deg); }
-}
-.post:focus-visible .summary svg { transform: rotate(45deg); }
-.card-move, .card-enter-active { transition: transform .38s ease, opacity .3s; }
-.card-enter-from { opacity: 0; transform: scale(.94); }
-.card-leave-active { position: absolute; visibility: hidden; }
-@media (min-width: 768px) {
-  .feed {
-    --columns: 3;
-  }
-}
-@media (min-width: 768px) and (max-width: 991px) {
-  .posts { gap: 28px 20px; margin-block: 36px; }
-  .meta { padding-inline: 6px; }
-  .summary { margin-top: 9px; }
-  .summary svg { width: 24px; height: 26px; padding: 3px 0 3px 4px; }
-  h3 { font-size: 16px; line-height: 24px; }
-  .text p { font-size: 13px; line-height: 20px; }
-  small { font-size: 11px; line-height: 19px; padding-inline: 6px; margin-right: 4px; }
-}
-@media (max-width: 520px) {
-  header { font-size: 12px; }
-  h2 { font-size: 19px; }
-  .filters { gap: 10px 8px; padding-inline: 6px; }
-  .filters button { padding-inline: 16px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .feed * { transition: none; transform: none !important; }
+small { display:inline-block; vertical-align:middle; padding:0 6px; margin-right:5px; background:var(--tint);
+  color:var(--ink); border-radius:4px; font-size:12px; line-height:22px; font-weight:500; }
+.post-badge--pinned { background:var(--spot); color:var(--spot-ink,#191918); }
+@media (max-width:740px) {
+  header, .filters { gap:0 14px; }
+  header a, button { font-size:13px; }
+  .feed .posts .post { padding:10px; gap:12px; border-radius:17px; }
+  .cover { width:88px; aspect-ratio:1.25; }
+  .summary { display:block; }
+  h3 { font-size:15px; }
+  .text p, .summary svg { display:none; }
+  time { font-size:12px; }
 }
 </style>

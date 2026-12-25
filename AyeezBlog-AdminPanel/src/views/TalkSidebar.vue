@@ -1,10 +1,10 @@
 <template>
-  <div v-loading="loading" class="talk-sidebar page-card">
+  <div v-loading="loading || saving" class="talk-sidebar page-card">
     <header class="page-head">
       <h1 class="page-title">说说侧边栏配置</h1>
       <div class="head-actions">
-        <el-button @click="reload">刷新</el-button>
-        <el-button type="primary" :loading="saving" @click="save">保存</el-button>
+        <el-button @click="refresh">刷新</el-button>
+        <el-button type="primary" :loading="saving" :disabled="!original" @click="save">保存</el-button>
       </div>
     </header>
 
@@ -52,7 +52,7 @@
 </template>
 
 <script>
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { getTalkSidebar, updateTalkSidebar } from '@/api'
 
 export default {
@@ -61,6 +61,7 @@ export default {
     return {
       loading: false,
       saving: false,
+      original: '',
       error: '',
       form: {
         status: '',
@@ -74,7 +75,28 @@ export default {
   mounted() {
     this.reload()
   },
+  beforeRouteLeave(to) {
+    if (to.name !== 'Login') return this.canLeave()
+  },
   methods: {
+    snapshot() {
+      return JSON.stringify([this.form, this.todosText, this.notesText])
+    },
+    async canLeave() {
+      if (this.saving) return false
+      if (!this.original || this.snapshot() === this.original) return true
+      try {
+        await ElMessageBox.confirm('侧边栏有未保存的修改，确定放弃吗？', '未保存的修改', {
+          confirmButtonText: '放弃修改', cancelButtonText: '继续编辑', type: 'warning'
+        })
+        return true
+      } catch {
+        return false
+      }
+    },
+    async refresh() {
+      if (await this.canLeave()) await this.reload()
+    },
     toLines(text) {
       return String(text || '')
         .split('\n')
@@ -104,6 +126,7 @@ export default {
         this.form.doing = d.doing || ''
         this.todosText = this.parseJsonArrayToLinesText(d.todos)
         this.notesText = this.parseJsonArrayToLinesText(d.notes)
+        this.original = this.snapshot()
       } catch (e) {
         const msg = e?.message ? String(e.message) : String(e)
         this.error = msg
@@ -123,6 +146,7 @@ export default {
           notes: JSON.stringify(this.toLines(this.notesText))
         }
         await updateTalkSidebar(payload)
+        this.original = this.snapshot()
         ElMessage.success('保存成功')
         await this.reload()
       } catch (e) {

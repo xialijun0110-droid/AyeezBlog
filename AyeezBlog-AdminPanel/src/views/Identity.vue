@@ -1,6 +1,9 @@
 <script setup>
+import ListSearch from '@/components/ListSearch.vue'
 import MemberAdmin from './MemberAdmin.vue'
 import { onMounted, ref, reactive } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
+import { readPageState, savePageState } from '@/utils/navigation'
 
 const data = ref(),
   options = ref(),
@@ -8,9 +11,13 @@ const data = ref(),
   busy = ref(false),
   result = ref()
 const revision = ref(0)
-const tab = ref('用户'),
+const tabs = ['用户', '角色权限', '授权应用', '登录日志', '个人中心', '认证设置']
+const previous = readPageState()
+const tab = ref(tabs.includes(previous.tab) ? previous.tab : '用户'),
   q = ref(''),
-  page = ref(0)
+  page = ref(Number.isSafeInteger(previous.page) && previous.page >= 0 ? previous.page : 0)
+// 账号查询可能含邮箱，仅保留未筛选的页码。
+onBeforeRouteLeave((to, from) => savePageState(from, { tab: tab.value, page: q.value ? 0 : page.value }))
 const scopes = ['openid', 'profile', 'email', 'blog:read', 'blog:draft', 'mcp:access']
 const form = reactive({ name: '', redirect: '', type: 'server', scopes: ['openid', 'profile'] })
 async function request(path, body) {
@@ -28,10 +35,11 @@ async function request(path, body) {
     )
   return json
 }
-async function load() {
-  data.value = await request('manage?q=' + encodeURIComponent(q.value) + '&page=' + page.value)
-  options.value = await request('options')
+async function load(target = page.value, refreshOptions = true) {
+  data.value = await request('manage?q=' + encodeURIComponent(q.value) + '&page=' + target)
+  page.value = target
   revision.value++
+  if (refreshOptions || !options.value) options.value = await request('options')
 }
 async function run(action = load) {
   if (busy.value) return
@@ -46,12 +54,14 @@ async function run(action = load) {
   }
 }
 function selectTab(name) {
+  if (tab.value === name) return
   tab.value = name
   result.value = null
 }
-function navigate(value) {
-  page.value = value
-  run()
+async function navigate(value) {
+  if (busy.value) return
+  await run(() => load(value, false))
+  if (!error.value) return data.value.users.length
 }
 function selectRole(user, event) {
   change(user, 'role', event.target.value)
@@ -108,7 +118,7 @@ onMounted(() => run())
     <h1>认证与权限</h1>
     <div class="flex">
       <button
-        v-for="name in ['用户', '角色权限', '授权应用', '登录日志', '个人中心', '认证设置']"
+        v-for="name in tabs"
         :key="name"
         :aria-pressed="tab === name"
         @click="selectTab(name)"
@@ -118,14 +128,11 @@ onMounted(() => run())
       <button :disabled="busy" @click="run()">刷新 ↻</button>
     </div>
     <p role="alert" v-if="error">{{ error }}</p>
+    <p role="status" v-if="busy && (!data || (tab === '认证设置' && !options))">正在读取…</p>
     <template v-if="data">
       <article v-if="tab === '用户'">
-        <form
-          class="flex"
-          @submit.prevent="navigate(0)"
-        >
-          <input v-model="q" aria-label="搜索账号" placeholder="用户名、昵称或邮箱" /><button>查询</button>
-        </form>
+        <ListSearch v-model="q" label="搜索账号" button-text="查询" placeholder="用户名、昵称或邮箱"
+          :search="() => navigate(0)" :busy="busy" page-only />
         <div class="entry" v-for="user in data.users" :key="user.id">
           <div>
             <img v-if="user.avatar" :src="user.avatar" alt="" width="38" height="38" referrerpolicy="no-referrer" style="border-radius:50%;vertical-align:middle;margin-right:8px"/>
@@ -153,13 +160,13 @@ onMounted(() => run())
         <p v-if="!data.users.length">没有匹配的账号</p>
         <div class="flex">
           <button
-            :disabled="!page"
+            :disabled="busy || !page"
             @click="navigate(page - 1)"
           >
             上一页</button
           >{{ page + 1
           }}<button
-            :disabled="data.users.length < 30"
+            :disabled="busy || data.users.length < 30"
             @click="navigate(page + 1)"
           >
             下一页
@@ -248,7 +255,7 @@ onMounted(() => run())
         </div>
         <p>签发地址 · {{ options.issuer }}</p>
         <p>敏感凭据仅在服务端配置。调整权限和应用前，请在 5 分钟内重新登录。</p>
-        <a :href="options.issuer + '/account?tab=security'">个人安全中心 ↗</a>
+        <a :href="options.issuer + '/account?tab=security'" target="_blank" rel="noopener noreferrer">个人安全中心 ↗</a>
       </article>
     </template>
   </section>
@@ -290,6 +297,7 @@ small {
 .entry > div {
   min-width: 0;
 }
+.list-search { margin: 12px 0; }
 article {
   margin-top: 20px;
   background: var(--base);

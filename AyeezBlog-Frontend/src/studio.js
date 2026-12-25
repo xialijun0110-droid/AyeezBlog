@@ -4,7 +4,7 @@ import { publicRead } from './api/publicRead'
 
 export const site = reactive({
   name: '技术博客', owner: '站长', github: '', bio: '', accent: '#91efc0', menu: ['explore', 'projects', 'resume', 'archive', 'about', 'open-source', 'support-me'],
-  showcase: { sections: ['trail', 'wall', 'adjacent', 'sharing', 'print', 'authorWork', 'gallery', 'github'],
+  showcase: { sections: ['trail', 'wall', 'adjacent', 'sharing', 'authorWork', 'gallery', 'github'],
     filters: [], cards: [], libraries: [], writingTopic: '技术笔记', journalTopic: '生活随笔', projectTopic: '开源项目' }
 })
 
@@ -17,14 +17,23 @@ export async function studio(path, data) {
     method: data ? 'post' : 'get', url: '/api/studio/' + path,
     baseURL: import.meta.env.VITE_API_BASE_URL || '/', data, timeout
   })
-  const response = path === 'site' && !data ? await publicRead(send) : await send(path === 'search' ? 180000 : 12000)
+  const response = path === 'site' && !data ? await publicRead(send) : await send(['search','reading-assistant'].includes(path) ? 180000 : 12000)
   if (response.data?.code !== 200) throw new Error(response.data?.message || '服务暂时不可用')
   return response.data.data
+}
+
+// 首页和经历页只复用尚未完成的公开查询，后续访问仍获取最新发布结果。
+let pendingJourney
+export function readJourney() {
+  pendingJourney ??= studio('journey').finally(() => { pendingJourney = null })
+  return pendingJourney
 }
 
 export async function loadSite() {
   try {
     Object.assign(site, await studio('site'))
+    // 兼容旧站的品牌写法，其他自定义站名原样保留。
+    if (/^XIA\s*·?\s*Blog$/i.test(site.name)) site.name = 'XIA'
     // 旧版默认荧光绿随主题迁移，站长主动配置的其他颜色仍然有效。
     if (site.accent && site.accent.toLowerCase() !== '#91efc0') {
       const root = document.documentElement

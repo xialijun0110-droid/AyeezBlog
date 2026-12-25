@@ -80,6 +80,12 @@ class AuthPolicy {
         require(s!=null && !s.isBlank() && s.length()<=512,400,"请填写完整的信息");
         return s;
     }
+    // 早期第三方注册可能把登录名写进昵称。对外展示时也要过滤这类存量数据。
+    static String publicNickname(String nickname,String username) {
+        String name=Objects.toString(nickname,"").strip();
+        if(name.isEmpty() || name.equalsIgnoreCase(username) || name.equalsIgnoreCase("@"+username)) return "用户";
+        return name;
+    }
     String digest(String value) {
         try {
             Mac mac=Mac.getInstance("HmacSHA256");

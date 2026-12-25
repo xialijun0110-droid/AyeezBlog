@@ -5,7 +5,7 @@
       <h1 class="not-found-title">页面未找到</h1>
       <p class="not-found-desc">你访问的页面可能已移动、删除，或链接地址有误。</p>
       <div class="not-found-actions">
-        <router-link to="/" class="not-found-btn not-found-btn--primary">返回首页</router-link>
+        <PageBack class="not-found-btn not-found-btn--primary" />
         <router-link to="/archive" class="not-found-btn">浏览文章归档</router-link>
       </div>
     </div>
@@ -13,7 +13,7 @@
 </template>
 
 <script setup>
-// 纯静态 404 兜底页，由路由 meta 标记 noindex 且不加载广告脚本
+import PageBack from '@/components/PageBack.vue'
 </script>
 
 <style scoped>

@@ -1,7 +1,7 @@
 <template>
   <div class="logs-view-page page-card">
     <div class="page-toolbar">
-      <el-button type="primary" @click="fetchList">刷新</el-button>
+      <el-button type="primary" :loading="loading" @click="fetchList">刷新</el-button>
     </div>
 
     <div class="current-info">
@@ -9,7 +9,7 @@
       <el-tag v-if="currentVersion" type="success">
         {{ currentVersion.version }} ({{ currentVersion.date }})
       </el-tag>
-      <el-tag v-else type="info">暂无</el-tag>
+      <el-tag v-else type="info">{{ loading ? '加载中…' : loadFailed ? '加载失败' : '暂无' }}</el-tag>
     </div>
 
     <div class="timeline">
@@ -25,7 +25,7 @@
           </ul>
         </div>
       </div>
-      <el-empty v-if="!logs.length" description="暂无日志版本" />
+      <el-empty v-if="!loading && !logs.length" :description="loadFailed ? '加载失败，请刷新重试' : '暂无日志版本'" />
     </div>
   </div>
 </template>
@@ -37,6 +37,8 @@ export default {
   name: 'LogsView',
   data() {
     return {
+      loading: false,
+      loadFailed: false,
       logs: [],
       currentVersion: null
     }
@@ -44,15 +46,27 @@ export default {
   mounted() {
     this.fetchList()
   },
+  beforeUnmount() {
+    this.loading = false
+  },
   methods: {
     async fetchList() {
+      if (this.loading) return
+      this.loading = true
+      this.loadFailed = false
       try {
         const data = await getLogList({})
-        this.logs = Array.isArray(data) ? data : []
+        if (!this.loading) return
+        if (!Array.isArray(data)) throw new Error('日志内容格式异常')
+        this.logs = data
         this.currentVersion = this.logs.find((i) => i.current) || null
       } catch (error) {
+        if (!this.loading) return
+        this.loadFailed = true
         console.error('获取日志内容失败:', error)
         this.$message.error('获取日志内容失败')
+      } finally {
+        this.loading = false
       }
     }
   }
@@ -111,6 +125,8 @@ export default {
 
 .content {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   background: rgba(64, 158, 255, 0.06);
   border: 1px solid var(--rule);
   border-radius: 8px;
@@ -136,6 +152,12 @@ export default {
 .content li {
   margin: 6px 0;
   color: var(--ink);
+}
+
+@media (max-width: 600px) {
+  .timeline:before { display: none; }
+  .log-item { flex-direction: column; gap: 6px; }
+  .date { width: auto; text-align: left; }
 }
 </style>
 

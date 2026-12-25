@@ -1,13 +1,7 @@
 <template>
   <div class="logs-manage-page page-card">
     <div class="page-toolbar">
-      <el-input
-        v-model="keyword"
-        placeholder="请输入版本号（如 v1.3.0）"
-        clearable
-        class="toolbar-input"
-      />
-      <el-button type="primary" @click="fetchList">搜索</el-button>
+      <ListSearch v-model="keyword" placeholder="请输入版本号（如 v1.3.0）" :search="search" @clear="search" />
       <el-button type="success" @click="openAddDialog">新增版本</el-button>
       <el-button type="info" @click="goToContentView">查看日志内容</el-button>
     </div>
@@ -17,11 +11,12 @@
       <el-tag v-if="currentVersion" type="success">
         {{ currentVersion.version }} ({{ currentVersion.date }})
       </el-tag>
-      <el-tag v-else type="info">暂无</el-tag>
+      <el-tag v-else type="info">{{ loading ? '加载中…' : loadFailed ? '加载失败' : '暂无' }}</el-tag>
     </div>
 
     <div class="table-wrap">
-      <el-table :data="tableData" stripe style="width: 100%;">
+      <el-table v-loading="loading" :data="tableData" row-key="id" stripe style="width: 100%;">
+        <template #empty>{{ loading ? '加载中…' : loadFailed ? '加载失败，请重新搜索' : '暂无日志版本' }}</template>
         <el-table-column prop="id" label="ID" width="90" />
         <el-table-column prop="date" label="日期" width="140" />
         <el-table-column prop="version" label="版本号" min-width="180" />
@@ -87,6 +82,9 @@
 </template>
 
 <script>
+import { ElDatePicker, ElTable, ElTableColumn } from 'element-plus'
+import ListSearch from '@/components/ListSearch.vue'
+import { readPageState, savePageState } from '@/utils/navigation'
 import {
   addLogVersion,
   deleteLogVersion,
@@ -96,9 +94,15 @@ import {
 } from '@/api'
 
 export default {
+  components: { ElDatePicker, ElTable, ElTableColumn, ListSearch },
   data() {
+    const { keyword = '', appliedKeyword = '' } = readPageState()
     return {
-      keyword: '',
+      keyword,
+      appliedKeyword,
+      loading: true,
+      loadFailed: false,
+      requestId: 0,
       tableData: [],
       currentVersion: null,
 
@@ -115,15 +119,35 @@ export default {
   mounted() {
     this.fetchList()
   },
+  beforeRouteLeave(_, from) {
+    savePageState(from, { keyword: this.keyword, appliedKeyword: this.appliedKeyword })
+  },
+  beforeUnmount() {
+    this.requestId++
+  },
   methods: {
+    search() {
+      this.appliedKeyword = this.keyword
+      return this.fetchList()
+    },
     async fetchList() {
+      const request = ++this.requestId
+      this.loading = true
+      this.loadFailed = false
       try {
-        const data = await getLogList({ keyword: this.keyword || undefined })
-        this.tableData = Array.isArray(data) ? data : []
+        const data = await getLogList({ keyword: this.appliedKeyword || undefined })
+        if (request !== this.requestId) return
+        if (!Array.isArray(data)) throw new Error('日志列表格式异常')
+        this.tableData = data
         this.currentVersion = this.tableData.find((i) => i.current) || null
+        return data.length
       } catch (error) {
+        if (request !== this.requestId) return
+        this.loadFailed = true
         console.error('获取日志列表失败:', error)
         this.$message.error('获取日志列表失败')
+      } finally {
+        if (request === this.requestId) this.loading = false
       }
     },
     openAddDialog() {

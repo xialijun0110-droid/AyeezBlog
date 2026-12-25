@@ -15,7 +15,7 @@ import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequ
 @ConditionalOnProperty(name="xia.auth.enabled",havingValue="true")
 class ConsentController {
     private static final Map<String,String> LABELS=Map.of(
-        "profile","查看用户名","email","查看已验证邮箱","blog:read","读取博客文章",
+        "profile","查看昵称","email","查看已验证邮箱","blog:read","读取博客文章",
         "blog:draft","创建及管理待审草稿","mcp:access","进入 XIA-MCP 工作台");
     private final Sessions sessions;
     private final RegisteredClientRepository apps;

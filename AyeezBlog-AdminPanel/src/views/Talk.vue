@@ -1,23 +1,21 @@
 <template>
   <div class="talk-list page-card">
     <div class="page-toolbar">
-      <el-input
-        v-model="searchKeyword"
-        placeholder="搜索说说内容关键词"
-        class="toolbar-input"
-        clearable
-        @keyup.enter="handleSearch"
-      />
-      <el-select v-model="publishedFilter" placeholder="发布状态" class="toolbar-select" clearable>
-        <el-option label="已发布" :value="1" />
-        <el-option label="草稿/下线" :value="0" />
-      </el-select>
-      <el-button type="primary" @click="handleSearch">搜索</el-button>
+      <ListSearch v-model="searchKeyword" placeholder="搜索说说内容关键词"
+        :filter="publishedFilter" :search="handleSearch" :busy="loading" @clear="handleSearch">
+        <el-select v-model="publishedFilter" placeholder="发布状态" aria-label="发布状态" class="toolbar-select" clearable>
+          <el-option label="已发布" :value="1" />
+          <el-option label="草稿/下线" :value="0" />
+        </el-select>
+      </ListSearch>
       <el-button type="success" @click="goToAdd">发布说说</el-button>
     </div>
 
-    <div class="table-wrap">
-      <el-table :data="rows" stripe style="width: 100%;">
+    <p v-if="failed" role="alert">
+      获取说说列表失败 <el-button text @click="fetchRows">重试</el-button>
+    </p>
+    <div v-else class="table-wrap" :aria-busy="loading">
+      <el-table :data="rows" :empty-text="loading ? '正在加载…' : '暂无数据'" stripe style="width: 100%;">
         <el-table-column prop="id" label="ID" width="90" />
         <el-table-column label="内容" min-width="380">
           <template #default="{ row }">
@@ -41,8 +39,8 @@
         <el-table-column label="操作" width="200">
           <template #default="{ row }">
             <div class="row-actions">
-              <el-button size="small" type="primary" @click="editRow(row)">编辑</el-button>
-              <el-button size="small" type="danger" @click="deleteRow(row)">删除</el-button>
+              <el-button size="small" type="primary" :disabled="loading" @click="editRow(row)">编辑</el-button>
+              <el-button size="small" type="danger" :disabled="loading" @click="deleteRow(row)">删除</el-button>
             </div>
           </template>
         </el-table-column>
@@ -50,6 +48,7 @@
     </div>
 
     <el-pagination
+      v-if="!failed && total"
       v-model:current-page="currentPage"
       v-model:page-size="pageSize"
       :total="total"
@@ -61,22 +60,40 @@
 </template>
 
 <script>
+import { ElOption, ElPagination, ElSelect, ElTable, ElTableColumn } from 'element-plus'
+import ListSearch from '@/components/ListSearch.vue'
 import { getTalkList, deleteTalk } from '@/api'
+import { readPageState, savePageState } from '@/utils/navigation'
 
 export default {
+  components: { ElOption, ElPagination, ElSelect, ElTable, ElTableColumn, ListSearch },
   name: 'Talk',
   data() {
+    const { currentPage = 1, searchKeyword = '', publishedFilter, applied = {} } = readPageState()
     return {
+      requestId: 0,
+      loading: false,
+      failed: false,
       rows: [],
       total: 0,
-      currentPage: 1,
+      currentPage,
       pageSize: 10,
-      searchKeyword: '',
-      publishedFilter: undefined
+      searchKeyword,
+      applied,
+      publishedFilter
     }
   },
   mounted() {
     this.fetchRows()
+  },
+  beforeRouteLeave(to, from) {
+    savePageState(from, {
+      currentPage: this.currentPage, searchKeyword: this.searchKeyword,
+      publishedFilter: this.publishedFilter, applied: { ...this.applied }
+    })
+  },
+  beforeUnmount() {
+    this.requestId++
   },
   methods: {
     imageCount(images) {
@@ -89,23 +106,36 @@ export default {
       }
     },
     async fetchRows() {
+      const id = ++this.requestId
+      this.loading = true
+      this.failed = false
       try {
         const data = await getTalkList({
           page: this.currentPage,
           pageSize: this.pageSize,
-          keyword: this.searchKeyword?.trim() || undefined,
-          published: this.publishedFilter
+          ...this.applied
         })
-        this.rows = data?.rows || []
-        this.total = data?.total || 0
+        if (id !== this.requestId) return
+        const last = Math.max(1, Math.ceil(data.total / this.pageSize))
+        if (this.currentPage > last) {
+          this.currentPage = last
+          return this.fetchRows()
+        }
+        this.rows = data.rows || []
+        this.total = data.total || 0
+        return data.total
       } catch (e) {
+        if (id !== this.requestId) return
+        this.failed = true
         console.error('获取说说列表失败:', e)
-        this.$message.error('获取说说列表失败，请稍后再试')
+      } finally {
+        if (id === this.requestId) this.loading = false
       }
     },
     handleSearch() {
+      this.applied = { keyword: this.searchKeyword.trim() || undefined, published: this.publishedFilter }
       this.currentPage = 1
-      this.fetchRows()
+      return this.fetchRows()
     },
     handlePageChange(page) {
       this.currentPage = page
@@ -147,10 +177,6 @@ export default {
   align-items: center;
   flex-wrap: wrap;
   margin-bottom: 12px;
-}
-
-.toolbar-input {
-  width: min(420px, 100%);
 }
 
 .toolbar-select {

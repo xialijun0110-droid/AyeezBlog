@@ -1,12 +1,14 @@
 <script setup>
-import { inject } from 'vue'
+import { computed, inject } from 'vue'
+import { brandLabel } from '../../../AyeezBlog-AuthUI/brand.js'
 const site = inject('site')
+const label = computed(() => brandLabel(site.name).replace(' · ', ' '))
 const base = import.meta.env.BASE_URL
 </script>
 <template>
   <span class="blog-brand">
-    <img :src="site.logo || base + 'mark.svg'" alt="" width="36" height="36" />
-    <b>{{ site.name.replace(' · ', ' ') }}</b>
+    <img :src="site.logo || base + 'mark.svg'" :alt="label ? '' : site.name" width="36" height="36" />
+    <b v-if="label">{{ label }}</b>
   </span>
 </template>
 <style scoped>

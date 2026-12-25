@@ -48,7 +48,7 @@ import java.util.TreeMap;
 
 
 /**
- * 火山引擎即梦（智能视觉 CVProcess）文生图生成封面，并转存七牛得到持久 URL。
+ * 火山引擎即梦（智能视觉 CVProcess）生成封面，交给统一的图片存储服务保存。
  */
 
 @Service
@@ -90,7 +90,7 @@ public class ArticleCoverImageService {
 
 
     /**
-     * 生成封面并上传七牛，返回可长期访问的封面 URL；失败抛异常由 Controller 转 Result。
+     * 生成并保存封面，返回持久封面地址。
      */
 
     public String generateAndUploadCover(String title, String description, String coverPrompt) throws Exception {
@@ -153,7 +153,7 @@ public class ArticleCoverImageService {
 
         String publicUrl = imagePublisher.publish("covers", new ByteArrayInputStream(imageBytes)).url();
 
-        log.debug("ArticleCoverImage: 七牛上传完成, publicUrlHost={}", hostOnly(publicUrl));
+        log.debug("ArticleCoverImage: 封面已保存, publicUrlHost={}", hostOnly(publicUrl));
 
         return publicUrl;
 

@@ -1,7 +1,7 @@
 <script setup>
 import MemberToast from './MemberToast.vue'
-import { reactive, watch } from 'vue'
-import { settings, saveSettings, useAction } from './member'
+import { computed, reactive, watch } from 'vue'
+import { rememberTheme, settings, saveSettings, theme, useAction } from './member'
 const parts = {
   theme: ['明暗主题', { system: '跟随系统', light: '浅色', dark: '深色' }],
   layout: ['文章排列', { three: '三列卡片', two: '两列卡片', list: '列表' }],
@@ -27,7 +27,6 @@ const groups = {
   站内通知: { news: '新文章和内容更新', updates: '收藏文章更新', interactions: '点赞和回复' },
 }
 const defaults = {
-  theme: localStorage.getItem('xia-appearance') || 'system',
   layout: 'three',
   trail: localStorage.getItem('xia-home-trail') || 'DESIGN',
   motion: 'full',
@@ -39,15 +38,22 @@ const defaults = {
   updates: '1',
   interactions: '1',
 }
-const values = reactive({ ...defaults, ...settings.value })
-watch(settings, (next, previous) => {
+const current = computed(() => ({ ...settings.value, theme: theme.value }))
+const values = reactive({ ...defaults, ...current.value })
+watch(current, (next, previous) => {
   for (const key of Object.keys(next)) {
     if (String(values[key]) === String(previous[key] ?? defaults[key])) values[key] = next[key]
   }
 })
 const { busy, error, status, run } = useAction()
 function save() {
-  run(() => saveSettings({ ...values, size: String(values.size) }), '偏好已保存')
+  const patch = { ...values, size: String(values.size) }
+  // 只改字号等其他偏好时，避免把本机主题写回账号。
+  if (patch.theme === theme.value) delete patch.theme
+  run(async () => {
+    await saveSettings(patch)
+    if (patch.theme) rememberTheme(patch.theme)
+  }, '偏好已保存')
 }
 </script>
 <template>

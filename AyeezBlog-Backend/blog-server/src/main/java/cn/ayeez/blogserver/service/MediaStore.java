@@ -1,11 +1,13 @@
 package cn.ayeez.blogserver.service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
 
+@Slf4j
 @Service
 public class MediaStore {
     static final String PREFIX = "/api/media/images/";
@@ -39,24 +41,34 @@ public class MediaStore {
         settings.save(MODE, cloud);
     }
 
-    private String upload(String folder, String mime, byte[] data) {
+    private void backup(String id, String folder, String mime, byte[] data, String sha) {
         var key = "blog/" + folder + "/" + UUID.randomUUID() + "." + mime.substring(6);
         kodo.upload(key, mime, data);
-        return key;
+        // 备份完成前可能已有新版本，禁止把旧对象绑定到新图片。
+        if (db.update("update blog_media set bucket=?,object_key=? where id=? and sha256=? and object_key is null",
+                kodo.bucket,key,id,sha) != 1) throw new IllegalStateException("文件已变更，请刷新");
+    }
+
+    private void autoBackup(String id, String folder, String mime, byte[] data, String sha) {
+        if (!cloud()) return;
+        try {
+            backup(id, folder, mime, data, sha);
+        } catch (IllegalStateException e) {
+            // 本地原图已保存，未关联云端对象的记录可在文件管理中心重试。
+            log.warn("图片 {} 已保存在本地，七牛备份未完成：{}", id, e.getMessage());
+        }
     }
 
     public String add(String id, String folder, String label, String mime, byte[] data, byte[] thumbnail) {
         if (!enabled || (!PUBLIC.contains(folder) && !RESTRICTED.contains(folder))
                 || !Set.of("image/jpeg","image/png").contains(mime) || data.length == 0
                 || data.length > QiniuImagePublisher.MAX_BYTES) throw new IllegalArgumentException("图片参数错误");
-        String key = cloud() ? upload(folder, mime, data) : null;
-        // 旧图片和受限资料保留本地副本。新上传的普通云端图片仅存索引。
-        byte[] local = key == null || RESTRICTED.contains(folder) ? data : null;
+        String sha = KodoObjects.hash(data);
         db.update("""
-            insert into blog_media(id,folder,label,mime,size_bytes,sha256,local_data,thumbnail,bucket,object_key)
-            values(?,?,?,?,?,?,?,?,?,?)
-            """, id, folder, label, mime, data.length, KodoObjects.hash(data), local, thumbnail,
-                key == null ? null : kodo.bucket, key);
+            insert into blog_media(id,folder,label,mime,size_bytes,sha256,local_data,thumbnail)
+            values(?,?,?,?,?,?,?,?)
+            """, id, folder, label, mime, data.length, sha, data, thumbnail);
+        autoBackup(id, folder, mime, data, sha);
         return PREFIX + id;
     }
 
@@ -73,43 +85,70 @@ public class MediaStore {
         add(UUID.randomUUID().toString(), channel, channel, mime, bytes, null);
     }
 
-    public record Picture(String mime, byte[] data) {}
-    private record Item(String folder, String mime, String sha, byte[] data, String bucket, String key) {}
+    public record Picture(String mime, byte[] data, String sha) {
+        public String etag() {
+            return "image/webp".equals(mime) ? KodoObjects.hash(data) : sha;
+        }
+    }
+    private record Item(String folder, String mime, String sha, byte[] data, String bucket, String key,
+                        boolean thumbnail) {}
 
     private Item item(String id, boolean card) {
         return db.query("""
-            select folder, if(? and thumbnail is not null,'image/webp',mime),
-                   sha256, if(?,coalesce(thumbnail,local_data),local_data), bucket, object_key
+            select folder, mime, sha256, if(?,coalesce(thumbnail,local_data),local_data),
+                   bucket, object_key, (? and thumbnail is not null)
               from blog_media where id=?
             """, (rs,n) -> new Item(rs.getString(1),rs.getString(2),rs.getString(3),
-                rs.getBytes(4),rs.getString(5),rs.getString(6)),card,card,id)
+                rs.getBytes(4),rs.getString(5),rs.getString(6),rs.getBoolean(7)),card,card,id)
                 .stream().findFirst().orElseThrow(() -> new IllegalArgumentException("未找到图片"));
     }
 
-    private byte[] remote(Item value) {
+    private void verifyOrRestore(String id, Item value) {
+        if (value.key == null) throw new IllegalStateException("本地原图和七牛备份均不存在");
         if (!kodo.bucket.equals(value.bucket)) throw new IllegalStateException("空间配置不匹配");
-        return kodo.download(value.key, value.sha);
+        byte[] data = kodo.download(value.key, value.sha);
+        if (value.data != null) return;
+        byte[] thumbnail = PUBLIC.contains(value.folder) ? MediaThumbnails.fromOriginal(data) : null;
+        if (db.update("""
+                update blog_media set local_data=?,thumbnail=coalesce(thumbnail,?),updated_at=updated_at
+                where id=? and sha256=? and bucket=? and object_key=? and local_data is null
+                """,data,thumbnail,id,value.sha,value.bucket,value.key) != 1) {
+            var current = item(id, false);
+            if (current.data == null) throw new IllegalStateException("原图恢复期间文件已变更，请重新加载");
+        }
+    }
+
+    private Item publicItem(String id, boolean card) {
+        var current = item(id, card);
+        if (!PUBLIC.contains(current.folder)) throw new IllegalArgumentException("未找到图片");
+        return current;
+    }
+
+    // 只在缺少本地数据时串行复查，避免同一实例并发首次访问重复下载大图。
+    private synchronized Item restore(String id, boolean card) {
+        var current = publicItem(id, false);
+        if (current.data == null) verifyOrRestore(id, current);
+        // 下载期间若发生替换，返回数据库里的最新版本。
+        return publicItem(id, card);
     }
 
     public Picture image(String id, boolean card) {
-        var item = item(id, card);
-        if (!PUBLIC.contains(item.folder)) throw new IllegalArgumentException("未找到图片");
-        // 迁移的原图已完成云端回读校验，优先使用本地镜像，避免反复消耗下载额度。
-        return new Picture(item.mime, item.data == null ? remote(item) : item.data);
+        var item = publicItem(id, card);
+        if (item.data == null) item = restore(id, card);
+        if (item.data == null) throw new IllegalStateException("图片恢复失败");
+        return new Picture(item.thumbnail ? "image/webp" : item.mime, item.data, item.sha);
     }
 
     public synchronized void sync(String id) {
         var item = item(id, false);
         if (item.key != null) {
-            remote(item);
+            verifyOrRestore(id, item);
             return;
         }
         if (item.data == null || !KodoObjects.hash(item.data).equals(item.sha)) {
             throw new IllegalStateException("本地原图校验失败");
         }
-        String key = upload(item.folder, item.mime, item.data);
-        if (db.update("update blog_media set bucket=?,object_key=? where id=? and sha256=? and object_key is null",
-                kodo.bucket,key,id,item.sha) != 1) throw new IllegalStateException("文件已变更，请刷新");
+        backup(id, item.folder, item.mime, item.data, item.sha);
     }
 
     public void replace(String id, String expected, QiniuImagePublisher.ImageData image) {
@@ -119,14 +158,14 @@ public class MediaStore {
         }
         byte[] data = image.bytes();
         String mime = "image/" + image.type();
-        String key = cloud() ? upload(item.folder, mime, data) : null;
+        String sha = KodoObjects.hash(data);
         if (db.update("""
-                update blog_media set mime=?,size_bytes=?,sha256=?,local_data=?,thumbnail=null,bucket=?,object_key=?
+                update blog_media set mime=?,size_bytes=?,sha256=?,local_data=?,thumbnail=?,bucket=null,object_key=null
                 where id=? and sha256=? and object_key <=> ?
-                """,mime,data.length,KodoObjects.hash(data),key == null ? data : null,
-                key == null ? null : kodo.bucket,key,id,expected,item.key) != 1) {
+                """,mime,data.length,sha,data,image.thumbnail(),id,expected,item.key) != 1) {
             throw new IllegalStateException("图片已更新，请刷新");
         }
+        autoBackup(id, item.folder, mime, data, sha);
     }
 
     public record Entry(String id,String folder,String label,String mime,long size,String sha,

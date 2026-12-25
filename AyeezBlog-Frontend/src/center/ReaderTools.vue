@@ -1,14 +1,16 @@
 <script setup>
 import { nextTick, onMounted, onBeforeUnmount, ref, computed } from 'vue'
-import { center, home, stamp, member, useAction } from './member'
+import { center, stamp, member, useAction } from './member'
+import { home, isPublicId, commentAuthor } from './publicMember'
 import Avatar from './Avatar.vue'
+import Icon from '@/components/ReadingIcon.vue'
 import { getLenis } from '@/plugins/smoothScroll'
-function commentAuthor(comment) {
-  const user = member.value
-  if (!Number(comment.mine) || !user || user.username !== comment.username) return comment
-  return { avatar: user.avatar, displayName: user.nickname || user.username }
-}
-const props = defineProps({ id: String })
+const props = defineProps({ id: String, fromColumn: Boolean })
+const actions = [
+  ['liked', 'heart', '点赞', '已赞'],
+  ['later', 'clock', '稍后读', '已加入稍后读'],
+  ['saved', 'bookmark', '收藏', '已收藏'],
+]
 const { busy, error, run } = useAction()
 const data = ref(),
   folder = ref(''),
@@ -37,6 +39,11 @@ async function load() {
     started = true
     resumeAt.value = result.item.progress || 0
     if (result.history) {
+      if (props.fromColumn && resumeAt.value > 0 && resumeAt.value < 100) {
+        await nextTick()
+        if (!live) return
+        resume()
+      }
       last = Date.now()
       timer = setInterval(tick, 1000)
       document.addEventListener('visibilitychange', visibility)
@@ -44,7 +51,7 @@ async function load() {
     if (result.signedIn && available('notes')) document.addEventListener('selectionchange', select)
   }
   await nextTick()
-  highlight()
+  if (live) highlight()
 }
 onMounted(async () => {
   discussion.value = !!document.getElementById('member-discussion')
@@ -115,8 +122,14 @@ function select() {
 }
 // 原文由 Markdown 渲染，使用 Range 保持 DOM 和复制代码等既有事件不变。
 function highlight() {
+  if (!window.CSS?.highlights || !window.Highlight) return
+  // 访客、纯文字笔记或删除最后一段摘录时，无需遍历整篇文章。
+  if (!data.value.notes.some(item => item.excerpt)) {
+    CSS.highlights.delete('member-quote')
+    return
+  }
   const root = body()
-  if (!window.CSS?.highlights || !window.Highlight || !root) return
+  if (!root) return
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const nodes = []
   let all = '',
@@ -149,6 +162,7 @@ function edit(item) {
 function change(path, values, after) {
   run(async () => {
     await center(path, { post: props.id, ...values })
+    if (!live) return
     after?.()
     await load()
   })
@@ -167,7 +181,8 @@ async function capture() {
   await nextTick()
   document.querySelector('.mc .panel textarea[aria-label="笔记"]')?.focus()
 }
-const reply = computed(() => (parent.value ? '回复 ' + parent.value.displayName : '发表站内评论'))
+defineExpose({ reloadNotes: () => run(load) })
+const reply = computed(() => (parent.value ? '回复 ' + commentAuthor(parent.value, member.value).displayName : '发表站内评论'))
 </script>
 <template>
   <div class="mc">
@@ -175,14 +190,13 @@ const reply = computed(() => (parent.value ? '回复 ' + parent.value.displayNam
     <fieldset v-if="data?.signedIn" :disabled="busy">
       <div class="actions">
         <template v-if="available('library')">
-          <button :aria-pressed="!!data.item.liked" @click="toggle('liked')">
-            {{ data.item.liked ? '已赞' : '点赞' }} · {{ data.likes }}
-          </button>
-          <button :aria-pressed="!!data.item.later" @click="toggle('later')">
-            {{ data.item.later ? '已加入稍后读' : '稍后读' }}
-          </button>
-          <button :aria-pressed="!!data.item.saved" @click="toggle('saved')">
-            {{ data.item.saved ? '已收藏' : '收藏' }}
+          <button v-for="[action, icon, label, selected] in actions" :key="action" class="reader-action"
+            :aria-pressed="!!data.item[action]" @click="toggle(action)">
+            <Transition name="reader-mark">
+              <Icon :key="data.item[action] ? 'on' : 'off'" :class="action"
+                :name="action === 'later' && data.item.later ? 'check' : icon" />
+            </Transition>
+            <span>{{ data.item[action] ? selected : label }}<template v-if="action === 'liked'"> · {{ data.likes }}</template></span>
           </button>
           <label v-if="!data.item.saved" class="folder-field">
             <input v-model="folder" maxlength="40" aria-label="收藏夹名称" placeholder="默认收藏" />
@@ -197,7 +211,7 @@ const reply = computed(() => (parent.value ? '回复 ' + parent.value.displayNam
         </button>
       </div>
       <button class="capture" v-if="excerpt && !open" @click="capture">保存划线到笔记</button>
-      <section ref="editor" v-show="open" class="panel">
+      <section ref="editor" v-show="open" class="panel reader-notes">
         <small>选中正文即可摘录，最多 1000 字，仅自己可见。</small>
         <blockquote v-if="excerpt">{{ excerpt }}</blockquote>
         <div class="reader-count">笔记<span class="input-count">{{ note.length }} / 4000</span></div>
@@ -268,10 +282,10 @@ const reply = computed(() => (parent.value ? '回复 ' + parent.value.displayNam
           <p v-if="!data.comments.length">还没有站内评论。</p>
           <div class="line" v-for="c in data.comments" :key="c.id">
             <div>
-              <router-link v-if="Number(c.publicPage)" :to="home(c.username)"
-                ><Avatar :user="commentAuthor(c)" :size="26" /> {{ commentAuthor(c).displayName }}</router-link
+              <router-link v-if="Number(c.publicPage) && isPublicId(c.publicId)" :to="home(c.publicId)"
+                ><Avatar :user="commentAuthor(c, member)" :size="26" /> {{ commentAuthor(c, member).displayName }}</router-link
               >
-              <strong v-else><Avatar :user="commentAuthor(c)" :size="26" /> {{ commentAuthor(c).displayName }}</strong>
+              <strong v-else><Avatar :user="commentAuthor(c, member)" :size="26" /> {{ commentAuthor(c, member).displayName }}</strong>
               <small>{{ stamp(c.created) }} {{ c.replyTo ? ' · 回复 ' + c.replyTo : '' }}</small>
               <p>{{ c.body }}</p>
             </div>
@@ -293,6 +307,34 @@ const reply = computed(() => (parent.value ? '回复 ' + parent.value.displayNam
   </div>
 </template>
 <style scoped>
+.mc .reader-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.reader-action[aria-pressed="true"] :is(.liked, .saved) { fill: currentColor; }
+.reader-mark-leave-active { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"], [data-motion="reduced"]) .reader-action {
+    transition: color .14s, border-color .14s, background-color .14s;
+  }
+  html:not([data-motion="off"], [data-motion="reduced"]) .reader-action[aria-pressed="true"] .reader-mark-enter-active {
+    animation: reader-mark .32s var(--motion-out, ease-out);
+  }
+  html:not([data-motion="off"], [data-motion="reduced"]) .mc :is(.reader-notes, .capture) {
+    animation: reader-reveal .18s var(--motion-out, ease-out);
+  }
+}
+@keyframes reader-mark {
+  from { transform: scale(.8); }
+  42% { transform: scale(1.24) rotate(-8deg); }
+  72% { transform: scale(.96); }
+}
+@keyframes reader-reveal {
+  from { opacity: 0; translate: 0 5px; }
+}
 .reader-count, .mc .actions .folder-field {
   display: flex;
   justify-content: space-between;

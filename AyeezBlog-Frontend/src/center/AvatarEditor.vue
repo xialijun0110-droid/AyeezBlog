@@ -1,7 +1,8 @@
 <script setup>
 import { ref, shallowRef, watch, nextTick, onUnmounted } from 'vue'
 import { member, center, useAction, applyMemberChange } from './member'
-import { makeDisc } from '../views/accountGalaxy'
+import { getDiscSource } from '../views/accountGalaxy'
+import { motionEnabled } from '../utils/motion'
 import Avatar from './Avatar.vue'
 
 const props = defineProps({ kind: String })
@@ -20,18 +21,22 @@ const vCover = {
     const ctx = el.getContext('2d')
     if (!ctx) return
     const root = document.documentElement
+    const getDisc = getDiscSource(1024)
     let previous
     function render() {
       const dark = root.classList.contains('dark')
       if (previous === dark) return
       previous = dark
-      ctx.clearRect(0, 0, el.width, el.height)
-      ctx.save()
-      ctx.translate(790, 194)
-      ctx.rotate(-.28)
-      ctx.scale(1, .35)
-      ctx.drawImage(makeDisc(1024, dark), -740, -740, 1480, 1480)
-      ctx.restore()
+      getDisc(dark, motionEnabled(), disc => {
+        if (!el.isConnected || previous !== dark) return
+        ctx.clearRect(0, 0, el.width, el.height)
+        ctx.save()
+        ctx.translate(790, 194)
+        ctx.rotate(-.28)
+        ctx.scale(1, .35)
+        ctx.drawImage(disc, -740, -740, 1480, 1480)
+        ctx.restore()
+      })
     }
     render()
     observer = new MutationObserver(render)
@@ -159,10 +164,11 @@ function save(action) {
   width: min(100%, 180px);
 }
 .cover-placeholder {
-  background: radial-gradient(ellipse at 60% 75%, #674523, transparent 52%), linear-gradient(120deg, #131313, #27221e);
-}
-html:not(.dark) .cover-placeholder {
-  background: linear-gradient(125deg, #f1e6d5, #fcf6ed 45%, #f4e4c9);
+  background:
+    radial-gradient(ellipse at 60% 75%, color-mix(in srgb, transparent, #674523 var(--theme-dark)), transparent 52%),
+    linear-gradient(120deg, color-mix(in srgb, transparent, #131313 var(--theme-dark)),
+      color-mix(in srgb, transparent, #27221e var(--theme-dark))),
+    linear-gradient(125deg, #f1e6d5, #fcf6ed 45%, #f4e4c9);
 }
 .photo:not(.cropping) legend {
   position: absolute;

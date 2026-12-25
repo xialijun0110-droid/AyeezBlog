@@ -18,35 +18,26 @@
 @media (max-width: 600px) {
   .account-sky { top: 55px; height: calc(100svh - 55px); }
 }
-.app-root:has(.account-glass) .account-bar {
-  width: min(80%, 1340px);
-}
-html.dark .app-root:has(.account-sky) {
-  --paper: #090908;
-  --base: #201f1e;
-  --ink: #faf9f7;
-  --quiet: #dedbd8;
+.app-root:has(.account-sky) {
+  --paper: color-mix(in srgb, #faf9f7, #090908 var(--theme-dark));
+  --base: color-mix(in srgb, #fff, #201f1e var(--theme-dark));
+  --ink: color-mix(in srgb, #191918, #faf9f7 var(--theme-dark));
+  --quiet: color-mix(in srgb, #666560, #dedbd8 var(--theme-dark));
   background: var(--paper);
 }
 .app-root .app-main > .account-glass {
   isolation: auto;
   --space: clamp(14px, 1.95svh, 18px);
   --control: clamp(44px, 5.55svh, 48px);
-  --glass: #ffffff99;
-  --rim: #5e514039;
-  --field-line: #76695071;
-  --reflection: #ffda9c57;
+  --glass: color-mix(in srgb, #ffffff99, #252423c4 var(--theme-dark));
+  --rim: color-mix(in srgb, #5e514039, #ffffff45 var(--theme-dark));
+  --field-line: color-mix(in srgb, #76695071, #ffffff52 var(--theme-dark));
+  --reflection: color-mix(in srgb, #ffda9c57, #ffad503d var(--theme-dark));
   grid-template-columns: minmax(0, 1fr) clamp(370px, 48.5svh, 416px);
   gap: 4vw;
-  padding: clamp(16px, 10.5svh - 64px, 64px) max(13%, (100% - 1240px) / 2) 7svh max(10%, (100% - 1340px) / 2);
+  padding: clamp(16px, 10.5svh - 64px, 64px) var(--blog-gutter, 5%) 7svh;
   background: transparent;
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', system-ui, sans-serif;
-}
-html.dark .xia-auth.account-glass {
-  --glass: #252423c4;
-  --rim: #ffffff45;
-  --field-line: #ffffff52;
-  --reflection: #ffad503d;
 }
 .login-brand {
   justify-self: start;
@@ -150,10 +141,11 @@ html.dark .account-glass img[src$="mark.svg"] { filter: contrast(1.25); mix-blen
   background: #ffffff08;
 }
 .xia-auth.account-glass .auth-panel .alternate { margin-top: calc(var(--space) - 4px); }
-.xia-auth.account-glass .auth-panel .alternate button { text-decoration: none; color: var(--note); }
-html.dark .account-glass .alternate button { color: var(--spot); }
-@media (max-width: 1100px) {
-  .app-root .app-main > .account-glass { padding-inline: 5%; }
+.xia-auth.account-glass .auth-panel .alternate button {
+  text-decoration: none;
+  color: color-mix(in srgb, #93600c, var(--spot) var(--theme-dark));
+}
+@media (width < 1024px) {
   .app-root:has(.account-glass) .account-bar { width: 90%; }
 }
 @media (max-width: 859px) {
@@ -182,4 +174,8 @@ html.dark .account-glass .alternate button { color: var(--spot); }
 .app-root:has(.account-sky) footer {
   background: color-mix(in srgb, var(--paper) 90%, transparent);
   position: relative;
+}
+.app-root:has(.account-glass) > .site-footer {
+  background: transparent;
+  text-shadow: 0 0 1px var(--paper), 0 0 2px var(--paper), 0 1px 4px var(--paper);
 }

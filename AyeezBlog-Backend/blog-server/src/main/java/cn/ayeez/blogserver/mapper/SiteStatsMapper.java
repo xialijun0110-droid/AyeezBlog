@@ -11,8 +11,6 @@ import java.util.List;
 @Mapper
 public interface SiteStatsMapper {
 
-    void initStatsRow();
-
     int increasePageViews();
 
     void upsertVisitor(@Param("visitorKey") String visitorKey,

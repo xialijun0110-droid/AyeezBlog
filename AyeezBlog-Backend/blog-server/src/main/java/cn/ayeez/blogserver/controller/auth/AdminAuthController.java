@@ -6,11 +6,13 @@ import cn.ayeez.blogpojo.bo.Auth;
 import cn.ayeez.blogpojo.dto.response.LoginInfo;
 import cn.ayeez.blogserver.service.AuthService;
 import cn.ayeez.blogserver.identity.PasswordTransport;
+import cn.ayeez.blogserver.identity.SessionTiming;
 import cn.ayeez.blogserver.config.AdminSessionCookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 
@@ -18,6 +20,7 @@ import java.util.Map;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 
@@ -74,6 +77,18 @@ public class AdminAuthController {
     @GetMapping("/session")
     public Result<Boolean> session() {
         return Result.success(true);
+    }
+
+    @GetMapping("/session/activity")
+    public SessionTiming timing(HttpServletRequest request) {
+        return activity(request, null);
+    }
+
+    @PostMapping("/session/activity")
+    public SessionTiming activity(HttpServletRequest request, @RequestBody SessionTiming.Activity activity) {
+        SessionTiming timing = authServer.activity(AdminSessionCookie.read(request), activity);
+        if (timing == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "请先登录");
+        return timing;
     }
 
     /**

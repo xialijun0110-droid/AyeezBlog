@@ -29,6 +29,13 @@
     </dependencyManagement>
 
     <dependencies>
+        <!-- ImageIO 用于生成站内 WebP 缩略图，包含 macOS ARM 和 Linux 的原生编码器。 -->
+        <dependency>
+            <groupId>com.github.usefulness</groupId>
+            <artifactId>webp-imageio</artifactId>
+            <version>0.11.0</version>
+            <scope>runtime</scope>
+        </dependency>
         <!-- 私有 Kodo 使用 S3 签名；实际传输复用 JDK HTTP 客户端。 -->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>

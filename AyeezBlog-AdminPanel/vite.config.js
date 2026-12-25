@@ -1,17 +1,39 @@
+import { existsSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { articleYaml } from '../AyeezBlog-AuthUI/build/articleYaml.mjs'
 
-// https://vitejs.dev/config/
+// 本地仓库和容器使用不同的目录名。后台预览与前台共用简历排版引擎。
+const resume = new URL('../AyeezBlog-Frontend/src/resume', import.meta.url)
+
 export default defineConfig({
   // 部署在 Nginx 子路径 /admin/ 时使用；本地 dev 不受影响
   base: '/admin/',
-  plugins: [vue()],
+  plugins: [vue(), articleYaml],
+  optimizeDeps: { rolldownOptions: { plugins: [articleYaml] } },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            // 只合并首屏已依赖的公共控件，避免把表格、日期选择器等提前拉回入口。
+            { name: 'ui', test: /node_modules\/(?:element-plus|lodash-es|@vueuse)\//, tags: ['$initial'], priority: 10 },
+            // 表格和日期选择器都依赖浮层和指令，避免单独请求多个不足 1 KB 的小文件。
+            { name: 'controls', test: /node_modules\/(?:element-plus\/es\/(?:directives|components\/(?:tooltip|scrollbar))|lodash-es\/debounce)/ },
+            // 渲染器与图表模块由工作台并行加载，分别缓存。
+            { name: 'chart-renderer', test: /node_modules\/zrender\// },
+          ]
+        }
+      }
+    }
+  },
   resolve: {
-    // 仓库内共用的登录组件沿用当前应用的 Vue 实例。
-    dedupe: ['vue'],
+    // 共用登录、简历组件和文章预览时，使用同一份 Vue、Markdown 解析器和 HTML 清洗器。
+    dedupe: ['vue', 'markdown-it', 'dompurify'],
     alias: {
+      '@resume': fileURLToPath(existsSync(resume) ? resume : new URL('../front/src/resume', import.meta.url)),
       '@': fileURLToPath(new URL('./src', import.meta.url))
     }
   },

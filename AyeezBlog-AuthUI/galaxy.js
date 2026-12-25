@@ -24,7 +24,7 @@ export function mountGalaxy(canvas, createScene, inCenter = () => false) {
   const pointer = { active: false, x: 0, y: 0 }
   const layers = scene ? [] : [spiral(8000), spiral(5400), spiral(3200)]
   const root = document.documentElement
-  let width, height, frame, last, dark, burst, still, density
+  let width, height, frame, last, dark, burst, still, density, pendingMove
   let quality = 1, sampleStart = 0, samples = 0
   let x = 0, y = 0, tx = 0, ty = 0, angle = 0
   function resize() {
@@ -40,18 +40,24 @@ export function mountGalaxy(canvas, createScene, inCenter = () => false) {
     redraw()
   }
   function follow(event) {
-    if (still || (scene && event.pointerType === 'touch')) return
+    if (still || document.hidden || (scene && event.pointerType === 'touch')) return
+    // 同一帧内只处理最后一次移动，避免高频指针事件反复触发布局测量。
+    pendingMove = event
+  }
+  function updatePointer(event) {
     if (scene) {
+      if (event.target?.closest?.('.auth-panel, .member-space')) return reset()
       const bounds = canvas.getBoundingClientRect()
       pointer.x = event.clientX - bounds.left
       pointer.y = event.clientY - bounds.top
-      pointer.active = pointer.y > 0 && pointer.y < height && !event.target.closest?.('.auth-panel, .member-space')
+      pointer.active = pointer.y > 0 && pointer.y < height
       if (!pointer.active) return reset()
     }
     tx = (event.clientX / innerWidth - .5) * 42
     ty = (event.clientY / innerHeight - .5) * 22
   }
   function reset() {
+    pendingMove = null
     pointer.active = false
     tx = ty = 0
   }
@@ -110,6 +116,10 @@ export function mountGalaxy(canvas, createScene, inCenter = () => false) {
     const quiet = scene && inCenter()
     const intervalMs = scene ? (quiet ? 32 : 0) : (burst ? 14 : 32)
     if (elapsed >= intervalMs) {
+      if (pendingMove) {
+        updatePointer(pendingMove)
+        pendingMove = null
+      }
       const dt = Math.max(0, Math.min(elapsed, 60))
       const ease = scene ? 1 - Math.exp(-dt / 210) : .13
       angle += dt * .000045 * (quiet ? .35 : 1)
@@ -127,10 +137,16 @@ export function mountGalaxy(canvas, createScene, inCenter = () => false) {
     }
     frame = requestAnimationFrame(animate)
   }
+  function motionReduced() {
+    return reduced.matches || (!!scene && ['off', 'reduced'].includes(root.dataset.motion))
+  }
   function redraw() {
     cancelAnimationFrame(frame)
-    if (document.hidden) return
-    still = reduced.matches || (scene && ['off', 'reduced'].includes(root.dataset.motion))
+    if (document.hidden) {
+      pendingMove = null
+      return
+    }
+    still = motionReduced()
     if (still) {
       reset()
       x = y = 0
@@ -142,7 +158,10 @@ export function mountGalaxy(canvas, createScene, inCenter = () => false) {
     if (!still) frame = requestAnimationFrame(animate)
   }
   const resizeObserver = new ResizeObserver(resize)
-  const themeObserver = new MutationObserver(redraw)
+  const themeObserver = new MutationObserver(() => {
+    // Lenis 也会更新根节点的 class，滚动状态变化不应重绘背景或重置帧耗时采样。
+    if (dark !== root.classList.contains('dark') || still !== motionReduced()) redraw()
+  })
   resizeObserver.observe(canvas)
   themeObserver.observe(root, { attributes: true, attributeFilter: scene ? ['class', 'data-motion'] : ['class'] })
   document.addEventListener('visibilitychange', redraw)

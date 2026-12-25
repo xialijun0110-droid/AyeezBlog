@@ -1,16 +1,20 @@
 <template>
-  <div class="post-container page-width">
+  <div class="post-container page-width" :class="{ 'with-assistant': assistantOpen }">
     <!-- 阅读模式：全屏、白底黑字、左右双滚动（文章/目录分离） -->
     <div
       v-if="isReadingMode"
       class="reader-overlay"
+      data-lenis-prevent
       role="dialog"
+      aria-label="阅读模式"
+      @keydown.esc="exitReadingMode"
       aria-modal="true"
     >
-      <button class="reader-exit" type="button" @click="exitReadingMode">退出阅读</button>
+      <button ref="exitReader" class="reader-exit" type="button" @click="exitReadingMode">退出阅读</button>
       <button
         v-if="headings.length"
         class="reader-toc-mobile-toggle"
+        :aria-expanded="isMobileReaderTocOpen"
         type="button"
         @click="toggleMobileReaderToc"
       >
@@ -29,20 +33,20 @@
           <div class="reader-toc-content" ref="readerTocContent">
             <ul class="reader-toc-list">
               <li
-                v-for="h in headings"
-                :key="h.anchor"
+                v-for="(h, index) in tocItems"
+                :key="index"
                 class="reader-toc-item"
                 :class="{ 'reader-toc-item--active': h.anchor === activeReaderAnchor }"
                 :style="{ marginLeft: (Math.min(h.level, 6) - 1) * 14 + 'px' }"
-                v-show="!isHiddenByParent(h)"
-                @click="scrollToAnchorReader(h.anchor)"
+                v-show="!h.hidden"
+                @click="scrollToAnchorReader(h)"
               >
                 <span
-                  v-if="hasChildren(h)"
+                  v-if="h.hasChildren"
                   class="reader-toc-toggle"
-                  @click.stop="toggleCollapse(h.anchor)"
+                  @click.stop="toggleCollapse(index)"
                 >
-                  {{ isCollapsed(h.anchor) ? '▶' : '▼' }}
+                  {{ h.collapsed ? '▶' : '▼' }}
                 </span>
                 <span v-else class="reader-toc-toggle reader-toc-toggle-placeholder"></span>
 
@@ -84,15 +88,19 @@
 
     <!-- 文章内容（左侧） -->
     <main class="post-main">
-      <div v-if="loadError" class="post-detail" role="alert">文章加载失败。<button @click="loadPost(id)">重试</button></div>
-      <div v-else-if="postNotFound" class="post-detail post-not-found">
-        <h1>文章未找到</h1>
-        <p class="post-not-found-desc">该文章可能已下线或链接地址有误。</p>
-        <p><router-link to="/">返回首页</router-link> ｜ <router-link to="/archive">查看文章归档</router-link></p>
-      </div>
-      <div v-else class="post-detail">
-        <p v-if="!post.id" role="status">正在加载文章…</p>
-        <router-link v-else class="return-archive" to="/archive">← 文章归档</router-link>
+      <div class="post-detail">
+        <div class="post-links">
+          <PageBack :fallback="column ? '/columns/' + column : '/archive'"
+            :fallback-label="column ? '返回技术专栏' : '返回文章归档'" />
+          <button type="button" v-if="post.id && !post.editing && !assistantOpen" class="ask" @click="setAssistantOpen(true)">✦ AI 阅读助手</button>
+        </div>
+        <div v-if="loadError" role="alert">文章加载失败。<button @click="loadPost(id)">重试</button></div>
+        <div v-else-if="postNotFound" class="post-not-found">
+          <h1>文章未找到</h1>
+          <p class="post-not-found-desc">该文章可能已下线或链接地址有误。</p>
+          <p><router-link to="/">返回首页</router-link> ｜ <router-link to="/archive">查看文章归档</router-link></p>
+        </div>
+        <p v-else-if="!post.id" role="status">正在加载文章…</p>
         <!-- 标题 -->
         <h1 v-if="post.id">{{ frontMatter.title || post.title }}</h1>
 
@@ -113,22 +121,24 @@
         <hr v-if="post.id" />
 
         <!-- 正文 -->
-        <ReaderTools v-if="post.id && !post.editing" :key="post.id" :id="String(post.id)" />
-        <div v-if="post.id" class="post-content" v-html="renderedMarkdown"></div>
+        <ReaderTools v-if="post.id && !post.editing" ref="readerTools" :key="post.id" :id="String(post.id)" :from-column="!!column" />
+        <div v-if="post.id" ref="postContent" class="post-content" v-html="renderedMarkdown"></div>
 
         <div id="member-discussion"></div>
         <ReadingLinks v-if="post.id && !post.editing" :id="post.id" />
         <!-- 文章评论区域（Twikoo） -->
-        <section v-show="post.id && commentsEnabled" id="comments" class="post-comments">
+        <section v-if="post.id && commentsEnabled" id="comments" class="post-comments">
           <h2 class="post-comments-title">评论</h2>
-          <div v-comment-limits class="post-comment-card">
-            <div id="tcomment-post" ref="twikooPost"></div>
+          <div class="post-comment-card">
+            <TwikooEmbed id="tcomment-post" :path="'/posts/' + id" />
           </div>
         </section>
       </div>
     </main>
 
-    <div v-if="headings.length" class="toc-sidebar-container">
+    <ReadingAssistant v-if="post.id && !post.editing" :id="String(post.id)" :open="assistantOpen"
+      @close="setAssistantOpen(false)" @noted="$refs.readerTools?.reloadNotes()" />
+    <div v-if="headings.length" v-show="!assistantOpen" class="toc-sidebar-container">
     <!-- 目录（右侧，可折叠） -->
     <aside
       class="toc-sidebar"
@@ -136,23 +146,24 @@
       ref="tocSidebar"
       tabindex="0"
       @blur="onMobileTocBlur"
+      @wheel.passive="onTocWheel"
     >
       <div class="toc-title">目录</div>
-      <ul class="toc-list">
+      <ul ref="tocList" class="toc-list">
         <li
-          v-for="h in headings"
-          :key="h.anchor"
+          v-for="(h, index) in tocItems"
+          :key="index"
           class="toc-item"
           :style="{ marginLeft: (Math.min(h.level, 6) - 1) * 14 + 'px' }"
-          v-show="!isHiddenByParent(h)"
-          @click="scrollToAnchor(h.anchor)"
+          v-show="!h.hidden"
+          @click="scrollToAnchor(h)"
         >
           <span
-            v-if="hasChildren(h)"
+            v-if="h.hasChildren"
             class="toc-toggle"
-            @click.stop="toggleCollapse(h.anchor)"
+            @click.stop="toggleCollapse(index)"
           >
-            {{ isCollapsed(h.anchor) ? '▶' : '▼' }}
+            {{ h.collapsed ? '▶' : '▼' }}
           </span>
           <span
             v-else
@@ -166,8 +177,8 @@
     </aside>
   </div>
 
-    <!-- 桌面端右下角悬浮球 -->
-    <div class="float-buttons" v-if="!isReadingMode && post.id">
+    <!-- 文章操作共用一层玻璃，手机端随文章末尾收起。 -->
+    <div class="float-buttons" role="group" aria-label="文章工具" v-if="!isReadingMode && !assistantOpen && post.id">
       <div v-if="showReaderGuide" class="reader-guide" role="status" aria-live="polite">
         <button
           class="reader-guide__close"
@@ -180,16 +191,19 @@
         <p class="reader-guide__title">推荐使用阅读模式</p>
         <p class="reader-guide__desc">点击右侧「阅」按钮，全屏沉浸式阅读文章</p>
       </div>
+      <button v-if="!post.editing" class="float-btn ai-toggle" type="button" aria-label="打开 AI 阅读助手" @click="setAssistantOpen(true)">AI</button>
       <button v-if="commentsEnabled" class="float-btn" aria-label="查看评论" @click="scrollToComments">
         评
       </button>
-      <button class="float-btn" @click="scrollToTop">
+      <button class="float-btn" aria-label="返回顶部" @click="scrollToTop">
         顶
       </button>
-      <button v-if="headings.length" class="float-btn float-btn--toc" aria-label="文章目录" @click="toggleMobileToc">
+      <!-- 按下按钮时保留目录焦点，避免 blur 先关闭、click 又重新打开。 -->
+      <button v-if="headings.length" ref="tocToggle" class="float-btn float-btn--toc" aria-label="文章目录"
+        :aria-expanded="isMobileTocOpen" @pointerdown.prevent @click="toggleMobileToc">
         目
       </button>
-      <button aria-label="阅读模式" class="float-btn float-btn--reader" type="button" @click="toggleReadingMode">
+      <button ref="enterReader" aria-label="阅读模式" class="float-btn float-btn--reader" type="button" @click="toggleReadingMode">
         阅
       </button>
     </div>
@@ -197,62 +211,60 @@
 </template>
 
 <script>
+import ReadingAssistant from '@/components/ReadingAssistant.vue';
+import PageBack from '@/components/PageBack.vue';
+import '@/assets/css/project-pages.css';
 import ReaderTools from '@/center/ReaderTools.vue';
 import ReadingLinks from '@/components/ReadingLinks.vue';
+import { timelineBeforeList } from '@/utils/requestTimeline';
+import { postToc } from '@/utils/postToc';
+import { loadHighlighter } from '@/utils/postHighlight';
 import { names } from '@/utils/publications';
 import { site, trackReading } from '../studio';
 import { fetchPostById } from '@/api';
-import { commentLimits, loadTwikoo, getTwikooEnvId } from '@/utils/twikoo';
+import TwikooEmbed from '@/components/TwikooEmbed.vue';
+import { getTwikooEnvId } from '@/utils/twikoo';
 import MarkdownIt from 'markdown-it';
 import { markRaw } from 'vue';
 import DOMPurify from 'dompurify';
 import fm from 'front-matter';
 import 'highlight.js/styles/github-dark.css';
-import Lenis from 'lenis';
-import { initSmoothScroll, destroySmoothScroll } from '@/plugins/smoothScroll';
+import { SmoothScroll, getLenis, initSmoothScroll, destroySmoothScroll, scrollOptions, scrollPageTo } from '@/plugins/smoothScroll';
+import { motionEnabled } from '@/utils/motion';
 import { updatePageSeo, extractPlainTextExcerpt, buildCanonicalUrl } from '@/utils/seo';
 import { ensureAdsenseLoaded } from '@/utils/adsense';
 
-// 纯文字和摄影文章不下载高亮、公式引擎。非常用代码语言仍走完整语言包。
-async function loadHighlighter(content) {
-  const languages = Array.from(content.matchAll(/(?:`{3,}|~{3,})[ \t]*([^\s`~]+)/g), m => m[1]);
-  if (!languages.length) return null;
-  const { default: common } = await import('highlight.js/lib/common');
-  if (languages.every(lang => common.getLanguage(lang))) return common;
-  return (await import('highlight.js')).default;
-}
-
 async function loadMath(content) {
-  if (!content.includes('$')) return null;
-  const [plugin, katex] = await Promise.all([
-    import('markdown-it-texmath'), import('katex'), import('katex/dist/katex.min.css')
+  if (content.indexOf('$') === content.lastIndexOf('$')) return null;
+  // texmath 已内置对 KaTeX 的引用，额外导入 ESM 版会重复打包渲染引擎。
+  const [plugin] = await Promise.all([
+    import('markdown-it-texmath'), import('katex/dist/katex.min.css')
   ]);
-  return { plugin: plugin.default, engine: katex.default };
+  return plugin.default;
 }
 
 export default {
-  directives: { commentLimits },
   name: 'PostDetail',
-  components: { ReadingLinks, ReaderTools },
+  components: { TwikooEmbed, ReadingLinks, ReaderTools, ReadingAssistant, PageBack },
   props: ['id'],
   data() {
     return {
       post: {},
+      assistantOpen: false,
+      assistantPosition: null,
       renderTools: {},
       loadError: false,
       commentsEnabled: !!getTwikooEnvId(),
       postNotFound: false,
       frontMatter: {},
       headings: [],     // { level, title, anchor }
-      collapsedMap: {}, // { [anchor]: boolean }
+      collapsedMap: {}, // 折叠状态按标题顺序保存，普通目录和阅读模式共用。
       isMobileTocOpen: false,
       isReadingMode: false,
       isMobileReaderTocOpen: false,
       activeReaderAnchor: null,
-      _onResizeBound: null,
       __prevBodyOverflow: undefined,
       __prevHtmlOverflow: undefined,
-      __readerLenisRafId: null,
       __readerLenisContent: null,
       __readerLenisToc: null
       ,
@@ -262,6 +274,13 @@ export default {
     };
   },
   computed: {
+    tocItems() {
+      return postToc(this.headings, this.collapsedMap);
+    },
+    column() {
+      const slug = this.$route.query.column;
+      return typeof slug === 'string' && /^[a-z0-9-]{1,48}$/.test(slug) ? slug : '';
+    },
     renderedMarkdown() {
       const { hljs, math } = this.renderTools;
       const md = new MarkdownIt({
@@ -276,15 +295,14 @@ export default {
           return ''; // 不高亮时走默认转义
         }
       });
-      if (math) md.use(math.plugin, { engine: math.engine, delimiters: 'dollars' });
+      if (math) md.use(math, { delimiters: 'dollars' });
+
+      md.renderer.rules.bullet_list_open = (tokens, index, options, env, self) => {
+        const chart = timelineBeforeList(tokens, index, md.utils.escapeHtml);
+        return chart + self.renderToken(tokens, index, options);
+      };
 
       // 自定义代码块渲染：增加头部信息 & 复制按钮
-      const defaultFence =
-        md.renderer.rules.fence ||
-        function (tokens, idx, options, env, self) {
-          return self.renderToken(tokens, idx, options);
-        };
-
       md.renderer.rules.fence = (tokens, idx, options, env, self) => {
         const token = tokens[idx];
         const info = token.info ? token.info.trim() : '';
@@ -298,7 +316,7 @@ export default {
 
         const finalCode =
           highlighted || md.utils.escapeHtml(rawCode || '');
-        const langLabel = lang || 'Text';
+        const langLabel = md.utils.escapeHtml(lang || 'Text');
 
         return `
 <div class="code-block">
@@ -332,7 +350,8 @@ export default {
       };
 
       // 解析 Front-matter 并分离正文
-      const { body, attributes } = fm(this.post.content || '');
+      const article = this.post.id ? this.renderTools.article : null;
+      const { body, attributes } = article ?? fm(this.post.content || '');
       this.frontMatter = {
         ...attributes,
         tags: names(attributes?.tags || this.post.tags),
@@ -358,12 +377,48 @@ export default {
   watch: {
     renderedMarkdown() {
       this.$nextTick(() => {
+        if (this.disposed) return;
         this.enhanceCodeBlocks();
         this.updateTocPosition();
       });
     }
   },
   methods: {
+    async setAssistantOpen(open) {
+      if (open === this.assistantOpen) return;
+      const inline = !window.matchMedia('(max-width: 900px)').matches;
+      const y = window.scrollY;
+      // 未滚动就精确回到原位。若已在分栏中继续阅读，按当前段落对齐，避免被拉回旧位置。
+      const resume = !open && this.assistantPosition?.sideY === y ? this.assistantPosition.pageY : null;
+      let anchor;
+      if (inline && resume === null && y > 0) {
+        for (const block of this.$refs.postContent.children) {
+          const rect = block.getBoundingClientRect();
+          if (rect.top >= window.innerHeight) break;
+          if (rect.bottom > 90 && !block.matches('.request-timing')) {
+            anchor = { block, top: rect.top };
+            break;
+          }
+        }
+      }
+
+      this.assistantOpen = open;
+      this.isMobileTocOpen = false;
+      await this.$nextTick();
+      if (this.disposed || this.assistantOpen !== open) return;
+      if (!open) this.updateTocPosition();
+      if (!inline) return;
+
+      const top = anchor ? window.scrollY + anchor.block.getBoundingClientRect().top - anchor.top : resume ?? y;
+      const lenis = getLenis();
+      if (lenis) {
+        lenis.resize();
+        lenis.scrollTo(top, { immediate: true });
+      } else {
+        window.scrollTo({ top, behavior: 'instant' });
+      }
+      this.assistantPosition = open ? { pageY: y, sideY: window.scrollY } : null;
+    },
     updateTocPosition() {
       // 阅读模式时不需要计算右侧目录位置
       if (this.isReadingMode) return;
@@ -401,18 +456,29 @@ export default {
       tocEl.style.right = 'auto';
     },
 
+    onTocWheel(event) {
+      // 桌面端滚动侧栏，窄屏滚动内层列表。短目录仍让页面接收滚轮。
+      const toc = event.currentTarget;
+      const list = this.$refs.tocList;
+      if (toc.scrollHeight > toc.clientHeight || list.scrollHeight > list.clientHeight) {
+        event.stopPropagation();
+      }
+    },
+
+    headingElement(root, { anchor, occurrence }) {
+      if (!occurrence) return document.getElementById(anchor);
+      return root?.querySelectorAll(`:is(h1,h2,h3,h4,h5,h6)[id="${CSS.escape(anchor)}"]`)[occurrence];
+    },
+
     // 平滑滚动到锚点（整行点击）
-    scrollToAnchor(anchor) {
-      const el = document.getElementById(anchor);
+    scrollToAnchor(heading) {
+      const el = this.headingElement(this.$refs.postContent, heading);
       if (!el) return;
       const offset = 90; // 和 scroll-margin-top 对齐，可微调
       const rect = el.getBoundingClientRect();
       const top = window.pageYOffset + rect.top - offset;
 
-      window.scrollTo({
-        top,
-        behavior: 'smooth'
-      });
+      scrollPageTo(top);
 
       // 手机端点击目录项后自动收起目录
       if (window.innerWidth <= 768) {
@@ -528,42 +594,8 @@ export default {
     },
 
     // 折叠 / 展开某个标题
-    toggleCollapse(anchor) {
-      this.collapsedMap[anchor] = !this.collapsedMap[anchor];
-    },
-
-    isCollapsed(anchor) {
-      return !!this.collapsedMap[anchor];
-    },
-
-    // 当前标题是否有子标题（决定是否显示三角）
-    hasChildren(h) {
-      const idx = this.headings.findIndex(x => x.anchor === h.anchor);
-      if (idx === -1) return false;
-      const myLevel = h.level;
-
-      for (let i = idx + 1; i < this.headings.length; i++) {
-        const lv = this.headings[i].level;
-        if (lv <= myLevel) return false; // 遇到同级/更上级则结束
-        if (lv > myLevel) return true;   // 遇到更深层即有子孙
-      }
-      return false;
-    },
-
-    // 如果上方某个祖先被折叠，则当前标题隐藏
-    isHiddenByParent(h) {
-      const idx = this.headings.findIndex(x => x.anchor === h.anchor);
-      if (idx <= 0) return false;
-
-      let curLevel = h.level;
-      for (let i = idx - 1; i >= 0; i--) {
-        const prev = this.headings[i];
-        if (prev.level < curLevel) {
-          if (this.collapsedMap[prev.anchor]) return true;
-          curLevel = prev.level; // 继续往更高祖先找
-        }
-      }
-      return false;
+    toggleCollapse(index) {
+      this.collapsedMap[index] = !this.collapsedMap[index];
     },
 
     formatDate(dateString) {
@@ -575,10 +607,7 @@ export default {
 
     // 滚动到页面顶部
     scrollToTop() {
-      window.scrollTo({
-        top: 0,
-        behavior: 'smooth'
-      });
+      scrollPageTo(0);
     },
 
     // 滚动到评论区域（假定评论容器 id 为 comments）
@@ -589,24 +618,17 @@ export default {
       const offset = 90; // 和标题滚动偏移保持一致
       const top = window.pageYOffset + rect.top - offset;
 
-      window.scrollTo({
-        top,
-        behavior: 'smooth'
-      });
+      scrollPageTo(top);
     },
 
     // 切换手机端目录抽屉
     toggleMobileToc() {
       this.isMobileTocOpen = !this.isMobileTocOpen;
 
-      // 打开后主动聚焦，保证失焦（blur）能触发关闭
-      if (this.isMobileTocOpen) {
-        this.$nextTick(() => {
-          if (this.$refs.tocSidebar && typeof this.$refs.tocSidebar.focus === 'function') {
-            this.$refs.tocSidebar.focus();
-          }
-        });
-      }
+      this.$nextTick(() => {
+        const target = this.isMobileTocOpen ? this.$refs.tocSidebar : this.$refs.tocToggle;
+        target?.focus({ preventScroll: true });
+      });
     },
 
     // 手机端：目录失焦后自动隐藏
@@ -674,9 +696,10 @@ export default {
       }
 
       this.$nextTick(() => {
-        // Lenis 会接管滚动位置，这里只做一次初始化即可
+        if (this.disposed || !this.isReadingMode) return;
         // 阅读模式是 v-if 动态渲染，需要重新绑定代码块复制按钮事件
         this.enhanceCodeBlocks();
+        this.$refs.exitReader?.focus({ preventScroll: true });
         this.initReaderSmoothScroll();
       });
     },
@@ -687,6 +710,7 @@ export default {
       this.destroyReaderSmoothScroll();
       this.isReadingMode = false;
       this.isMobileReaderTocOpen = false;
+      this.$nextTick(() => this.$refs.enterReader?.focus({ preventScroll: true }));
       // 移动端：恢复全站 Lenis
       if (this.__destroyedSmoothScrollByReader) {
         initSmoothScroll();
@@ -704,26 +728,19 @@ export default {
     },
 
     // 阅读模式：滚动到指定锚点（针对内容滚动容器，不用 window.pageYOffset）
-    scrollToAnchorReader(anchor) {
-      const el = document.getElementById(anchor);
+    scrollToAnchorReader(heading) {
+      const el = this.headingElement(this.$refs.readerArticle, heading);
       const scroller = this.$refs.readerContentScroller;
       if (!el || !scroller) return;
 
       const offset = 24; // 给标题/间距留白
 
-      if (this.__readerLenisContent && typeof this.__readerLenisContent.scrollTo === 'function') {
-        this.__readerLenisContent.scrollTo(el, { offset: -offset });
-        if (typeof window !== 'undefined' && window.innerWidth <= 768) {
-          this.isMobileReaderTocOpen = false;
-        }
-        return;
-      }
-
-      // fallback（如果 Lenis 被系统“减少动态效果”禁用）
+      // 两种滚动方式共用一个坐标，避免元素的 scroll-margin 被再次扣除。
       const scrollerRect = scroller.getBoundingClientRect();
       const elRect = el.getBoundingClientRect();
       const nextTop = scroller.scrollTop + (elRect.top - scrollerRect.top) - offset;
-      scroller.scrollTo({ top: nextTop, behavior: 'smooth' });
+      if (this.__readerLenisContent) this.__readerLenisContent.scrollTo(nextTop);
+      else scroller.scrollTo({ top: nextTop, behavior: motionEnabled() ? 'smooth' : 'instant' });
 
       if (typeof window !== 'undefined' && window.innerWidth <= 768) {
         this.isMobileReaderTocOpen = false;
@@ -738,58 +755,32 @@ export default {
       // 让阅读内容与目录走原生容器滚动（仍可保持目录跟随逻辑）
       if (window.innerWidth <= 768) return;
 
-      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (prefersReducedMotion) return;
+      if (!motionEnabled()) return;
 
       const contentWrapper = this.$refs.readerContentScroller;
       const content = this.$refs.readerArticle;
       if (contentWrapper && content) {
-        this.__readerLenisContent = new Lenis({
+        this.__readerLenisContent = markRaw(new SmoothScroll({
           wrapper: contentWrapper,
           content,
-          duration: 1.2,
-          easing: (t) => 1 - Math.pow(1 - t, 5),
-          smoothWheel: true,
-          wheelMultiplier: 1.4,
-          touchMultiplier: 0.5
-        });
+          ...scrollOptions
+        }));
       }
 
       const tocWrapper = this.$refs.readerToc;
       const tocContent = this.$refs.readerTocContent;
       if (tocWrapper && tocContent) {
-        this.__readerLenisToc = new Lenis({
+        this.__readerLenisToc = markRaw(new SmoothScroll({
           wrapper: tocWrapper,
           content: tocContent,
-          duration: 1.2,
-          easing: (t) => 1 - Math.pow(1 - t, 5),
-          smoothWheel: true,
-          wheelMultiplier: 1.4,
-          touchMultiplier: 0.5
-        });
+          ...scrollOptions
+        }));
       }
-
-      const raf = (time) => {
-        if (this.__readerLenisContent) this.__readerLenisContent.raf(time);
-        if (this.__readerLenisToc) this.__readerLenisToc.raf(time);
-        this.__readerLenisRafId = requestAnimationFrame(raf);
-      };
-      this.__readerLenisRafId = requestAnimationFrame(raf);
     },
 
     destroyReaderSmoothScroll() {
-      if (this.__readerLenisRafId) {
-        cancelAnimationFrame(this.__readerLenisRafId);
-        this.__readerLenisRafId = null;
-      }
-
-      if (this.__readerLenisContent && typeof this.__readerLenisContent.destroy === 'function') {
-        this.__readerLenisContent.destroy();
-      }
-      if (this.__readerLenisToc && typeof this.__readerLenisToc.destroy === 'function') {
-        this.__readerLenisToc.destroy();
-      }
-
+      this.__readerLenisContent?.destroy();
+      this.__readerLenisToc?.destroy();
       this.__readerLenisContent = null;
       this.__readerLenisToc = null;
     },
@@ -802,38 +793,42 @@ export default {
         if (!btn || btn.dataset.bound === 'true') return;
 
         btn.dataset.bound = 'true';
-        btn.addEventListener('click', () => {
+        btn.setAttribute('aria-live', 'polite');
+        const label = btn.textContent;
+        let reset;
+        btn.addEventListener('click', async () => {
           const codeEl = block.querySelector('pre code');
-          if (!codeEl) return;
+          if (!codeEl || btn.ariaBusy === 'true') return;
+          clearTimeout(reset);
+          btn.ariaBusy = 'true';
+          btn.classList.remove('code-block__copy--success');
           const text = codeEl.innerText;
-
-          const setCopied = () => {
-            const oldText = btn.innerText;
-            btn.innerText = '已复制';
+          try {
+            if (navigator.clipboard?.writeText) {
+              await navigator.clipboard.writeText(text);
+            } else {
+              const textarea = document.createElement('textarea');
+              textarea.value = text;
+              textarea.style.cssText = 'position:fixed;opacity:0';
+              document.body.appendChild(textarea);
+              try {
+                textarea.select();
+                if (!document.execCommand('copy')) throw Error('浏览器无法复制');
+              } finally {
+                textarea.remove();
+                btn.focus({ preventScroll: true });
+              }
+            }
+            btn.textContent = '已复制';
             btn.classList.add('code-block__copy--success');
-            setTimeout(() => {
-              btn.innerText = oldText;
+          } catch {
+            btn.textContent = '复制失败';
+          } finally {
+            btn.ariaBusy = 'false';
+            reset = setTimeout(() => {
+              btn.textContent = label;
               btn.classList.remove('code-block__copy--success');
             }, 2000);
-          };
-
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(setCopied).catch(() => {});
-          } else {
-            const textarea = document.createElement('textarea');
-            textarea.value = text;
-            textarea.style.position = 'fixed';
-            textarea.style.opacity = '0';
-            document.body.appendChild(textarea);
-            textarea.select();
-            try {
-              document.execCommand('copy');
-              setCopied();
-            } catch (e) {
-              console.warn('复制失败', e);
-            } finally {
-              document.body.removeChild(textarea);
-            }
           }
         });
       });
@@ -906,11 +901,13 @@ export default {
     },
 
     async loadPost(postId) {
+      const request = this.postRequest = Symbol();
+      const stale = () => this.disposed || this.id !== postId || this.postRequest !== request;
       this.loadError = false;
       this.postNotFound = false;
       try {
         const response = await fetchPostById(postId);
-        if (this.disposed || this.id !== postId) return;
+        if (stale()) return;
         if (response?.code !== 200 && response?.code !== 404) throw new Error('文章读取失败');
         const data = response?.data;
         if (!data || !data.id) {
@@ -919,16 +916,18 @@ export default {
           this.applyPostSeo(null);
           return;
         }
-        const content = data.content || '';
-        const [hljs, math] = await Promise.all([loadHighlighter(content), loadMath(content)]);
-        if (this.disposed || this.id !== postId) return;
-        this.renderTools = markRaw({ hljs, math });
+        const article = fm(data.content || '');
+        const format = article.attributes.format ?? article.attributes.contentFormat;
+        const body = String(format).toLowerCase() === 'html' ? '' : article.body;
+        const [hljs, math] = await Promise.all([loadHighlighter(body), loadMath(body)]);
+        if (stale()) return;
+        this.renderTools = markRaw({ hljs, math, article });
         this.stopReading?.();
         if (!data.editing) this.stopReading = trackReading(data.id);
         this.post = data;
         this.applyPostSeo(data);
       } catch (error) {
-        if (this.disposed || this.id !== postId) return;
+        if (stale()) return;
         if (error.response?.status === 404) {
           this.postNotFound = true;
           this.applyPostSeo(null);
@@ -944,39 +943,25 @@ export default {
     await this.loadPost(this.id);
   },
   async mounted() {
+    this.__systemMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.__syncReaderMotion = () => {
+      if (!this.isReadingMode) return;
+      if (this.__destroyedSmoothScrollByReader) destroySmoothScroll();
+      if (!motionEnabled()) this.destroyReaderSmoothScroll();
+      else this.initReaderSmoothScroll();
+    };
+    this.__systemMotion.addEventListener('change', this.__syncReaderMotion);
+    window.addEventListener('resize', this.updateTocPosition, { passive: true });
     await this.$nextTick();
+    if (this.disposed) return;
     this.initReaderGuide();
-    const el = this.$refs.twikooPost;
-    if (!el) {
-      console.warn('Twikoo 容器未找到');
-      return;
-    }
-    try {
-      const envId = getTwikooEnvId();
-      if (envId) {
-        const tw = await loadTwikoo();
-        await tw.init({ envId, el, path: '/posts/' + this.id });
-      } else {
-        el.textContent = '站长暂未开启评论';
-      }
-    } catch (e) {
-      console.error('文章页 Twikoo 初始化失败', e);
-    }
-
-    // 初始化并监听窗口变化，保证 TOC 始终贴在文章卡片右侧
-    this.$nextTick(() => {
-      this.updateTocPosition();
-    });
-    this._onResizeBound = () => this.updateTocPosition();
-    window.addEventListener('resize', this._onResizeBound, { passive: true });
+    this.updateTocPosition();
   },
   beforeUnmount() {
+    this.__systemMotion.removeEventListener('change', this.__syncReaderMotion);
     this.disposed = true;
     this.stopReading?.();
-    if (this._onResizeBound) {
-      window.removeEventListener('resize', this._onResizeBound);
-      this._onResizeBound = null;
-    }
+    window.removeEventListener('resize', this.updateTocPosition);
 
     this.destroyReaderSmoothScroll();
 
@@ -998,8 +983,8 @@ export default {
 </script>
 
 <style scoped>
-.topic-link,.return-archive { display:inline-block; color:var(--quiet); text-decoration:none; margin-right:10px; border-bottom:1px dashed var(--rule); font-size:14px; }
-.topic-link:hover,.return-archive:hover { color:var(--note); }
+.topic-link { display:inline-block; color:var(--quiet); text-decoration:none; margin-right:10px; border-bottom:1px dashed var(--rule); font-size:14px; }
+.topic-link:hover { color:var(--note); }
 
 .post-container {
   display: flex;
@@ -1099,7 +1084,7 @@ export default {
 
 /* 鼠标悬停高亮整行目录 */
 .toc-item:hover {
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: var(--wash);
   border-radius: 4px;
 }
 
@@ -1320,14 +1305,15 @@ export default {
   color: var(--ink);
 }
 
-/* 桌面端右下角悬浮按钮容器 */
 .float-buttons {
   position: fixed;
-  right: 32px;
-  bottom: 40px;
+  right: clamp(8px, 2vw, 26px);
+  bottom: 34px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 5px;
+  padding: 5px;
+  border-radius: 26px;
   z-index: 1000;
 }
 
@@ -1402,22 +1388,39 @@ export default {
 }
 
 .float-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
   border: none;
-  background: var(--ink);
-  color: #fff;
+  background: transparent;
+  color: var(--ink);
   font-size: 14px;
+  font-weight: 550;
   cursor: pointer;
-  box-shadow: none;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
-.float-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: none;
-  background: var(--note);
+.float-btn:not(.ai-toggle):is(:hover, :focus-visible, :active) {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.float-btn.ai-toggle {
+  box-shadow: inset 0 1px 2px #fffa, inset 0 -1px 2px #0002, 0 2px 5px #0001;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"], [data-motion="reduced"]) .float-btn {
+    transition: transform .17s var(--motion-pop), background-color .12s;
+    @media (hover: hover) and (pointer: fine) {
+      &:hover { transform: translateY(-1px) scale(1.04); }
+    }
+    &:active { transform: scale(.92); transition-duration: .065s; }
+  }
+}
+.toc-item, .reader-toc-item { transition: background-color .14s; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion="off"], [data-motion="reduced"]) .reader-overlay {
+    transition: opacity .17s var(--motion-out);
+    @starting-style { opacity: .4; }
+  }
 }
 
 /* 手机适配：窄屏下改为上下布局 */
@@ -1441,25 +1444,23 @@ export default {
   .float-buttons {
     position: sticky;
     right: auto;
-    bottom: 0;
-    width: 100%;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    align-self: flex-end;
     flex-direction: row;
-    justify-content: flex-end;
-    padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
-    background: var(--paper);
-    border-top: 1px solid var(--rule);
+    border-radius: 30px;
+    margin-bottom: env(safe-area-inset-bottom);
     z-index: 20;
   }
 
   .float-btn {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
   }
 
   .reader-guide {
     right: 0;
-    bottom: 100%;
-    width: min(360px, 100%);
+    bottom: calc(100% + 12px);
+    width: min(360px, 100vw - 2 * var(--page-gutter));
   }
 
   .reader-guide::after {
@@ -2018,5 +2019,36 @@ export default {
 .post-content :deep(img){max-width:100%;height:auto}
 .post-content :deep(pre){color:#eee}
 .post-content :deep(blockquote){border-left:3px solid var(--spot);margin:20px 0;padding:4px 20px;background:var(--wash)}
-.reader-guide,.reader-guide__close,.reader-guide__desc,.float-btn{color:var(--base)}
+.reader-guide,.reader-guide__close,.reader-guide__desc{color:var(--base)}
+.post-links { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:16px; }
+.ask,.float-btn.ai-toggle { color:var(--spot-ink,#191918); background:var(--spot); font-size:14px; font-weight:600; }
+.ask { padding:8px 14px; border:0; border-radius:9px; }
+.with-assistant { gap:clamp(22px,3vw,44px); margin-top:24px; padding-top:0; }
+.with-assistant .post-detail { padding:0; background:transparent; border:none; }
+.with-assistant :deep(.mc .capture) { position:static; transform:none; }
+.with-assistant .post-detail > h1 { font:650 clamp(24px,2.35vw,38px)/1.35 -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif; margin:18px 0 12px; }
+.with-assistant .post-meta { display:flex; gap:8px 18px; align-items:center; flex-wrap:wrap; }
+.with-assistant .post-meta p { margin:0; }
+.with-assistant .post-content :deep(.code-block) { border-color:var(--hair); }
+.with-assistant .post-content :deep(h2) { font-size:clamp(20px,1.85vw,27px); line-height:1.45; margin:30px 0 14px; }
+.with-assistant .post-content { counter-reset:part; }
+.with-assistant .post-content :deep(h2::before) { counter-increment:part; content:counter(part,decimal-leading-zero) "  "; white-space:pre; }
+.with-assistant .post-content :deep(img) { max-height:300px; object-fit:contain; }
+:global(::highlight(assistant-selection)) { background:rgba(245,189,24,.32); }
+.post-content :deep(.request-timing), .reader-post-content :deep(.request-timing) { display:none; }
+.with-assistant .post-content :deep(.request-timing) {
+  display:grid; gap:14px; padding:22px; margin:22px 0; background:var(--panel); border:1px solid var(--line);
+  border-radius:15px; font:15px/1.6 -apple-system,BlinkMacSystemFont,sans-serif;
+}
+.with-assistant :deep(.request-timing div) { display:grid; grid-template-columns:18% 1fr 64px; gap:15px; align-items:center; color:var(--ink); }
+.with-assistant :deep(.request-timing b) { position:relative; height:3px; background:var(--track); }
+.with-assistant :deep(.request-timing i) { position:absolute; height:100%; background:currentColor; color:var(--note); }
+.with-assistant :deep(.request-timing div:nth-child(even) i) { color:var(--mint); }
+.with-assistant :deep(.request-timing i::before), .with-assistant :deep(.request-timing i::after) {
+  content:''; width:11px; height:11px; border-radius:50%; background:currentColor; position:absolute; top:-4px; left:-5px;
+}
+.with-assistant :deep(.request-timing i::after) { left:auto; right:-5px; }
+@media (901px <= width < 1024px) {
+  .with-assistant.page-width, :global(.app-root:has(.with-assistant) .bar.page-width) { width:min(1320px,90%); }
+}
 </style>

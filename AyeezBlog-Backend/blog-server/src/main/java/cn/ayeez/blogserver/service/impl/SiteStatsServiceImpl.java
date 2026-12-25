@@ -35,7 +35,6 @@ public class SiteStatsServiceImpl implements SiteStatsService {
     public void trackVisit(String visitorKey, String ipAddress, String userAgent, String visitPath) {
         LocalDate statDate = LocalDate.now();
 
-        siteStatsMapper.initStatsRow();
         siteStatsMapper.increasePageViews();
         siteStatsMapper.upsertVisitor(visitorKey, ipAddress, userAgent, visitPath);
 
@@ -54,7 +53,6 @@ public class SiteStatsServiceImpl implements SiteStatsService {
      */
     @Override
     public SiteVisitStats getStats() {
-        siteStatsMapper.initStatsRow();
         SiteVisitStats stats = siteStatsMapper.getStats();
         if (stats == null) {
             return new SiteVisitStats(0L, 0L);

@@ -12,6 +12,7 @@ import {
   VideoPlay,
   Grid,
   Notebook,
+  Tickets,
 } from '@element-plus/icons-vue'
 
 export const groups = [
@@ -29,6 +30,7 @@ export const groups = [
     title: '文章与内容',
     items: [
       ['/article', '文章管理', Document],
+      ['/resume-templates', '简历模板', Tickets],
       ['/category', '分类管理', Folder],
       ['/tag', '标签管理', PriceTag],
       ['/links', '友链管理', Link],

@@ -6,6 +6,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
 import java.util.UUID;
 
 @RestController
@@ -15,10 +16,16 @@ public class MediaImageController {
     private final MediaStore store;
 
     @GetMapping("/media/images/{id}")
-    public ResponseEntity<byte[]> image(@PathVariable UUID id, @RequestParam(defaultValue="") String size) {
+    public ResponseEntity<byte[]> image(@PathVariable UUID id, @RequestParam(defaultValue="") String size,
+                                        @RequestParam(defaultValue="") String v) {
         try {
             var picture = store.image(id.toString(), "card".equals(size));
-            return ResponseEntity.ok().cacheControl(CacheControl.noCache())
+            // 旧地址允许原位替换，须重新验证；只有版本与当前原图一致的地址才长期缓存。
+            boolean versioned = (v.length() == 10 || v.length() == 64) && picture.sha().startsWith(v);
+            var cache = versioned ? CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable()
+                    : CacheControl.noCache();
+            return ResponseEntity.ok().cacheControl(cache)
+                    .eTag(picture.etag())
                     .header("X-Content-Type-Options","nosniff")
                     .contentType(MediaType.parseMediaType(picture.mime())).body(picture.data());
         } catch (IllegalArgumentException e) {

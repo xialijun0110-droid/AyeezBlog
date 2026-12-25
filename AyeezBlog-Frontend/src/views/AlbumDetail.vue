@@ -1,9 +1,9 @@
 <template>
   <div class="album-detail-page">
     <div class="album-detail-inner page-width">
-      <button class="back-btn" type="button" @click="goBack">← 返回相册列表</button>
+      <PageBack fallback="/albums" fallback-label="返回相册" />
 
-      <p v-if="isLoading" role="status">正在加载照片…</p>
+      <p v-if="isLoading" role="status"><span class="motion-busy" aria-hidden="true"></span> 正在加载照片…</p>
       <p v-else-if="failed" role="alert">相册加载失败。<button @click="loadAlbum">重试</button></p>
       <div v-else-if="album" class="album-content">
         <h1 class="album-name">{{ album.title }}</h1>
@@ -11,14 +11,14 @@
 
         <p v-if="!album.photos?.length">暂无照片</p>
         <div v-else class="photo-grid">
-          <figure v-for="(photo,index) in album.photos" :key="photo.id" class="photo-card">
+          <figure v-for="(photo,index) in album.photos" :key="photo.id" ref="cards" class="photo-card">
             <button class="thumbnail" :aria-label="'预览 ' + (photo.caption || (index+1))" @click="openPreview(index)">
               <img
-              :src="photo.imageUrl"
+              :src="mediaCardUrl(photo.imageUrl)"
               :alt="photo.caption || 'album photo'"
               loading="lazy"
               data-magnetic-cursor
-              @load="onPhotoLoad"
+              decoding="async"
               />
             </button>
             <figcaption>
@@ -51,11 +51,13 @@
 
 <script>
 import { readPublications } from '@/usePublications';
-import { coverAlbum } from '@/utils/publications';
+import { coverAlbum, mediaCardUrl } from '@/utils/publications';
 import { fetchAlbumById } from '@/api';
+import PageBack from '@/components/PageBack.vue';
 
 export default {
   name: 'AlbumDetail',
+  components: { PageBack },
   data() {
     return {
       album: null,
@@ -69,12 +71,12 @@ export default {
   },
   mounted() {
     this.loadAlbum();
-    window.addEventListener('resize', this.relayoutGrid, { passive: true });
   },
   beforeUnmount() {
-    window.removeEventListener('resize', this.relayoutGrid);
+    this.gridObserver?.disconnect();
   },
   methods: {
+    mediaCardUrl,
     async loadAlbum() {
       this.isLoading = true;
       this.failed = false;
@@ -89,11 +91,8 @@ export default {
         this.failed = true;
       } finally {
         this.isLoading = false;
-        this.$nextTick(this.relayoutGrid);
+        this.$nextTick(this.observeCards);
       }
-    },
-    goBack() {
-      this.$router.push({ name: 'Albums' });
     },
     openPreview(index) {
       this.previewIndex = index;
@@ -103,22 +102,20 @@ export default {
       const length = this.album.photos.length;
       this.previewIndex = (this.previewIndex + direction + length) % length;
     },
-    onPhotoLoad(event) {
-      const card = event && event.target ? event.target.closest('.photo-card') : null;
-      if (card) this.resizeGridItem(card);
-    },
-    relayoutGrid() {
-      const cards = document.querySelectorAll('.photo-grid .photo-card');
-      cards.forEach((card) => this.resizeGridItem(card));
-    },
-    resizeGridItem(card) {
-      const grid = document.querySelector('.photo-grid');
-      if (!grid || !card) return;
+    observeCards() {
+      this.gridObserver?.disconnect();
+      if (!this.$refs.cards?.length) return;
+      // 图片解码、标题换行和窗口变化都用浏览器批量测得的尺寸，不逐张强制布局。
       const rowGap = 12;
       const rowHeight = 8;
-      const total = card.getBoundingClientRect().height;
-      const span = Math.max(1, Math.ceil((total + rowGap) / (rowHeight + rowGap)));
-      card.style.gridRowEnd = `span ${span}`;
+      this.gridObserver = new ResizeObserver(entries => {
+        for (const { target, contentRect } of entries) {
+          const span = Math.max(1, Math.ceil((contentRect.height + rowGap) / (rowHeight + rowGap)));
+          const end = `span ${span}`;
+          if (target.style.gridRowEnd !== end) target.style.gridRowEnd = end;
+        }
+      });
+      for (const card of this.$refs.cards) this.gridObserver.observe(card);
     }
   }
 };
@@ -133,23 +130,6 @@ export default {
   display: flex;
   justify-content: center;
   min-height: calc(100vh - 68px);
-}
-
-.back-btn {
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 8px;
-  border: 1px solid var(--rule);
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
-  transition: none;
-}
-
-.back-btn:hover {
-  transform: none;
-  border-color: var(--rule);
-  box-shadow: none;
 }
 
 .album-content {
@@ -198,7 +178,7 @@ export default {
   transition: transform 0.2s ease;
 }
 
-.photo-card img:hover {
+.thumbnail:is(:hover, :focus-visible) img {
   transform: scale(0.99);
 }
 
@@ -206,6 +186,13 @@ export default {
   margin-top: 2px;
   font-size: 13px;
   color: var(--quiet);
+}
+
+.photo-card figcaption a {
+  display: block;
+  padding-block: 5px;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .empty-state {
@@ -222,6 +209,7 @@ export default {
 .viewer-controls { display:flex; gap:18px; align-items:center; font-size:14px; }
 .viewer-controls button { border:1px solid #aaa; background:transparent; color:#fff; padding:10px 14px; border-radius:24px; cursor:pointer; }
 
+.viewer-controls button:is(:hover, :focus-visible) { background: #ffffff20; border-color: #fff; }
 .image-preview-img {
   max-width: 96vw;
   max-height: 75dvh;

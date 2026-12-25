@@ -3,18 +3,14 @@
     <el-tabs v-model="activeTab">
       <el-tab-pane label="友链分类管理" name="class">
         <div class="page-toolbar">
-          <el-input
-            v-model="classKeyword"
-            placeholder="请输入分类名称"
-            clearable
-            class="toolbar-input"
-          />
-          <el-button type="primary" @click="fetchClassList">搜索</el-button>
+          <ListSearch v-if="activeTab === 'class'" v-model="classKeyword" placeholder="请输入分类名称"
+            :search="searchClasses" :busy="classLoading" @clear="searchClasses" />
           <el-button type="success" @click="openClassAddDialog">新增分类</el-button>
         </div>
 
         <div class="table-wrap">
-          <el-table :data="classList" stripe style="width: 100%;">
+          <el-table :data="classList" stripe style="width: 100%;" :aria-busy="classLoading">
+            <template #empty>{{ classLoading ? '加载中…' : classFailed ? '加载失败，请重新搜索' : '暂无友链分类' }}</template>
             <el-table-column prop="id" label="ID" width="90" />
             <el-table-column prop="className" label="分类名称" min-width="180" />
             <el-table-column prop="classDesc" label="分类描述" min-width="240" />
@@ -31,33 +27,20 @@
         </div>
       </el-tab-pane>
 
-      <el-tab-pane label="友链管理" name="link">
+      <el-tab-pane label="友链管理" name="link" lazy>
         <div class="page-toolbar">
-          <el-select
-            v-model="linkClassId"
-            clearable
-            placeholder="按分类筛选"
-            class="toolbar-select"
-          >
-            <el-option
-              v-for="item in classList"
-              :key="item.id"
-              :label="item.className"
-              :value="item.id"
-            />
-          </el-select>
-          <el-input
-            v-model="linkKeyword"
-            placeholder="请输入站点名称/链接"
-            clearable
-            class="toolbar-input"
-          />
-          <el-button type="primary" @click="fetchLinkList">搜索</el-button>
+          <ListSearch v-if="activeTab === 'link'" v-model="linkKeyword" placeholder="请输入站点名称/链接"
+            :filter="linkClassId" :search="searchLinks" :busy="linkLoading" @clear="searchLinks">
+            <el-select v-model="linkClassId" clearable placeholder="按分类筛选" aria-label="按分类筛选" class="toolbar-select">
+              <el-option v-for="item in classList" :key="item.id" :label="item.className" :value="item.id" />
+            </el-select>
+          </ListSearch>
           <el-button type="success" @click="openLinkAddDialog">新增友链</el-button>
         </div>
 
         <div class="table-wrap">
-          <el-table :data="linkList" stripe style="width: 100%;">
+          <el-table :data="linkList" stripe style="width: 100%;" :aria-busy="linkLoading">
+            <template #empty>{{ linkLoading ? '加载中…' : linkFailed ? '加载失败，请重新搜索' : '暂无友链' }}</template>
             <el-table-column prop="id" label="ID" width="90" />
             <el-table-column prop="className" label="分类" width="140" />
             <el-table-column prop="name" label="站点名称" min-width="160" />
@@ -152,6 +135,9 @@
 </template>
 
 <script>
+import { ElImage, ElInputNumber, ElOption, ElSelect, ElTabPane, ElTable, ElTableColumn, ElTabs } from 'element-plus'
+import ListSearch from '@/components/ListSearch.vue'
+import { readPageState, savePageState } from '@/utils/navigation'
 import MediaUpload from '@/components/MediaUpload.vue'
 import {
   addLink,
@@ -165,13 +151,22 @@ import {
 } from '@/api'
 
 export default {
-  components: { MediaUpload },
+  components: { ElImage, ElInputNumber, ElOption, ElSelect, ElTabPane, ElTable, ElTableColumn, ElTabs, ListSearch, MediaUpload },
   data() {
+    const saved = readPageState()
     return {
-      activeTab: 'class',
-      classKeyword: '',
-      linkKeyword: '',
-      linkClassId: null,
+      activeTab: saved.activeTab || 'class',
+      classKeyword: saved.classKeyword || '',
+      linkKeyword: saved.linkKeyword || '',
+      linkClassId: saved.linkClassId ?? null,
+      appliedClass: saved.appliedClass || '',
+      appliedLink: saved.appliedLink || {},
+      classRequest: 0,
+      linkRequest: 0,
+      classLoading: false,
+      classFailed: false,
+      linkLoading: false,
+      linkFailed: false,
       classList: [],
       linkList: [],
       classDialogVisible: false,
@@ -198,28 +193,67 @@ export default {
   },
   mounted() {
     this.fetchClassList()
-    this.fetchLinkList()
+    if (this.activeTab === 'link') this.fetchLinkList()
+  },
+  watch: {
+    activeTab(tab) {
+      if (tab === 'link' && !this.linkLoading && (!this.linkRequest || this.linkFailed)) this.fetchLinkList()
+    }
+  },
+  beforeRouteLeave(to, from) {
+    savePageState(from, {
+      activeTab: this.activeTab, classKeyword: this.classKeyword,
+      linkKeyword: this.linkKeyword, linkClassId: this.linkClassId,
+      appliedClass: this.appliedClass, appliedLink: { ...this.appliedLink }
+    })
+  },
+  beforeUnmount() {
+    this.linkRequest++
+    this.classRequest++
   },
   methods: {
+    searchClasses() {
+      this.appliedClass = this.classKeyword
+      return this.fetchClassList()
+    },
+    searchLinks() {
+      this.appliedLink = { classId: this.linkClassId || undefined, keyword: this.linkKeyword || undefined }
+      return this.fetchLinkList()
+    },
     async fetchClassList() {
+      const current = ++this.classRequest
+      this.classLoading = true
+      this.classFailed = false
       try {
-        const data = await getLinkClassList({ keyword: this.classKeyword || undefined })
+        const data = await getLinkClassList({ keyword: this.appliedClass || undefined })
+        if (current !== this.classRequest) return
         this.classList = data || []
+        return data?.length
       } catch (error) {
+        if (current !== this.classRequest) return
+        this.classFailed = true
         console.error('获取友链分类失败:', error)
         this.$message.error('获取友链分类失败')
+      } finally {
+        if (current === this.classRequest) this.classLoading = false
       }
     },
     async fetchLinkList() {
+      const current = ++this.linkRequest
+      this.linkLoading = true
+      this.linkFailed = false
       try {
-        const data = await getLinkList({
-          classId: this.linkClassId || undefined,
-          keyword: this.linkKeyword || undefined
-        })
+        const data = await getLinkList(this.appliedLink)
+        if (current !== this.linkRequest) return
         this.linkList = data || []
+        return data?.length
       } catch (error) {
+        if (current !== this.linkRequest) return
+        this.linkFailed = true
         console.error('获取友链列表失败:', error)
         this.$message.error('获取友链列表失败')
+      } finally {
+        if (current === this.linkRequest) this.linkLoading = false
       }
     },
     openClassAddDialog() {

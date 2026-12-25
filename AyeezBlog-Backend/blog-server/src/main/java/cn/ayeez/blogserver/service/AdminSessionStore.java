@@ -1,5 +1,6 @@
 package cn.ayeez.blogserver.service;
 
+import cn.ayeez.blogserver.identity.SessionTiming;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -40,18 +41,45 @@ public final class AdminSessionStore {
     public synchronized boolean matches(UUID id, String credentials) {
         try {
             Path session = file(id);
-            Instant now = Instant.now();
-            if (Files.getLastModifiedTime(session).toInstant().isBefore(now.minus(Duration.ofMinutes(15)))) {
-                Files.deleteIfExists(session);
-                return false;
-            }
-            if (!Files.readString(session).equals(fingerprint(credentials))) return false;
-            Files.setLastModifiedTime(session, FileTime.from(now));
-            return true;
+            // 文件修改时间只记录用户操作，定时查询和普通鉴权不续期。
+            return activeSince(session, Instant.now().getEpochSecond()) >= 0
+                    && Files.readString(session).equals(fingerprint(credentials));
         } catch (NoSuchFileException e) {
             return false;
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read administrator session", e);
+        }
+    }
+
+    private long activeSince(Path session, long now) throws IOException {
+        long seen = Files.getLastModifiedTime(session).toInstant().getEpochSecond();
+        if (seen + SessionTiming.ADMIN_IDLE > now) return seen;
+        Files.deleteIfExists(session);
+        return -1;
+    }
+
+    public synchronized SessionTiming activity(UUID id, long expires, SessionTiming.Activity activity) {
+        try {
+            Path session = file(id);
+            long now = Instant.now().getEpochSecond();
+            if (now >= expires) return null;
+            // 和吊销串行，写入前重新检查，防止延迟的上报恢复过期会话。
+            long seen = activeSince(session, now);
+            if (seen < 0) return null;
+            String key = fingerprint(id.toString()).substring(0, 20);
+            if (activity != null) {
+                activity.validate(key);
+                long reported = now - activity.age();
+                if (reported > seen) {
+                    seen = reported;
+                    Files.setLastModifiedTime(session, FileTime.from(Instant.ofEpochSecond(seen)));
+                }
+            }
+            return new SessionTiming(key, now, seen + SessionTiming.ADMIN_IDLE, expires);
+        } catch (NoSuchFileException e) {
+            return null;
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot update administrator activity", e);
         }
     }
 

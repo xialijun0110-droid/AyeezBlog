@@ -2,12 +2,12 @@
   <div class="about-anime-page page-card">
     <div class="page-toolbar">
       <el-button native-type="button" @click="goCardsView">卡片视图排序</el-button>
-      <el-button type="primary" native-type="button" @click="onRefreshClick">刷新</el-button>
-      <el-button type="success" native-type="button" @click="openAddDialog">新增追番项</el-button>
+      <el-button type="primary" native-type="button" :loading="loading" :disabled="busy" @click="onRefreshClick">刷新</el-button>
+      <el-button type="success" native-type="button" :disabled="busy" @click="openAddDialog">新增追番项</el-button>
       <el-button
         type="warning"
         native-type="button"
-        :disabled="!sortDirty || savingOrder"
+        :disabled="!sortDirty || busy"
         :loading="savingOrder"
         @click="saveOrder"
       >
@@ -20,11 +20,14 @@
 
     <div class="table-wrap">
       <el-table v-loading="loading" :data="list" row-key="id" stripe style="width: 100%;">
+        <template #empty>{{ loading ? '加载中…' : loadFailed ? '加载失败，请刷新重试' : '暂无追番项' }}</template>
         <el-table-column label="预览" width="100">
           <template #default="scope">
             <el-image
               v-if="scope.row.imageUrl"
-              :src="scope.row.imageUrl"
+              :src="mediaCardUrl(scope.row.imageUrl)"
+              loading="lazy"
+              decoding="async"
               fit="cover"
               style="width: 56px; height: 78px; border-radius: 6px;"
               :preview-src-list="[scope.row.imageUrl]"
@@ -44,7 +47,7 @@
             <el-button
               native-type="button"
               size="small"
-              :disabled="scope.$index === 0"
+              :disabled="busy || scope.$index === 0"
               @click.stop.prevent="moveUp(scope.$index)"
             >
               上移
@@ -52,7 +55,7 @@
             <el-button
               native-type="button"
               size="small"
-              :disabled="scope.$index === list.length - 1"
+              :disabled="busy || scope.$index === list.length - 1"
               @click.stop.prevent="moveDown(scope.$index)"
             >
               下移
@@ -62,10 +65,10 @@
         <el-table-column label="操作" width="160">
           <template #default="scope">
             <div class="row-actions">
-              <el-button native-type="button" size="small" type="primary" @click.stop="openEditDialog(scope.row)">
+              <el-button native-type="button" size="small" type="primary" :disabled="busy" @click.stop="openEditDialog(scope.row)">
                 编辑
               </el-button>
-              <el-button native-type="button" size="small" type="danger" @click.stop="removeRow(scope.row)">
+              <el-button native-type="button" size="small" type="danger" :disabled="busy" @click.stop="removeRow(scope.row)">
                 删除
               </el-button>
             </div>
@@ -99,27 +102,20 @@
 </template>
 
 <script>
+import { ElImage, ElTable, ElTableColumn } from 'element-plus'
 import MediaUpload from '@/components/MediaUpload.vue'
-import {
-  addAboutAnime,
-  deleteAboutAnime,
-  getAboutAnimeList,
-  reorderAboutAnime,
-  updateAboutAnime
-} from '@/api'
+import { mediaCardUrl } from '@/utils/mediaCardUrl'
+import { useAnimeOrder } from './animeOrder'
+import { addAboutAnime, deleteAboutAnime, updateAboutAnime } from '@/api'
 
 export default {
-  components: { MediaUpload },
+  components: { ElImage, ElTable, ElTableColumn, MediaUpload },
   name: 'AboutAnime',
+  setup: useAnimeOrder,
   data() {
     return {
-      loading: false,
-      savingOrder: false,
-      sortDirty: false,
-      list: [],
       dialogVisible: false,
       isEdit: false,
-      submitting: false,
       form: {
         id: null,
         imageUrl: '',
@@ -128,52 +124,10 @@ export default {
       }
     }
   },
-  mounted() {
-    this.fetchList()
-  },
   methods: {
+    mediaCardUrl,
     goCardsView() {
       this.$router.push('/about-anime/cards')
-    },
-    async fetchList() {
-      this.loading = true
-      try {
-        this.list = await getAboutAnimeList()
-        this.sortDirty = false
-      } catch (e) {
-        console.error(e)
-        this.$message.error('加载追番列表失败')
-      } finally {
-        this.loading = false
-      }
-    },
-    onRefreshClick() {
-      if (this.sortDirty) {
-        this.$confirm('当前有未保存的排序调整，刷新将丢失，是否继续？', '提示', {
-          type: 'warning'
-        })
-          .then(() => this.fetchList())
-          .catch(() => {})
-      } else {
-        this.fetchList()
-      }
-    },
-    async saveOrder() {
-      if (!this.sortDirty || !this.list.length) return
-      this.savingOrder = true
-      try {
-        const ids = this.list.map((x) => x.id)
-        await reorderAboutAnime({ ids })
-        this.sortDirty = false
-        this.$message.success('排序已保存')
-        // 本地顺序已与库一致，不再请求 list，避免整表重载像「每次操作都在刷新」
-      } catch (e) {
-        console.error(e)
-        this.$message.error(e.message || '保存排序失败')
-        await this.fetchList()
-      } finally {
-        this.savingOrder = false
-      }
     },
     openAddDialog() {
       this.isEdit = false
@@ -196,6 +150,7 @@ export default {
       this.dialogVisible = true
     },
     async submitForm() {
+      if (this.busy) return
       if (!this.form.imageUrl || !String(this.form.imageUrl).trim()) {
         this.$message.warning('请填写图片 URL')
         return
@@ -219,7 +174,7 @@ export default {
           this.$message.success('新增成功')
         }
         this.dialogVisible = false
-        await this.fetchList()
+        return this.fetchList(true)
       } catch (e) {
         console.error(e)
         this.$message.error(this.isEdit ? '更新失败' : '新增失败')
@@ -227,34 +182,37 @@ export default {
         this.submitting = false
       }
     },
-    removeRow(row) {
-      this.$confirm(`确定删除该追番项吗？`, '提示', {
+    async removeRow(row) {
+      const confirmed = await this.$confirm('确定删除该追番项吗？', '提示', {
         type: 'warning'
-      })
-        .then(async () => {
-          await deleteAboutAnime({ id: row.id })
-          this.$message.success('删除成功')
-          await this.fetchList()
-        })
-        .catch(() => {})
+      }).then(() => true, () => false)
+      if (!confirmed || this.busy) return
+      this.submitting = true
+      try {
+        await deleteAboutAnime({ id: row.id })
+        this.$message.success('删除成功')
+        return this.fetchList(true)
+      } catch (error) {
+        this.$message.error(error.message || '删除失败')
+      } finally {
+        this.submitting = false
+      }
     },
     moveUp(index) {
-      if (index <= 0) return
+      if (this.busy || index <= 0) return
       const copy = [...this.list]
       const t = copy[index - 1]
       copy[index - 1] = copy[index]
       copy[index] = t
       this.list = copy
-      this.sortDirty = true
     },
     moveDown(index) {
-      if (index >= this.list.length - 1) return
+      if (this.busy || index >= this.list.length - 1) return
       const copy = [...this.list]
       const t = copy[index + 1]
       copy[index + 1] = copy[index]
       copy[index] = t
       this.list = copy
-      this.sortDirty = true
     }
   }
 }

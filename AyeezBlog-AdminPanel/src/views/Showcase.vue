@@ -1,41 +1,90 @@
 <script setup>
 import MediaUpload from '@/components/MediaUpload.vue'
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
+import resumeLogo from '@resume/../assets/imgs/resume-logo.png'
+import { computed, onMounted, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElInputTag, ElMessage, ElMessageBox, ElOption, ElSelect, ElSelectV2, ElTabPane, ElTabs } from 'element-plus'
 import request from '@/utils/request'
-import { getCategoryList, getTagList } from '@/api'
-import { lists, moveRow, validateShowcase } from '@/utils/showcase'
+import { getCategoryList, getTagList, getPostList } from '@/api'
+import { lists, moveRow, retrospectiveLimit, validateShowcase } from '@/utils/showcase'
+import { readPageState, savePageState } from '@/utils/navigation'
 
 const tabs = {
   filters: ['首页与主题', '/'], cards: ['项目展示', '/projects'], libraries: ['开源清单', '/open-source'],
-  support: ['支持作者', '/support-me'], reading: ['阅读与相册', '/albums'],
+  columns: ['技术专栏', '/columns'], support: ['支持作者', '/support-me'], reading: ['阅读与相册', '/albums'],
 }
 const icons = { rocket:'火箭', compass:'指南针', bezier:'钢笔', image:'照片', 'coffee-cup':'咖啡',
-  lamp:'台灯', hourglass:'沙漏', battery:'电池', game:'手柄', weather:'天气' }
+  lamp:'台灯', hourglass:'沙漏', battery:'电池', game:'手柄', weather:'天气', resume:'简历小黑猫' }
 const topicFields = { writingTopic:'技术笔记', journalTopic:'生活随笔', projectTopic:'项目手记' }
 const switches = {
   filters: { wall:'技术栈和留言滚动区', trail:'鼠标图标拖尾', guestPreview:'本地未接入评论时显示示例留言' },
   libraries: { github:'展示 GitHub 公开原创仓库' },
   reading: { gallery:'自动汇集文章封面到相册', adjacent:'文章底部上一篇和下一篇',
-    sharing:'文章与支持页复制链接', authorWork:'关于与简历页的写作主题和近期作品', print:'简历打印与保存 PDF 按钮' },
+    sharing:'文章、项目与支持页复制链接', authorWork:'关于页的写作主题与近期文章、个人简历的技术文章' },
 }
 const blog = import.meta.env.DEV ? location.protocol + '//' + location.hostname + ':45173' : ''
-const initial = useRoute().query.tab
-const tab = ref(Object.hasOwn(tabs, initial) ? initial : 'filters')
+const route = useRoute()
+function currentTab() {
+  const name = readPageState().tab ?? route.query.tab
+  return typeof name === 'string' && Object.hasOwn(tabs, name) ? name : 'filters'
+}
+const tab = ref(currentTab())
+watch(() => route.query.tab, () => { tab.value = currentTab() })
 const endpoint = '/admin/studio/showcase'
 const form = ref(null)
 const original = ref('')
 const busy = ref(false)
 const issue = ref('')
-const topics = ref([])
+const topics = ref(null)
+let topicsLoading = false
 const topicError = ref(false)
 const list = computed(() => lists[tab.value])
+const published = shallowRef([])
+let articlesLoaded = false
+const articleError = ref('')
+const articleLoading = ref(false)
+let disposed = false
+const articleNames = computed(() => new Map(published.value.map(post => [post.value, post.label])))
+async function loadArticles() {
+  if (articlesLoaded || articleLoading.value) return
+  articleLoading.value = true
+  articleError.value = ''
+  const rows = []
+  try {
+    for (let page = 1; ; page++) {
+      const result = await getPostList({ page, pageSize: 50, orderBy: 'create_time', orderType: 'desc' })
+      if (disposed) return
+      for (const { id, title, editing } of result.rows) {
+        if (![true, 1, '1'].includes(editing)) rows.push({ value: id, label: title })
+      }
+      if (!result.rows.length || page * (result.pageSize || 50) >= result.total) break
+    }
+    published.value = rows
+    articlesLoaded = true
+  } catch { articleError.value = '文章列表加载失败' }
+  finally { articleLoading.value = false }
+}
+
+// 插入、移除和排序时，展开的编辑区和上传控件应跟着原条目移动。
+const rowKeys = new WeakMap()
+const openedEditors = reactive(new WeakSet())
+function rowKey(item) {
+  if (!rowKeys.has(item)) rowKeys.set(item, Symbol())
+  return rowKeys.get(item)
+}
+
 function addRow() {
-  form.value[tab.value].unshift(structuredClone(list.value.blank))
+  const row = structuredClone(list.value.blank)
+  if (tab.value === 'cards') {
+    row.detail = emptyDetail()
+    // 新卡片独立分配链接，复用旧名称和地址时也不会占用原项目链接。
+    row.projectKey = crypto.randomUUID?.()
+  }
+  form.value[tab.value].unshift(row)
 }
 const channels = { wechat: '微信支付', alipay: '支付宝' }
 const codes = ref(null)
+let codesLoading = false
 const codeError = ref('')
 const drafts = ref({})
 const contentDirty = computed(() => !!form.value && original.value !== JSON.stringify(form.value))
@@ -43,13 +92,26 @@ const codesDirty = computed(() => Object.keys(channels).some(id =>
   drafts.value[id]?.file || drafts.value[id]?.enabled !== Boolean(codes.value?.[id]?.enabled)
 ) && !!codes.value)
 const dirty = computed(() => contentDirty.value || codesDirty.value)
+const coverUploads = ref([])
+const screenshotUploads = ref([])
+const supportUpload = ref(null)
+const uploading = computed(() => supportUpload.value?.busy || coverUploads.value.some(item => item.busy)
+  || screenshotUploads.value.some(item => item.busy))
+function canSwitchTab() {
+  if (!uploading.value) return true
+  ElMessage.warning('图片正在上传，请完成后再切换')
+  return false
+}
 
 function releasePreviews() {
   for (const item of Object.values(drafts.value)) {
     if (item.file) URL.revokeObjectURL(item.image)
   }
 }
-onBeforeUnmount(releasePreviews)
+onBeforeUnmount(() => {
+  disposed = true
+  releasePreviews()
+})
 
 function resetCodes(value) {
   releasePreviews()
@@ -59,9 +121,12 @@ function resetCodes(value) {
   }]))
 }
 async function loadCodes() {
+  if (codes.value || codesLoading) return
+  codesLoading = true
   codeError.value = ''
   try { resetCodes(await request.get('/admin/studio/support-codes')) }
   catch (e) { codeError.value = e.message || '收款码读取失败' }
+  finally { codesLoading = false }
 }
 function chooseImage(id, event) {
   const file = event.target.files[0]
@@ -86,9 +151,16 @@ async function saveCodes() {
   }
   const result = await request.post(endpoint, data)
   resetCodes(result)
-  accept(form.value)
+  // 联合保存仅返回收款码。浏览器不支持 randomUUID 时需回读后端补齐的标识。
+  const needsKeys = contentDirty.value && form.value.cards.some(item => !item.projectKey)
+  accept(needsKeys ? await request.get(endpoint) : form.value)
 }
+const emptyDetail = () => ({ overview:'', architecture:'', retrospective:'', changes:'', status:'', screenshots:[] })
 function accept(value) {
+  value.columns ??= []
+  for (const item of value.cards) {
+    item.detail = { ...emptyDetail(), ...item.detail }
+  }
   form.value = value
   original.value = JSON.stringify(value)
 }
@@ -100,14 +172,17 @@ async function load() {
   finally { busy.value = false }
 }
 async function loadTopics() {
+  if (topics.value || topicsLoading) return
+  topicsLoading = true
   topicError.value = false
   try {
     const results = await Promise.all([getCategoryList(), getTagList()])
     topics.value = [...new Set(results.flat().map(x => x.name).filter(Boolean))]
   } catch { topicError.value = true }
+  finally { topicsLoading = false }
 }
 async function save() {
-  if (!dirty.value || busy.value) return
+  if (!dirty.value || busy.value || uploading.value) return
   const invalid = validateShowcase(form.value)
   if (invalid) {
     tab.value = invalid[0]
@@ -120,7 +195,7 @@ async function save() {
   try {
     if (codesDirty.value) await saveCodes()
     else accept(await request.put(endpoint, form.value))
-    ElMessage.success('前台内容已保存，刷新博客即可查看')
+    ElMessage.success('前台内容已保存，刷新前台即可查看')
   } catch (error) {
     if (codesDirty.value) tab.value = 'support'
     issue.value = error.response?.data?.message || error.message || '保存失败'
@@ -134,23 +209,34 @@ function discard() {
 }
 async function confirmLeave() {
   if (busy.value) return !dirty.value
-  if (!dirty.value) return true
-  return ElMessageBox.confirm('前台内容尚未保存，离开会丢失本次改动。', '离开页面',
+  if (!dirty.value && !uploading.value) return true
+  const message = uploading.value ? '图片正在上传，离开将丢失上传结果和未保存的修改。' : '前台内容尚未保存，离开会丢失本次改动。'
+  return ElMessageBox.confirm(message, '离开页面',
     { confirmButtonText:'放弃并离开', cancelButtonText:'继续编辑' }).then(() => true, () => false)
 }
-onBeforeRouteLeave(confirmLeave)
-onMounted(() => { load(); loadTopics(); loadCodes() })
+onBeforeRouteLeave((to, from) => {
+  if (to.name === 'Login') return true
+  savePageState(from, { tab: tab.value })
+  return confirmLeave()
+})
+onMounted(load)
+watch(tab, value => {
+  if (value === 'filters') loadTopics()
+  if (value === 'columns') loadArticles()
+  if (value === 'support') loadCodes()
+}, { immediate: true })
 </script>
 
 <template>
-  <section class="page-card showcase" v-loading="busy">
+  <section class="page-card showcase" v-loading="busy && !!form">
     <header>
       <div><span class="edition">PUBLISHING</span><h1>前台内容</h1></div>
       <a class="visit" :href="blog + tabs[tab][1]" target="_blank" rel="noopener">查看前台 ↗</a>
     </header>
-    <el-tabs v-model="tab">
+    <el-tabs v-model="tab" :before-leave="canSwitchTab">
       <el-tab-pane v-for="([name],id) in tabs" :key="id" :label="name" :name="id" />
     </el-tabs>
+    <p v-if="busy && !form" role="status">正在读取…</p>
     <p v-if="issue" role="alert">{{ issue }} <el-button v-if="!form" text @click="load">重新加载</el-button></p>
     <el-form v-if="form" label-position="top" @submit.prevent>
       <el-checkbox-group v-if="switches[tab]" v-model="form.sections" class="toggles">
@@ -177,20 +263,24 @@ onMounted(() => { load(); loadTopics(); loadCodes() })
       <template v-if="tab === 'libraries'">
         <p>通过「项目展示」勾选的卡片将单独显示在「精选项目」，不计入 GitHub 统计。下方维护搭建本站用到的开源项目。个人仓库由 <router-link to="/studio">站点配置中心</router-link> 的 GitHub 账号自动同步。</p>
       </template>
+      <template v-if="tab === 'columns'">
+        <p>未创建专栏时，自动按发布时间收录「{{ form.writingTopic }}」主题文章。创建后按下方目录显示，草稿、已下线文章和空专栏会自动隐藏。</p>
+        <p v-if="articleError" role="alert">{{ articleError }} <el-button link @click="loadArticles">重试</el-button></p>
+      </template>
       <template v-if="list">
         <div class="title">
           <h2>{{ list.title }} <small>{{ form[tab].length }} / {{ list.max }}</small></h2>
           <el-button :disabled="form[tab].length >= list.max" @click="addRow">＋ 新增{{ list.title }}</el-button>
         </div>
         <p v-if="!form[tab].length">尚未添加{{ list.title }}。</p>
-        <article v-for="(item,i) in form[tab]" :key="tab + i">
+        <article v-for="(item,i) in form[tab]" :key="rowKey(item)">
           <div class="tools">
             <small>{{ String(i+1).padStart(2,'0') }}</small>
             <el-switch v-if="tab !== 'filters'" v-model="item.visible" active-text="展示" />
             <div class="order">
               <el-button link :disabled="!i" @click="moveRow(form[tab],i,-1)">上移</el-button>
               <el-button link :disabled="i===form[tab].length-1" @click="moveRow(form[tab],i,1)">下移</el-button>
-              <el-button link type="danger" @click="form[tab].splice(i,1)">移除</el-button>
+              <el-button link type="danger" :disabled="uploading" @click="form[tab].splice(i,1)">移除</el-button>
             </div>
           </div>
           <div class="fields" v-if="tab === 'filters'">
@@ -199,6 +289,23 @@ onMounted(() => { load(); loadTopics(); loadCodes() })
               <el-option v-for="t in topics" :value="t" :key="t" />
             </el-select>
           </div>
+          <template v-else-if="tab === 'columns'">
+            <div class="fields">
+              <el-input v-model="item.name" maxlength="60" aria-label="专栏名称" placeholder="专栏名称" />
+              <el-input v-model="item.slug" maxlength="48" aria-label="专栏标识" placeholder="固定标识，如 spring-boot，发布后请勿修改" />
+            </div>
+            <el-input v-model="item.description" maxlength="240" placeholder="专栏简介" aria-label="专栏简介" />
+            <el-select-v2 v-model="item.posts" multiple filterable collapse-tags :loading="articleLoading"
+              :options="published" :multiple-limit="100" placeholder="搜索并选择已发布文章" aria-label="章节文章" />
+            <div class="tools" v-for="(post,j) in item.posts" :key="post">
+              <span>{{ j+1 }}. {{ articleNames.get(post) || post }}</span>
+              <div class="order">
+                <el-button link :disabled="!j" @click="moveRow(item.posts,j,-1)">上移</el-button>
+                <el-button link :disabled="j===item.posts.length-1" @click="moveRow(item.posts,j,1)">下移</el-button>
+                <el-button link type="danger" @click="item.posts.splice(j,1)">移除</el-button>
+              </div>
+            </div>
+          </template>
           <template v-else>
             <div class="fields">
               <el-input aria-label="项目名称" v-model="item.name" maxlength="60" placeholder="项目名称" />
@@ -207,14 +314,19 @@ onMounted(() => { load(); loadTopics(); loadCodes() })
             </div>
             <div :class="{fields:tab==='cards'}">
               <el-select v-if="tab==='cards'" v-model="item.icon" aria-label="项目图标">
-                <template #prefix><img :src="blog + '/trail/design/' + item.icon + '.png'" alt=""></template>
+                <template #prefix><img :src="item.icon === 'resume' ? resumeLogo : blog + '/trail/design/' + item.icon + '.png'" alt=""></template>
                 <el-option v-for="(name,key) in icons" :value="key" :label="name" :key="key" />
               </el-select>
               <el-input aria-label="项目简介" v-model="item.description" maxlength="240" placeholder="一句话介绍项目" />
             </div>
             <template v-if="tab === 'cards'">
+              <div v-if="item.icon === 'resume' || item.action != null || item.tags" class="fields">
+                <el-input v-model="item.action" maxlength="4" aria-label="按钮文案" placeholder="按钮文案，最多 4 字" />
+                <el-input-tag v-model="item.tags" :max="8" :maxlength="24" save-on-blur
+                  aria-label="功能标签" placeholder="输入功能标签后按回车，最多 8 个" />
+              </div>
               <div class="fields">
-                <MediaUpload folder="site" label="上传项目封面" @uploaded="item.cover = $event" />
+                <MediaUpload ref="coverUploads" folder="site" label="上传项目封面" @uploaded="item.cover = $event" />
                 <el-input v-model="item.cover" clearable maxlength="500" aria-label="项目封面" placeholder="HTTPS 封面地址，留空使用原动效或图标" />
               </div>
               <div class="fields">
@@ -222,6 +334,24 @@ onMounted(() => { load(); loadTopics(); loadCodes() })
                 <el-input-tag v-model="item.techStack" :max="8" :maxlength="24" save-on-blur
                   aria-label="技术栈" placeholder="输入技术栈后按回车，最多 8 个" />
               </div>
+              <details class="editor" @toggle="$event.currentTarget.open && openedEditors.add(item)">
+                <summary>项目详情与截图</summary>
+                <template v-if="openedEditors.has(item)">
+                  <el-input v-model="item.detail.status" maxlength="16" placeholder="维护状态（可选）" aria-label="维护状态" />
+                  <el-input v-model="item.detail.overview" type="textarea" :rows="3" maxlength="2000" placeholder="关于项目，留空沿用简介" aria-label="关于项目" />
+                  <el-input v-model="item.detail.architecture" type="textarea" :rows="3" maxlength="4000" placeholder="技术架构" aria-label="技术架构" />
+                  <p class="review-guide">项目复盘（可选，留空不展示）</p>
+                  <el-input v-model="item.detail.retrospective" type="textarea" :rows="5" :maxlength="retrospectiveLimit"
+                    show-word-limit aria-label="项目复盘" placeholder="项目背景是什么？你负责哪部分？为什么选择这套技术方案？用什么数据或实例验证了结果？回头看，哪些地方可以改进？" />
+                  <el-input v-model="item.detail.changes" type="textarea" :rows="3" maxlength="4000" placeholder="更新日志，本站项目留空使用站点日志" aria-label="更新日志" />
+                  <MediaUpload v-if="item.detail.screenshots.length < 6" ref="screenshotUploads" folder="site" label="添加展示截图"
+                    @uploaded="src => { if (!item.detail.screenshots.includes(src)) item.detail.screenshots.push(src) }" />
+                  <div v-for="(src,j) in item.detail.screenshots" :key="src" class="tools">
+                    <img :src="src" alt="项目截图" width="100" loading="lazy" decoding="async" />
+                    <el-button link type="danger" @click="item.detail.screenshots.splice(j,1)">移除</el-button>
+                  </div>
+                </template>
+              </details>
             </template>
           </template>
         </article>
@@ -255,7 +385,7 @@ onMounted(() => { load(); loadTopics(); loadCodes() })
           </article>
         </div>
         <p v-else>正在读取收款码…</p>
-        <el-form-item label="支持图片或二维码（可选）"><MediaUpload folder="site" @uploaded="form.supportImage = $event" />
+        <el-form-item label="支持图片或二维码（可选）"><MediaUpload ref="supportUpload" folder="site" @uploaded="form.supportImage = $event" />
           <el-input v-model="form.supportImage" maxlength="500" placeholder="https://…" /></el-form-item>
         <p>此图片单独展示，不受上方开关控制。图片和链接保存后对访客公开。请勿填写私有地址、密钥或临时授权链接。此页只展示信息，不处理支付。</p>
       </template>
@@ -266,14 +396,19 @@ onMounted(() => { load(); loadTopics(); loadCodes() })
       </template>
       <footer>
         <span>{{ dirty ? '有未保存的更改' : '已与后台同步' }}</span>
-        <el-button :disabled="!dirty" @click="discard">撤销更改</el-button>
-        <el-button type="primary" :disabled="!dirty" @click="save">保存全部设置</el-button>
+        <el-button :disabled="!dirty || uploading" @click="discard">撤销更改</el-button>
+        <el-button type="primary" :disabled="!dirty || uploading" @click="save">保存全部设置</el-button>
       </footer>
     </el-form>
   </section>
 </template>
 
 <style scoped>
+.editor img{width:120px;height:64px;object-fit:cover;border-radius:5px}
+.editor summary{cursor:pointer;font-weight:600}
+.editor > *{margin-top:10px}
+.review-guide{margin-bottom:0}
+.tools > span{overflow-wrap:anywhere}
 .showcase{max-width:1000px;margin:auto;padding:clamp(14px,3vw,34px);color:var(--ink);min-width:0}
 header,.title,.tools,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 header{margin-bottom:20px}

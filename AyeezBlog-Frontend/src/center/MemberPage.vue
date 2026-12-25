@@ -2,9 +2,12 @@
 import { watch, ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { marks } from '@/assets/portfolioMarks'
+import PageBack from '@/components/PageBack.vue'
 import { center, article, member, useAction } from './member'
+import { home, isPublicId, publicName } from './publicMember'
 import Avatar from './Avatar.vue'
-const name = useRoute().params.name
+const route = useRoute()
+const publicId = computed(() => route.params.name)
 const person = ref()
 const { busy, run, error, status } = useAction()
 const links = { website: '个人网站', github: 'GitHub', gitee: 'Gitee', juejin: '掘金', bilibili: '哔哩哔哩' }
@@ -21,11 +24,16 @@ let request = 0
 const loading = ref(false)
 async function load() {
   const current = ++request
+  const id = publicId.value
+  if (person.value?.publicId !== id) person.value = null
   loading.value = true
-  error.value = ''
+  status.value = error.value = ''
   try {
-    const data = await center('u/' + encodeURIComponent(name))
-    if (current === request) person.value = data
+    if (!isPublicId(id)) throw new Error('主页未公开')
+    const data = await center('u/' + id)
+    if (current !== request) return
+    if (data?.publicId !== id) throw new Error('主页未公开')
+    person.value = data
   } catch (e) {
     if (current !== request) return
     person.value = null
@@ -34,24 +42,27 @@ async function load() {
     if (current === request) loading.value = false
   }
 }
-watch(() => {
+watch([publicId, () => {
   const user = member.value
-  if (user?.username?.toLowerCase() !== name.toLowerCase()) return null
+  if (!user || user.publicId !== publicId.value) return null
   return [user.nickname, user.avatar, user.cover, user.details, user.prefs.public, user.prefs.social,
     user.prefs.favorites, user.prefs.online, user.prefs.follow]
-}, load, { immediate: true })
+}], load, { immediate: true })
 function follow() {
+  const target = person.value
   run(async () => {
-    await center('follow', { name, on: person.value.following ? '0' : '1' })
-    person.value.following = !person.value.following
+    await center('follow', { name: target.publicId, on: target.following ? '0' : '1' })
+    target.following = !target.following
   })
 }
 function copy() {
-  run(() => navigator.clipboard.writeText(location.href), '主页链接已复制')
+  const link = new URL(home(person.value.publicId), location.origin)
+  run(() => navigator.clipboard.writeText(link.href), '主页链接已复制')
 }
 </script>
 <template>
   <div class="mc homepage page-width">
+    <PageBack />
     <p v-if="error" role="alert">{{ error }} <button @click="load">重试</button></p>
     <article v-if="person" class="panel">
       <img v-if="person.cover" class="backdrop" :src="person.cover" alt="" />
@@ -60,8 +71,8 @@ function copy() {
           >MEMBER / {{ String(person.joined || '').slice(0, 10) }}</small
         >
       </div>
-      <h1>{{ person.nickname || person.username }}</h1>
-      <small>@{{ person.username }} {{ Number(person.online) ? ' · 在线' : '' }}</small>
+      <h1>{{ publicName(person.nickname) }}</h1>
+      <small v-if="Number(person.online)">在线</small>
       <p>{{ [person.details.job, person.details.location].filter(Boolean).join(' · ') }}</p>
       <p>{{ person.details.bio }}</p>
       <div class="actions">
@@ -107,7 +118,7 @@ function copy() {
 </template>
 <style scoped>
 .homepage {
-  margin-block: clamp(20px, 5vw, 50px);
+  margin-block: 12px clamp(20px, 5vw, 50px);
 }
 .backdrop {
   aspect-ratio: 3;

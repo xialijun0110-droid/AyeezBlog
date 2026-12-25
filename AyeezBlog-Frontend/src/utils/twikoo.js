@@ -5,8 +5,6 @@
 
 import { site } from '../studio.js'
 
-let _twikooApiCache = null;
-
 function pickTwikooApi(mod) {
   if (!mod || typeof mod !== 'object') return null;
   const candidates = [mod, mod.default, mod.twikoo, mod.default?.default];
@@ -20,29 +18,9 @@ function pickTwikooApi(mod) {
  * @returns {Promise<{ init: Function }>}
  */
 export async function loadTwikoo() {
-  if (_twikooApiCache) return _twikooApiCache;
-
-  const tryImports = [
-    () => import('twikoo'),
-    () => import('twikoo/dist/twikoo.all.min.js')
-  ];
-
-  let lastErr = null;
-  for (const load of tryImports) {
-    try {
-      const mod = await load();
-      const api = pickTwikooApi(mod);
-      if (api) {
-        _twikooApiCache = api;
-        return api;
-      }
-    } catch (e) {
-      lastErr = e;
-    }
-  }
-  throw new Error(
-    `Twikoo 模块无效：缺少 init${lastErr ? `（${lastErr.message || lastErr}）` : ''}`
-  );
+  const api = pickTwikooApi(await import('twikoo-client'));
+  if (!api) throw new Error('Twikoo 模块无效：缺少 init');
+  return api;
 }
 
 export function getTwikooEnvId() {

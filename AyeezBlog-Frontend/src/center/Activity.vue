@@ -96,7 +96,7 @@ const badges = computed(() => ({
         </div>
         <details v-if="reading.length">
           <summary>阅读时间轴</summary>
-          <div class="reading-days">
+          <div class="reading-days" data-lenis-prevent>
             <div v-for="day in reading" :key="day.dateKey" class="line">
               <time>{{ day.dateKey }}</time>
               <span>{{ Math.ceil(day.amount / 60) }} 分钟</span>

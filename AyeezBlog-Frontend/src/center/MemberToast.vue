@@ -12,11 +12,13 @@ watch(status, (text, _, onCleanup) => {
   <Teleport to="body">
     <Transition name="profile-message">
       <div v-if="status" role="status" class="profile-success">
-        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-          <circle cx="10" cy="10" r="10" fill="var(--spot)" />
-          <path d="m5.5 10 3 3 6-6" fill="none" stroke="var(--spot-ink, #191918)" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
+        <slot name="icon">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="10" cy="10" r="10" fill="var(--spot)" />
+            <path d="m5.5 10 3 3 6-6" pathLength="1" fill="none" stroke="var(--spot-ink, #191918)" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </slot>
         {{ status }}
       </div>
     </Transition>
@@ -44,9 +46,18 @@ watch(status, (text, _, onCleanup) => {
   pointer-events: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .profile-message-enter-active,
-  .profile-message-leave-active { transition: opacity .18s, translate .18s; }
-  .profile-message-enter-from,
-  .profile-message-leave-to { opacity: 0; translate: 0 -8px; }
+  html:not([data-motion="off"], [data-motion="reduced"]) .profile-message-enter-active {
+    transition: opacity .16s, translate .24s var(--motion-pop, ease-out);
+  }
+  html:not([data-motion="off"], [data-motion="reduced"]) .profile-message-leave-active {
+    transition: opacity .14s, translate .14s ease-in;
+  }
+  html:not([data-motion="off"], [data-motion="reduced"]) .profile-message-enter-active path {
+    stroke-dasharray: 1;
+    animation: draw-check .16s .06s ease-out backwards;
+  }
+  html:not([data-motion="off"], [data-motion="reduced"]) .profile-message-enter-from { opacity: 0; translate: 0 -10px; }
+  html:not([data-motion="off"], [data-motion="reduced"]) .profile-message-leave-to { opacity: 0; translate: 0 -5px; }
 }
+@keyframes draw-check { from { stroke-dashoffset: 1; } }
 </style>

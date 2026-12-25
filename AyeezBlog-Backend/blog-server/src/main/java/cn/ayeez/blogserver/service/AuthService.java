@@ -2,6 +2,7 @@ package cn.ayeez.blogserver.service;
 
 import cn.ayeez.blogpojo.bo.Auth;
 import cn.ayeez.blogpojo.dto.response.LoginInfo;
+import cn.ayeez.blogserver.identity.SessionTiming;
 
 public interface AuthService {
 
@@ -15,6 +16,8 @@ public interface AuthService {
     LoginInfo login(Auth auth);
 
     boolean hasActiveSession(String token);
+
+    SessionTiming activity(String token, SessionTiming.Activity activity);
 
     /**
      * 管理员登出：吊销当前 JWT。

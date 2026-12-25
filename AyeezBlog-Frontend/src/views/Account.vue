@@ -1,11 +1,13 @@
 <script setup>
 import './accountGlass.css'
 import { site } from '../studio'
+import { isResumeReturn } from '../resume/navigation'
 import { mountGalaxy } from '../../../AyeezBlog-AuthUI/galaxy.js'
 import { createAccountGalaxy } from './accountGalaxy'
 import { passkey } from '../../../AyeezBlog-AuthUI/passkey.js'
-import { member, latestEvent, clearMember } from '../center/member'
+import { member, latestEvent, clearMember, loadAuthOptions } from '../center/member'
 import { deviceLabel, eventLabel, eventTime, methodLabel } from '../center/accountEvents'
+import PageBack from '@/components/PageBack.vue'
 import CountedInput from '../center/CountedInput.vue'
 import MemberCenter from '../center/MemberCenter.vue'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
@@ -18,10 +20,11 @@ import AuthCaptcha from '../../../AyeezBlog-AuthUI/AuthCaptcha.vue'
 import AuthChallenge from '../../../AyeezBlog-AuthUI/AuthChallenge.vue'
 import FactorSetup from '../../../AyeezBlog-AuthUI/FactorSetup.vue'
 import { api } from '../../../AyeezBlog-AuthUI/authRequest.js'
+import { notifySessionChange } from '../../../AyeezBlog-AuthUI/sessionActivity.js'
 
 const sky = ref(null)
 let galaxy
-onMounted(() => { galaxy = mountGalaxy(sky.value, createAccountGalaxy, () => !!profile.value) })
+onMounted(() => { galaxy = mountGalaxy(sky.value, createAccountGalaxy, () => quietSky.value) })
 onUnmounted(() => galaxy?.destroy())
 const appearance = computed(() => ({
   name: site.name.replace(' · ', ' '),
@@ -38,8 +41,11 @@ const options = ref(null),
   profile = ref(null),
   setup = ref(null),
   codes = ref([])
-const busy = ref(false),
-  message = ref(''),
+const quietSky = computed(() => !!profile.value || (query.step === 'ok' && (!options.value || checkingSession.value)))
+const pendingProvider = ref('')
+const submitting = ref(false)
+const busy = computed(() => submitting.value || !!pendingProvider.value)
+const message = ref(''),
   error = ref(''),
   countdown = ref(0)
 const form = reactive({ email: '', username: '', password: '', code: '', totp: '', ticket: '' })
@@ -71,6 +77,12 @@ const pending = typeof query.continue === 'string' ? query.continue : query.step
 const connecting = pending?.startsWith('/oauth2/authorize?')
 const workspace = connecting && new URLSearchParams(pending.split('?')[1]).get('scope')?.split(' ').includes('mcp:access')
 const adminLogin = query.admin === '1' || workspace || (query.step && target === 'admin')
+const adminHref = computed(() => {
+  if (Number(profile.value?.role) !== 1) return ''
+  return import.meta.env.DEV
+    ? `${location.protocol}//${location.hostname}:${import.meta.env.VITE_ADMIN_PORT || '45174'}/admin/`
+    : '/admin/'
+})
 
 // 本站只记录用户名。密码仅通过浏览器凭据管理器保存，二次验证完成前不提交保存请求。
 const rememberKey = adminLogin ? 'xia-admin-username' : 'xia-username'
@@ -192,14 +204,22 @@ const timer = setInterval(() => {
   }
 }, 1000)
 onUnmounted(() => clearInterval(timer))
-async function run(task, { independentLogin = false } = {}) {
+// 跳转授权后页面可能进入浏览器的往返缓存，后退时恢复登录入口。
+function restoreProvider(event) {
+  if (event.persisted) pendingProvider.value = ''
+}
+onMounted(() => window.addEventListener('pageshow', restoreProvider))
+onUnmounted(() => window.removeEventListener('pageshow', restoreProvider))
+async function run(task, { independentLogin = false, providerName = '' } = {}) {
   // 换图期间保留按钮原样，但禁止用旧验证码提交。
   if (busy.value || (refreshing.value && !independentLogin)) return
-  busy.value = true
+  if (providerName) pendingProvider.value = providerName
+  else submitting.value = true
   error.value = message.value = ''
   try {
     await task()
   } catch (e) {
+    pendingProvider.value = ''
     // 设备验证或第三方授权失败时，保留密码表单中已填写的验证码。
     if (independentLogin) {
       error.value = e.message
@@ -214,7 +234,8 @@ async function run(task, { independentLogin = false } = {}) {
       await refreshImage()
     }
   } finally {
-    busy.value = false
+    // location.assign 返回时浏览器可能还未离页，授权按钮需继续防重复点击。
+    submitting.value = false
     if (!independentLogin && showImage.value && error.value.includes('图形验证码')) {
       requestAnimationFrame(() => captchaInput.value?.focus())
     }
@@ -264,48 +285,44 @@ async function choose(value) {
 function resume() {
   const next = sessionStorage.getItem('xia-return')
   sessionStorage.removeItem('xia-return')
+  if (isResumeReturn(next)) return router.replace(next)
   if (next?.startsWith('/oauth2/authorize?')) return location.replace(next)
   if (next === 'admin') {
-    if (Number(profile.value?.role) !== 1) error.value = '当前账号没有管理权限'
-    else
-      location.replace(
-        import.meta.env.DEV
-          ? location.protocol +
-              '//' +
-              location.hostname +
-              ':' +
-              (import.meta.env.VITE_ADMIN_PORT || '45174') +
-              '/admin/'
-          : '/admin/',
-      )
+    if (!adminHref.value) error.value = '当前账号没有管理权限'
+    else location.replace(adminHref.value)
   }
 }
 onMounted(() =>
   run(async () => {
-    options.value = await api('options')
+    options.value = await loadAuthOptions()
     if (query.admin === '1') sessionStorage.setItem('xia-return', 'admin')
-    else if (typeof query.continue === 'string' && query.continue.startsWith('/oauth2/authorize?'))
+    else if (isResumeReturn(query.continue) || (typeof query.continue === 'string' && query.continue.startsWith('/oauth2/authorize?')))
       sessionStorage.setItem('xia-return', query.continue)
     else if (!query.step && target) sessionStorage.removeItem('xia-return')
     if (query.step === 'mfa') return choose('mfa')
     if (query.step === 'failed') error.value = '第三方登录未完成。首次使用请先注册，已有账号请登录后绑定。'
     mode.value =
       options.value.email && localStorage.getItem('xia-method') !== 'password' ? 'email' : 'password'
-    checkingSession.value = query.step !== 'ok'
-    const current = await api('me').finally(() => { checkingSession.value = false })
-    if (!current || (member.value && current.id !== member.value.id)) clearMember()
-    if (current && query.step === 'ok' && !error.value && (!adminLogin || Number(current.role) === 1)) {
-      await stage.value?.celebrate()
+    // 回调只确认会话，不重新挂载登录框播放退场动画。资料赋值和结束检查在同一次更新中完成。
+    checkingSession.value = true
+    try {
+      const current = await api('me')
+      if (!current || (member.value && current.id !== member.value.id)) clearMember()
+      profile.value = current
+      // 第三方登录由后端回调建立会话，没有前端登录请求的成功响应。
+      if (current && query.step === 'ok') notifySessionChange()
+    } finally {
+      checkingSession.value = false
     }
-    profile.value = current
-    if (current && query.recovered === '1') {
+    if (!profile.value && query.step === 'ok') error.value = '登录未生效，请检查浏览器是否允许本站 Cookie。'
+    if (profile.value && query.recovered === '1') {
       message.value = '已使用恢复码，请尽快重新绑定验证器。'
       router.replace({ path: '/account' })
-    } else if (current && !error.value) resume()
+    } else if (profile.value && !error.value) resume()
     else if (!profile.value && options.value.registration && query.register === '1' && !adminLogin) {
       mode.value = 'register'
     }
-    if (!current && mode.value === 'password') void restoreLogin()
+    if (!profile.value && mode.value === 'password') void restoreLogin()
     // 登录图加载期间也允许直接发起通行密钥和 GitHub 登录。
     if (signup.value) await refreshImage()
     else if (showImage.value) refreshImage()
@@ -398,8 +415,9 @@ function social(name) {
   run(async () => {
     const intent = profile.value ? 'bind' : signup.value ? 'register' : 'login'
     const link = await api('provider/' + name, independentLogin ? { intent } : { intent, ...verification() })
+    if (!link?.url) throw new Error('未能获取授权地址，请重试')
     location.assign(link.url)
-  }, { independentLogin })
+  }, { independentLogin, providerName: name })
 }
 function logout(all = false) {
   run(async () => {
@@ -461,7 +479,11 @@ function edit(key) {
 </script>
 
 <template>
-  <canvas ref="sky" class="account-sky" :class="{ quiet: profile }" aria-hidden="true" />
+  <canvas ref="sky" class="account-sky" :class="{ quiet: quietSky }" aria-hidden="true" />
+  <!-- 验证器及一次性恢复码只保留表单内的返回或确认操作。 -->
+  <div v-if="!codes.length && (profile || !['mfa', 'enroll'].includes(mode))" class="account-back page-width" data-no-trail>
+    <PageBack :disabled="busy" />
+  </div>
   <AuthChallenge show-count v-if="!profile && !codes.length && (mode === 'mfa' || mode === 'enroll')" :admin="!!adminLogin"
     :appearance="appearance" :setup="setup" @back="choose('password')" @verified="verified" @saved="saved" />
   <AuthStage v-else-if="options && !checkingSession && !profile && !codes.length" ref="stage" :admin="!!adminLogin" :signup="signup"
@@ -473,7 +495,7 @@ function edit(key) {
     <p v-else-if="adminLogin">请使用管理员账号登录。</p>
     <p v-else-if="connecting">登录后请核对应用名称和授权范围。</p>
     <fieldset :disabled="busy">
-      <div v-if="options.email && !signup && mode !== 'reset'" class="row tabs">
+      <div v-if="options.email && !signup && mode !== 'reset'" class="row tabs" role="group" aria-label="登录方式">
         <button v-for="key in ['email', 'password']" :key="key" :aria-pressed="mode === key" @click="choose(key)">
           {{ names[key] }}
         </button>
@@ -512,8 +534,9 @@ function edit(key) {
         <AuthField show-count v-if="mode === 'reset'" id="auth-totp" label="验证器动态码（已开启时必填）" icon="key"
           v-model="form.totp" maxlength="6" inputmode="numeric" />
         <p v-if="error" role="alert">{{ error }}</p>
-        <button class="cta" :disabled="(useEmail && !form.ticket) || (showImage && (!challenge || !!cooldown))">
-          {{ busy ? '请稍候…' : signup || mode === 'reset' ? names[mode] : '登录' }}
+        <button class="cta" :aria-busy="submitting" :disabled="(useEmail && !form.ticket) || (showImage && (!challenge || !!cooldown))">
+          <span v-if="submitting" class="motion-busy" aria-hidden="true"></span>
+          {{ submitting ? '请稍候…' : signup || mode === 'reset' ? names[mode] : '登录' }}
         </button>
       </form>
       <div v-if="mode !== 'reset' && !form.ticket" class="login-methods">
@@ -523,9 +546,10 @@ function edit(key) {
           </svg>
           使用通行密钥
         </button>
-        <button v-for="name in options.providers" :key="name" type="button" class="provider"
+        <button v-for="name in options.providers" :key="name" type="button" class="provider" :aria-busy="pendingProvider === name"
           :disabled="!directProviderLogin(name) && showImage && (!challenge || !!cooldown)" @click="social(name)">
-          <i :class="name" aria-hidden="true"></i>{{ provider[name] }} {{ signup ? '注册' : '登录' }}
+          <span v-if="pendingProvider === name" class="motion-busy" aria-hidden="true"></span>
+          <i v-else :class="name" aria-hidden="true"></i>{{ provider[name] }} {{ signup ? '注册' : '登录' }}
         </button>
       </div>
       <div v-if="signup || mode === 'reset'" class="alternate">
@@ -536,7 +560,10 @@ function edit(key) {
       </div>
     </fieldset>
   </AuthStage>
-  <MemberCenter v-else :profile="profile" :recovery="!!codes.length" :attention="!!message || !!error">
+  <MemberCenter v-else :profile="profile" :admin-href="adminHref" :recovery="!!codes.length" :attention="!!message || !!error">
+  <template v-if="query.step === 'ok' && !error" #loading>
+    <div class="member-loading" role="status">正在加载…</div>
+  </template>
   <section class="identity" :class="{ wide: profile && !codes.length }">
     <p v-if="message" role="status">{{ message }}</p>
     <p v-if="error && (profile || !options)" role="alert">{{ error }}</p>
@@ -691,6 +718,12 @@ function edit(key) {
 </template>
 
 <style scoped>
+.account-back { padding-top: clamp(8px, 2vh, 24px); }
+.account-back + :deep(.member-space) { margin-top: 10px; }
+@media (max-width: 740px) {
+  /* 手机端的设置子页已有返回个人中心的入口。 */
+  .account-back:has(~ .member-space:not(.show-menu)) { display: none; }
+}
 .identity {
   --field-line: var(--rule);
   width: min(440px, 94%);
@@ -814,6 +847,16 @@ button.primary {
   background: none;
   color: var(--quiet);
 }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion="off"], [data-motion="reduced"]) .tabs button {
+    transition: transform .18s var(--motion-pop), background-color .14s, color .14s, box-shadow .14s;
+  }
+  .tabs button:enabled:active { transform: scale(.96); }
+  .tabs + form {
+    transition: opacity .15s var(--motion-out);
+    @starting-style { opacity: .6; }
+  }
+}
 .tabs button[aria-pressed='true'] {
   background: var(--base);
   color: var(--ink);
@@ -839,6 +882,7 @@ button.primary {
 .login-preferences .link { padding: 0; min-height: 34px; }
 .code-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .provider i, .provider-title i { width: 20px; height: 20px; background: currentColor; mask: var(--icon) center/contain no-repeat; }
+.login-methods .provider[aria-busy="true"] { opacity: 1; cursor: progress; }
 .github { --icon: url('@fortawesome/fontawesome-free/svgs/brands/github.svg'); }
 .google { --icon: url('@fortawesome/fontawesome-free/svgs/brands/google.svg'); }
 .privacy { text-align: center; width: fit-content; margin: 12px auto; padding: 10px; font-size: 13px; }

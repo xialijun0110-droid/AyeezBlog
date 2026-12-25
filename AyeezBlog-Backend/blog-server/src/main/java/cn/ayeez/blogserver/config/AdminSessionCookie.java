@@ -1,12 +1,11 @@
 package cn.ayeez.blogserver.config;
 
+import cn.ayeez.blogserver.identity.SessionTiming;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
-
-import java.time.Duration;
 
 public final class AdminSessionCookie {
     private static final String NAME = "__Host-ayeez-admin";
@@ -27,7 +26,7 @@ public final class AdminSessionCookie {
     }
 
     public static void set(HttpServletResponse response, String token) {
-        Duration age = token.isEmpty() ? Duration.ZERO : Duration.ofHours(1);
+        long age = token.isEmpty() ? 0 : SessionTiming.ADMIN_LIFETIME;
         response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(NAME, token)
                 .httpOnly(true).secure(true).sameSite("Strict").path("/").maxAge(age).build().toString());
     }

@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { shallowRef } from 'vue'
+import { scrollBehavior } from '@/utils/navigation'
 import { checkAdminSession } from '@/api/index'
-import Login from '@/views/Login.vue'
 
 const Article = () => import('@/views/Article.vue')
 const Category = () => import('@/views/Category.vue')
@@ -17,10 +18,11 @@ const TalkSidebar = () => import('@/views/TalkSidebar.vue')
 
 const routers = [
   { path: '/identity', name: 'Identity', component: () => import('@/views/Identity.vue'), meta: { requiresAuth: true } },
+  { path: '/resume-templates', name: 'ResumeTemplates', component: () => import('@/views/ResumeTemplates.vue'), meta: { requiresAuth: true } },
   { path: '/showcase', name: 'Showcase', component: () => import('@/views/Showcase.vue'), meta: { requiresAuth: true } },
   { path: '/files', name: 'Files', component: () => import('@/views/Files.vue'), meta: { requiresAuth: true } },
   { path: '/studio', name: 'Studio', component: () => import('@/views/Studio.vue'), meta: { requiresAuth: true } },
-  { path: '/login', name: 'Login', component: Login, meta: { requiresAuth: false } },
+  { path: '/login', name: 'Login', component: () => import('@/views/Login.vue'), meta: { requiresAuth: false } },
   { path: '/', name: 'Home', component: () => import('@/views/Home.vue'), meta: { requiresAuth: true } },
   { path: '/article', name: 'Article', component: Article, meta: { requiresAuth: true } },
   { path: '/category', name: 'Category', component: Category, meta: { requiresAuth: true } },
@@ -36,21 +38,50 @@ const routers = [
   { path: '/add-article', name: 'AddArticle', component: () => import('@/views/AddArticle.vue'), meta: { requiresAuth: true } },
   { path: '/edit-article/:id', name: 'EditArticle', component: () => import('@/views/AddArticle.vue'), meta: { requiresAuth: true } },
   { path: '/add-talk', name: 'AddTalk', component: AddTalk, meta: { requiresAuth: true } },
-  { path: '/edit-talk/:id', name: 'EditTalk', component: AddTalk, meta: { requiresAuth: true } }
+  { path: '/edit-talk/:id', name: 'EditTalk', component: AddTalk, meta: { requiresAuth: true } },
+  { path: '/:pathMatch(.*)*', redirect: '/' }
 ];
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes: routers
+  routes: routers,
+  scrollBehavior
 })
 
+// 在会话检查期间并行下载页面代码。所有页面仍然在鉴权成功后才挂载并读取数据。
+export const pendingRoute = shallowRef(null)
+export const navigationError = shallowRef('')
+export function preloadPage(target) {
+  const load = target.matched.at(-1)?.components?.default
+  if (typeof load === 'function') {
+    load().catch(error => console.warn('后台页面预加载失败，进入时将重试', error))
+  }
+}
+
 router.beforeEach(async to => {
+  navigationError.value = ''
   if (!to.meta.requiresAuth) return
+  pendingRoute.value = to
+  preloadPage(to)
   try {
     await checkAdminSession()
-  } catch {
-    return { name: 'Login' }
+  } catch (error) {
+    if (pendingRoute.value !== to) return false
+    if ([401, 403].includes(error.response?.status)) return { name: 'Login', replace: true }
+    // 网络波动时不清掉正在使用的页面，也不进入未经验证的目标页。
+    navigationError.value = '暂时无法验证登录状态，请稍后重试'
+    return false
   }
+})
+
+function finish(to) {
+  if (pendingRoute.value === to || to.name === 'Login') pendingRoute.value = null
+}
+router.afterEach(finish)
+router.onError((error, to) => {
+  finish(to)
+  console.error('后台页面打开失败', error)
+  navigationError.value = '无法打开页面，请重试或刷新'
 })
 
 export default router

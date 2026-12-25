@@ -30,7 +30,7 @@ export const generateArticleDescription = (data) => {
   })
 }
 
-// 即梦文生图生成封面并上传七牛，返回 coverUrl（耗时常较长）
+// 即梦文生图生成并保存封面，返回 coverUrl（耗时常较长）
 export const generateArticleCover = (data) => {
   return request({
     url: '/admin/ai/article-cover',

@@ -86,7 +86,10 @@ class IdentitySecurity {
             if(a==null || !a.active() || !allowed(a,ctx.getAuthorizedScopes()))
                 throw new org.springframework.security.oauth2.core.OAuth2AuthenticationException("access_denied");
             if("id_token".equals(ctx.getTokenType().getValue())){
-                if(ctx.getAuthorizedScopes().contains("profile")) ctx.getClaims().claim("preferred_username",a.username());
+                if(ctx.getAuthorizedScopes().contains("profile")) {
+                    String nickname=p.db.queryForObject("select nickname from user where id=?",String.class,a.id());
+                    ctx.getClaims().claim("preferred_username",publicNickname(nickname,a.username()));
+                }
                 if(ctx.getAuthorizedScopes().contains("email") && a.email()!=null)
                     ctx.getClaims().claim("email",a.email()).claim("email_verified",true);
             }

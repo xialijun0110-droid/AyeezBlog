@@ -1,4 +1,5 @@
 import { encryptPassword } from '../../../AyeezBlog-AuthUI/authRequest.js'
+import { notifySessionChange } from '../../../AyeezBlog-AuthUI/sessionActivity.js'
 import request from '@/utils/request'
 
 export * from './articles.js'
@@ -35,7 +36,7 @@ export const updateTalkSidebar = (data) => {
   return request.put('/admin/talk/sidebar/update', data)
 }
 
-// 仅服务端校验并重新编码通过的图片会发布到七牛。
+// 保留原上传接口，服务端校验并重新编码后按当前存储配置保存。
 export function uploadQiniuImage(file, dir, onUploadProgress) {
   const form = new FormData()
   form.append('file', file)
@@ -44,17 +45,21 @@ export function uploadQiniuImage(file, dir, onUploadProgress) {
 }
 
 export function checkAdminSession() {
-  return request.get('/admin/session', { skipAuthRedirect: true })
+  return request.get('/admin/session', { skipAuthRedirect: true, timeout: 10000 })
 }
 
 // 登录接口
 export async function loginApi(data) {
-  return request.post('/admin/login', await encryptPassword('/admin/login', data))
+  const result = await request.post('/admin/login', await encryptPassword('/admin/login', data))
+  notifySessionChange()
+  return result
 }
 
 // 登出接口
-export function logoutApi() {
-  return request.post('/admin/logout')
+export async function logoutApi() {
+  const result = await request.post('/admin/logout')
+  notifySessionChange()
+  return result
 }
 
 export * from './taxonomy.js'

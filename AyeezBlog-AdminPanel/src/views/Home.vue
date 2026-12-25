@@ -28,8 +28,8 @@
     </div>
 
     <el-alert v-if="dashboardFailed" type="error" :closable="false" title="流量数据加载失败，请点击「刷新流量」重试。" />
-    <el-skeleton v-else-if="loadingDashboard" animated :rows="4"/>
-    <div class="metric-row" v-show="!dashboardFailed && !loadingDashboard">
+    <el-skeleton v-else-if="loadingDashboard && !loaded" :rows="4"/>
+    <div class="metric-row" v-show="!dashboardFailed && loaded">
       <el-card shadow="never" class="metric-card">
         <div class="metric-label">总访问量（PV）</div>
         <div class="metric-value">{{ pageViews || 0 }}</div>
@@ -44,7 +44,8 @@
     </div>
 
     <p class="chart-empty" v-if="!dashboardFailed && !loadingDashboard && !history.length">所选日期暂无访问趋势</p>
-    <el-row :gutter="16" class="chart-row" v-show="!dashboardFailed && !loadingDashboard && history.length">
+    <el-alert v-if="chartFailed && !dashboardFailed" type="error" :closable="false" title="图表加载失败，请点击「刷新流量」重试。" />
+    <el-row :gutter="16" class="chart-row" v-show="!dashboardFailed && !chartFailed && history.length">
       <el-col :span="24" :lg="12">
         <el-card shadow="never" class="chart-card">
           <template #header>
@@ -115,13 +116,11 @@
 </template>
 
 <script>
+import { ElCard, ElCol, ElDatePicker, ElRow, ElTable, ElTableColumn } from 'element-plus'
 import { markRaw } from 'vue'
 import request from '@/utils/request'
 import { setCommentsUrl } from '@/utils/twikoo'
-import * as echarts from 'echarts/core'
-import { LineChart } from 'echarts/charts'
-import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
-import { CanvasRenderer } from 'echarts/renderers'
+import { readPageState, savePageState } from '@/utils/navigation'
 import { getAdminDashboardStats, getPostList } from '@/api'
 import { htmlToText, mapCommentPathToPagePath, twikooKeysForUrl, twikooCommentGet } from '@/utils/twikoo'
 
@@ -138,13 +137,19 @@ const lastNDaysRange = (n) => {
   return [formatYmd(start), formatYmd(end)]
 }
 
-echarts.use([LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
+let initChart
 
 export default {
+  components: { ElCard, ElCol, ElDatePicker, ElRow, ElTable, ElTableColumn },
   name: 'Home',
   data() {
+    const saved = readPageState()
     return {
-      dateRange: [],
+      dateRange: saved.dateRange || lastNDaysRange(14),
+      disposed: false,
+      statsRequest: 0,
+      loaded: false,
+      chartFailed: false,
 
       loadingDashboard: true,
       dashboardFailed: false,
@@ -158,8 +163,8 @@ export default {
       totalChart: null,
       dailyChart: null,
       // 图表图例选中状态（用于手动控制叠加）
-      legendSelectedTotal: ['累计 PV', '累计 UV'],
-      legendSelectedDaily: ['PV（日）', 'UV（日）'],
+      legendSelectedTotal: saved.totalLegend || ['累计 PV', '累计 UV'],
+      legendSelectedDaily: saved.dailyLegend || ['PV（日）', 'UV（日）'],
 
       latestComments: [],
 
@@ -193,13 +198,20 @@ export default {
   mounted() {
     this.themeObserver = new MutationObserver(() => this.renderCharts())
     this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
-    // 默认：最近 14 天
-    this.dateRange = lastNDaysRange(14)
     this.loadDashboard()
     this.loadLatestComments()
     window.addEventListener('resize', this.handleResize)
   },
+  beforeRouteLeave(to, from) {
+    savePageState(from, {
+      dateRange: [...(this.dateRange || [])],
+      totalLegend: [...this.legendSelectedTotal], dailyLegend: [...this.legendSelectedDaily],
+    })
+  },
   beforeUnmount() {
+    this.statsRequest++
+    this.disposed = true
+    cancelAnimationFrame(this.resizeFrame)
     this.themeObserver?.disconnect()
     window.removeEventListener('resize', this.handleResize)
     if (this.totalChart) this.totalChart.dispose()
@@ -207,8 +219,12 @@ export default {
   },
   methods: {
     async loadDashboard() {
+      const requestId = ++this.statsRequest
       this.loadingDashboard = true
       this.dashboardFailed = false
+      this.chartFailed = false
+      // 工作台挂载后再并行取趋势图与数据。图表下载失败不能阻塞指标，也不能在快速离开时产生未处理的拒绝。
+      const charts = initChart ? null : import('@/utils/dashboardCharts').catch(error => ({ error }))
       try {
         const [startDate, endDate] = Array.isArray(this.dateRange) ? this.dateRange : []
         const params =
@@ -216,30 +232,44 @@ export default {
             ? { startDate, endDate }
             : { days: 14 }
         const data = await getAdminDashboardStats(params)
+        if (requestId !== this.statsRequest) return
         this.pageViews = data?.pageViews || 0
         this.uniqueVisitors = data?.uniqueVisitors || 0
         this.history = Array.isArray(data?.history) ? data.history : []
-        this.loadingDashboard = false
-        // 等待图表容器恢复可见，避免图表在隐藏时按零宽度初始化。
-        await this.$nextTick()
-        this.renderCharts()
+        this.loaded = true
       } catch (e) {
+        if (requestId !== this.statsRequest) return
         this.dashboardFailed = true
         console.error('加载仪表盘流量失败:', e)
+        return
       } finally {
-        this.loadingDashboard = false
+        if (requestId === this.statsRequest) this.loadingDashboard = false
+      }
+      if (!this.history.length) return
+      try {
+        if (!initChart) {
+          const result = await charts
+          if (result.error) throw result.error
+          initChart = result.init
+        }
+        await this.$nextTick()
+        if (requestId === this.statsRequest) this.renderCharts()
+      } catch (e) {
+        if (requestId !== this.statsRequest) return
+        this.chartFailed = true
+        console.error('绘制访问趋势失败:', e)
       }
     },
 
     renderCharts() {
-      if (this.loadingDashboard || this.dashboardFailed || !this.history.length) return
+      if (!initChart || this.disposed || this.loadingDashboard || this.dashboardFailed || !this.history.length) return
 
       const totalEl = this.$refs.totalChartRef
       const dailyEl = this.$refs.dailyChartRef
       if (!totalEl || !dailyEl) return
 
-      if (!this.totalChart) this.totalChart = markRaw(echarts.init(totalEl))
-      if (!this.dailyChart) this.dailyChart = markRaw(echarts.init(dailyEl))
+      if (!this.totalChart) this.totalChart = markRaw(initChart(totalEl))
+      if (!this.dailyChart) this.dailyChart = markRaw(initChart(dailyEl))
 
       const xData = this.history.map((i) => i.date)
       const pvData = this.history.map((i) => i.pageViews || 0)
@@ -275,6 +305,9 @@ export default {
       }
 
       const baseCommon = {
+        animation: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+        animationDuration: 220,
+        animationDurationUpdate: 160,
         tooltip: { trigger: 'axis' },
         grid: { left: 10, right: 10, bottom: 0, top: 60, containLabel: true },
         xAxis: { type: 'category', data: xData, boundaryGap: false, axisLabel: { color: muted } },
@@ -336,8 +369,7 @@ export default {
         },
       }
 
-      this.totalChart.resize()
-      this.dailyChart.resize()
+      this.resizeCharts()
       this.totalChart.setOption(totalOption)
       this.dailyChart.setOption(dailyOption)
     },
@@ -364,10 +396,18 @@ export default {
     },
 
     handleResize() {
-      try {
-        if (this.totalChart) this.totalChart.resize()
-        if (this.dailyChart) this.dailyChart.resize()
-      } catch (_) {}
+      if (this.resizeFrame) return
+      this.resizeFrame = requestAnimationFrame(() => {
+        this.resizeFrame = null
+        this.resizeCharts()
+      })
+    },
+    resizeCharts() {
+      for (const chart of [this.totalChart, this.dailyChart]) {
+        if (!chart) continue
+        const el = chart.getDom()
+        if (el.clientWidth && (el.clientWidth !== chart.getWidth() || el.clientHeight !== chart.getHeight())) chart.resize()
+      }
     },
 
     formatTime(created) {
@@ -383,7 +423,7 @@ export default {
       const dedup = new Map()
 
       for (const k of keys) {
-        if (dedup.size >= limitPerUrl) break
+        if (this.disposed || dedup.size >= limitPerUrl) break
         const res = await twikooCommentGet({ url: k })
         const data = Array.isArray(res?.data) ? res.data : []
         for (const c of data) {
@@ -410,6 +450,7 @@ export default {
       this.latestComments = []
       try {
         const site = await request.get('/admin/studio/site')
+        if (this.disposed) return
         if (!site.comments && !import.meta.env.VITE_TWIKOO_URL) return
         setCommentsUrl(site.comments)
         const resp = await getPostList({ page: 1, pageSize: 20, orderBy: 'update_time', orderType: 'desc' })
@@ -426,7 +467,7 @@ export default {
         let failedPages = 0
 
         const worker = async () => {
-          while (idx < urlKeys.length) {
+          while (!this.disposed && idx < urlKeys.length) {
             const u = urlKeys[idx++]
             try {
               const items = await this.fetchTopCommentsForUrl(u, 3)

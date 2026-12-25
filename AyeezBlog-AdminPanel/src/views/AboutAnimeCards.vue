@@ -2,11 +2,11 @@
   <div class="about-anime-cards page-card">
     <div class="page-toolbar">
       <el-button native-type="button" @click="goTable">返回表格列表</el-button>
-      <el-button native-type="button" type="primary" :loading="loading" @click="onRefreshClick">刷新数据</el-button>
+      <el-button native-type="button" type="primary" :disabled="busy" :loading="loading" @click="onRefreshClick">刷新数据</el-button>
       <el-button
         native-type="button"
         type="warning"
-        :disabled="!sortDirty || savingOrder"
+        :disabled="!sortDirty || busy"
         :loading="savingOrder"
         @click="saveOrder"
       >
@@ -22,7 +22,7 @@
           <span class="preview-badge">预览</span>
         </div>
 
-        <el-empty v-if="!loading && !list.length" description="暂无数据，请先在表格列表中添加" />
+        <el-empty v-if="!loading && !list.length" :description="loadFailed ? '加载失败，请刷新重试' : '暂无数据，请先在表格列表中添加'" />
 
         <draggable
           v-else
@@ -34,7 +34,7 @@
           ghost-class="anime-card-ghost"
           chosen-class="anime-card-chosen"
           :animation="200"
-          @end="onDragEnd"
+          :disabled="busy"
         >
           <template #item="{ element, index }">
             <div class="anime-card" :title="element.title || `番剧 ${index + 1}`">
@@ -48,10 +48,11 @@
               </button>
               <div class="anime-card-body">
                 <img
-                  :src="element.imageUrl"
+                  :src="mediaCardUrl(element.imageUrl)"
                   :alt="element.title || `番剧 ${index + 1}`"
                   class="anime-card-img"
                   loading="lazy"
+                  decoding="async"
                   draggable="false"
                   @dragstart.prevent
                 />
@@ -66,81 +67,18 @@
 
 <script>
 import draggable from 'vuedraggable'
-import { getAboutAnimeList, reorderAboutAnime } from '@/api'
+import { returnToParent } from '@/utils/navigation'
+import { mediaCardUrl } from '@/utils/mediaCardUrl'
+import { useAnimeOrder } from './animeOrder'
 
 export default {
   name: 'AboutAnimeCards',
   components: { draggable },
-  data() {
-    return {
-      loading: false,
-      savingOrder: false,
-      sortDirty: false,
-      list: []
-    }
-  },
-  mounted() {
-    this.fetchList()
-  },
-  beforeRouteLeave(to, from, next) {
-    if (!this.sortDirty) {
-      next()
-      return
-    }
-    this.$confirm('当前有未保存的排序调整，离开将丢失，是否继续？', '提示', { type: 'warning' })
-      .then(() => next())
-      .catch(() => next(false))
-  },
+  setup: useAnimeOrder,
   methods: {
+    mediaCardUrl,
     goTable() {
-      this.$router.push('/about-anime')
-    },
-    onDragEnd(evt) {
-      if (
-        evt &&
-        typeof evt.oldIndex === 'number' &&
-        typeof evt.newIndex === 'number' &&
-        evt.oldIndex !== evt.newIndex
-      ) {
-        this.sortDirty = true
-      }
-    },
-    async fetchList() {
-      this.loading = true
-      try {
-        this.list = await getAboutAnimeList()
-        this.sortDirty = false
-      } catch (e) {
-        console.error(e)
-        this.$message.error('加载追番列表失败')
-      } finally {
-        this.loading = false
-      }
-    },
-    onRefreshClick() {
-      if (this.sortDirty) {
-        this.$confirm('当前有未保存的排序调整，刷新将丢失，是否继续？', '提示', { type: 'warning' })
-          .then(() => this.fetchList())
-          .catch(() => {})
-      } else {
-        this.fetchList()
-      }
-    },
-    async saveOrder() {
-      if (!this.sortDirty || !this.list.length) return
-      this.savingOrder = true
-      try {
-        const ids = this.list.map((x) => x.id)
-        await reorderAboutAnime({ ids })
-        this.sortDirty = false
-        this.$message.success('排序已保存')
-      } catch (e) {
-        console.error(e)
-        this.$message.error(e.message || '保存排序失败')
-        await this.fetchList()
-      } finally {
-        this.savingOrder = false
-      }
+      returnToParent(this.$router)
     }
   }
 }

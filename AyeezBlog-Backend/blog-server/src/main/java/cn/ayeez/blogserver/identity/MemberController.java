@@ -78,6 +78,7 @@ class MemberController {
         }
         db.update("update member_profile set prefs=? where uid=?",m.json.writeValueAsString(prefs),uid);
         m.policy.inboxChanged(uid);
+        prefs.remove(SAVED_COLUMNS);
         return prefs;
     }
 
@@ -91,41 +92,41 @@ class MemberController {
 
     private void syncSite(Sessions.Account admin,Map<String,Object> profile,HttpServletRequest r) {
         var details=m.decode(m.json.writeValueAsString(profile.get("details")));
-        var old=m.settings.site();
-        String owner=Objects.toString(profile.get("nickname"),admin.username());
+        var old=m.settings.siteForUpdate();
+        String owner=publicNickname((String)profile.get("nickname"),admin.username());
         // 仅更新公开字段时要求近期登录，其他个人资料仍可正常保存。
         if(old.owner().equals(owner) && old.bio().equals(details.get("bio")) && old.skills().equals(details.get("skills"))) return;
         m.sessions.recent(r);
         m.settings.save("site",new StudioSettings.Site(old.name(),old.logo(),old.accent(),
                 owner,details.get("bio"),
                 old.github(),old.comments(),details.get("skills"),old.experience(),old.cases(),
-                old.menu(),old.publicAi(),old.analytics(),old.independentNav()));
+                old.menu(),old.publicAi(),old.analytics(),old.independentNav(),old.profile()));
         m.policy.audit(admin.id(),"site:profile",r);
     }
 
     @GetMapping("/u/{name}")
     Object page(@PathVariable String name,HttpServletRequest r) {
         m.enabled("pages");
-        var target=m.sessions.find("username",name);
-        require(target!=null && target.active(),404,"主页未公开");
+        Long target=m.publicUid(name);
+        require(target!=null,404,"主页未公开");
         var me=m.sessions.current(r);
-        var data=m.profile(target.id(),false);
-        data.put("mine",me!=null && me.id()==target.id());
+        var data=m.profile(target,false);
+        data.put("mine",me!=null && me.id()==target);
         data.put("following",me!=null && db.queryForObject(
-                "select count(*) from member_follow where uid=? and target=?",Integer.class,me.id(),target.id())>0);
+                "select count(*) from member_follow where uid=? and target=?",Integer.class,me.id(),target)>0);
         return data;
     }
 
     @PostMapping("/follow")
     Object follow(@RequestBody Map<String,String> b,HttpServletRequest r) {
         long uid=m.uid(r);
-        var target=m.sessions.find("username",field(b,"name"));
-        require(target!=null && target.id()!=uid,400,"无效的关注对象");
+        Long target=m.publicUid(field(b,"name"));
+        require(target!=null && target!=uid,400,"无效的关注对象");
         if("1".equals(b.get("on"))) {
             m.enabled("pages");
-            require(Boolean.TRUE.equals(m.profile(target.id(),false).get("followable")),403,"对方暂不接受关注");
-            db.update("insert ignore into member_follow values(?,?)",uid,target.id());
-        } else db.update("delete from member_follow where uid=? and target=?",uid,target.id());
+            require(Boolean.TRUE.equals(m.profile(target,false).get("followable")),403,"对方暂不接受关注");
+            db.update("insert ignore into member_follow values(?,?)",uid,target);
+        } else db.update("delete from member_follow where uid=? and target=?",uid,target);
         return Map.of("ok",true);
     }
 

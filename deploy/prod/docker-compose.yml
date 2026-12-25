@@ -36,6 +36,7 @@ services:
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       SPRING_PROFILES_ACTIVE: dev
+      JAVA_TOOL_OPTIONS: "-Dcom.luciad.imageio.webp.tmpdir=/run/webp"
       BLOG_GITHUB_TOKEN: ${BLOG_GITHUB_TOKEN:-}
       BLOG_SITE_URL: "https://${BLOG_HOST:?请设置博客公网主机名}"
       RUNTIME_CONFIG_PATH: ${RUNTIME_CONFIG_PATH:-/app/config/runtime-config.yml}
@@ -70,6 +71,8 @@ services:
       - no-new-privileges:true
     tmpfs:
       - /tmp:rw,nosuid,nodev,mode=1777,size=96m
+      # 编码器在独立目录加载原生库，不改变通用 /tmp 的执行权限。
+      - /run/webp:rw,nosuid,nodev,exec,mode=0700,uid=10001,gid=10001,size=8m
     networks:
       blog_edge:
         gw_priority: 1

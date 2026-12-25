@@ -85,6 +85,7 @@ function manage(action, row = {}) {
   <div class="member-controls">
     <p role="alert" v-if="error">{{ error }} <button v-if="!user" @click="run()">刷新</button></p>
     <p role="status" v-if="status">{{ status }}</p>
+    <p role="status" v-else-if="busy && !user && !members">正在读取个人中心…</p>
     <fieldset :disabled="busy">
       <details v-if="user">
         <summary>资料与安全</summary>

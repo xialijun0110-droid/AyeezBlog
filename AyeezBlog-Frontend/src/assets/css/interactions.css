@@ -1,0 +1,164 @@
+:root {
+  --motion-out: cubic-bezier(.2, .75, .25, 1);
+  --motion-pop: cubic-bezier(.2, .9, .3, 1.25);
+}
+
+/* 仅给博客的浮层加玻璃。固定模糊半径，光边和反射用静态渐变绘制。 */
+.blog-header, .post-container .float-buttons {
+  --glass-light: color-mix(in srgb, #fff, #ffffff38 var(--theme-dark));
+  --glass-shade: color-mix(in srgb, #211c111f, #0007 var(--theme-dark));
+  --glass-filter: blur(12px) saturate(140%);
+}
+@media (max-width: 780px) {
+  .blog-header, .post-container .float-buttons {
+    --glass-filter: blur(10px) saturate(130%);
+  }
+}
+.blog-header .bar::before,
+.blog-header .extra,
+.blog-header .member-menu .panel,
+.post-container .float-buttons {
+  --glass-line: color-mix(in srgb, var(--ink) 12%, transparent);
+  border: 1px solid var(--glass-line);
+  background:
+    linear-gradient(117deg, color-mix(in srgb, var(--glass-light) 46%, transparent),
+      transparent 27% 76%, color-mix(in srgb, var(--glass-light) 20%, transparent)),
+    var(--glass-fill, var(--base));
+  box-shadow: inset 0 1px 1px var(--glass-light), inset 0 -1px 2px var(--glass-line),
+    0 2px 5px #00000008, 0 9px 26px -6px var(--glass-shade);
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    @media not (prefers-reduced-transparency: reduce) {
+      --glass-fill: color-mix(in srgb, var(--base) var(--glass-opacity, 82%), transparent);
+      -webkit-backdrop-filter: var(--glass-filter);
+      backdrop-filter: var(--glass-filter);
+    }
+  }
+  @media (prefers-contrast: more), (forced-colors: active) {
+    background: var(--base);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    border-color: var(--ink);
+  }
+}
+
+.motion-busy {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  vertical-align: -.12em;
+  border: .14em solid color-mix(in srgb, currentColor 24%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+}
+@keyframes motion-spin { to { transform: rotate(1turn); } }
+@keyframes motion-loading { from { opacity: 0; } to { opacity: 1; } }
+
+@keyframes motion-reveal {
+  from { opacity: .55; translate: 0 8px; }
+  to { opacity: 1; translate: none; }
+}
+@keyframes motion-preview {
+  from { opacity: .45; scale: .972; }
+  to { opacity: 1; scale: 1; }
+}
+
+/* 只在操作控件上提供按压反馈，独立的 scale 不覆盖控件自身的定位和图标动效。 */
+@media screen and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"], [data-motion="reduced"]) {
+    & .motion-busy { animation: motion-spin .75s linear infinite; }
+    /* 只推迟加载提示，快速返回时直接显示结果或错误。 */
+    & .motion-loading { animation: motion-loading .1s ease-out .15s backwards; }
+    & .motion-revealed { animation: motion-reveal .23s var(--motion-out); }
+    & :is(.img-preview .preview-img, .viewer[open] .image-preview-img, .support dialog[open] img) {
+      animation: motion-preview .19s var(--motion-out);
+    }
+    & :is(button, a):where(.cv-shell .cv-btn, .cv-shell .cv-icon, .mc button.primary,
+        .reader-tools button, .cv-editor .cv-check, .cv-editor .cv-fit, .cv-tools .cv-ai,
+        .studio button, .page-action, .feed nav button, .pager-btn, .side-toggle-btn,
+        .viewer-controls button, .image-preview-close, .preview-close, .anime-collapse-btn,
+        .reader-exit, .reader-toc-mobile-toggle, .back-btn, .columns .list-head button) {
+      transition: scale .18s var(--motion-pop), color .14s, background-color .14s, border-color .14s;
+      &:active:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) {
+        scale: .965;
+        transition-duration: .065s;
+      }
+    }
+    & :is(.brand, .cv-brand) img {
+      transform-origin: 50% 85%;
+      transition: transform .24s var(--motion-pop);
+    }
+    & :is(.brand, .cv-brand):focus-visible img { transform: rotate(-8deg); }
+    @media (hover: hover) and (pointer: fine) {
+      & :is(.brand, .cv-brand):hover img { transform: translateY(-2px) rotate(-8deg); }
+    }
+    & :is(.brand, .cv-brand):active img { transform: scale(.92) rotate(4deg); }
+    /* 可换行筛选组只在命中的选项内展开底色，跨行切换不会遮住其他文字。 */
+    & .motion-options > button[aria-pressed] {
+      position: relative;
+      isolation: isolate;
+      transition: color .12s, border-color .14s, transform .17s var(--motion-pop);
+      &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        background: var(--ink);
+        opacity: 0;
+        transform: scale(.8, .92);
+        transition: opacity .1s, transform .18s var(--motion-pop);
+      }
+      &[aria-pressed="true"] {
+        background: transparent;
+        border-color: var(--ink);
+        &::before { opacity: 1; transform: none; }
+      }
+      &:active:not(:disabled) { transform: scale(.96); transition-duration: .065s; }
+    }
+    & .search-count::before {
+      transition: scale .18s var(--motion-pop), color .14s;
+    }
+    & .search-count:focus-within::before { scale: 1.12; }
+  }
+}
+
+/* 色板本身已在逐帧插值，保留滑块、下划线和控件的位移动效。 */
+html[data-theme-changing] .app-root {
+  & :is(.blog-header, .blog-header nav a, .resume-header nav a, .rows a, .repo, .github, .hit,
+      .search-field, .search-count > input, .search-filters select, .share, .xa-comment,
+      .member-space aside nav a, .workspace :is(input, textarea, select, .segments button, .sample)) {
+    transition-property: none !important;
+  }
+  & .member-menu :is(summary, a, button, svg) { transition-property: translate !important; }
+  & .mc input[role="switch"]::before { transition-property: transform, scale !important; }
+  & .search-count::before { transition-property: scale !important; }
+  & :is(.copy a, .project-page .tile, .archive-inner button, .page-action, .not-found-btn,
+      .talk-card, .link-card, .recent-item, .seg-btn, .refresh-btn, .search-field button,
+      .cv-shell :is(a,button,select,.cv-control), .motion-options > button, .tabs button) {
+    transition-property: transform, scale !important;
+  }
+}
+
+/* 保留 animationend；颜色过渡直接到达终态，避免极短的过渡仍占用一帧。 */
+html:is([data-motion="off"], [data-motion="reduced"]) *,
+html:is([data-motion="off"], [data-motion="reduced"]) *::before,
+html:is([data-motion="off"], [data-motion="reduced"]) *::after {
+  animation-duration: .01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

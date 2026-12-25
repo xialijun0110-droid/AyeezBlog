@@ -1,0 +1,72 @@
+/* 作品、站内工具和文章共用玻璃光边，布局、封面和内容密度由各页面决定。 */
+@media screen {
+  .project-glass, .article-glass {
+    --glass-light:color-mix(in srgb, #fff, #ffffff47 var(--theme-dark));
+    --glass-line:color-mix(in srgb, #48331c14, #ffffff1c var(--theme-dark));
+    --glass-shadow:color-mix(in srgb, #48331c29, #0009 var(--theme-dark));
+    --tint-edge:color-mix(in srgb, var(--glow, var(--spot)) var(--glow-strength, 42%), transparent);
+    position:relative;
+    min-width:0;
+    border-radius:25px;
+    background:
+      linear-gradient(148deg, var(--glass-light), transparent 30% 70%, color-mix(in srgb, var(--glass-light) 45%, transparent)),
+      radial-gradient(95% 65% at 85% 24%, var(--tint-edge), transparent),
+      radial-gradient(85% 60% at 0 38%, var(--tint-edge), transparent),
+      color-mix(in srgb, var(--base) 76%, transparent);
+    -webkit-backdrop-filter:var(--card-filter, blur(16px) saturate(145%));
+    backdrop-filter:var(--card-filter, blur(16px) saturate(145%));
+    box-shadow:0 0 0 1px var(--glass-line), 0 3px 6px -3px var(--glass-shadow),
+      var(--glass-depth, 0 14px 32px -14px) var(--glass-shadow);
+  }
+  :is(.project-glass, .article-glass)::after, .project-glass .art::after {
+    content:'';
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    border-radius:inherit;
+  }
+  /* 文章连续排列，减弱着色和投影，避免相邻卡片的阴影叠在一起。 */
+  .article-glass {
+    --glow-strength:7%;
+    --card-filter:blur(8px) saturate(125%);
+    --glass-depth:0 9px 22px -14px;
+    border-radius:20px;
+  }
+  a.article-glass:is(:hover,:focus-visible) { background-color:var(--base); }
+  :is(.project-glass, .article-glass)::after {
+    box-shadow:inset 1px 1px 1px var(--glass-light), inset -1px -1px 1px var(--glass-light),
+      inset 0 -3px 5px var(--glass-line);
+  }
+  :is(.project-glass, .article-glass) .glass-arrow, .project-glass .direct::before {
+    background:color-mix(in srgb, var(--base) 60%, transparent);
+    box-shadow:inset 0 1px 1px var(--glass-light), 0 0 0 1px var(--glass-line), 0 2px 5px -2px var(--glass-shadow);
+  }
+  :is(.project-glass, .article-glass) .glass-arrow {
+    display:grid;
+    place-items:center;
+    width:28px;
+    height:28px;
+    border-radius:50%;
+    font-size:17px;
+    pointer-events:none;
+  }
+  .article-glass .glass-arrow { flex:none; color:var(--quiet); }
+  .article-glass:is(:hover,:focus-visible) .glass-arrow { color:var(--note); }
+  .project-glass .direct:is(:hover,:focus-visible)::before,
+  .project-glass .main-link:is(:hover,:focus-visible) .glass-arrow,
+  a:is(.project-glass, .article-glass):is(:hover,:focus-visible) .glass-arrow { background:var(--base); }
+}
+@media screen and (prefers-reduced-transparency:reduce), screen and (prefers-contrast:more), screen and (forced-colors:active) {
+  .project-glass, .article-glass, :is(.project-glass, .article-glass) .glass-arrow, .project-glass .direct::before {
+    background:var(--base);
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+  }
+  :is(.project-glass, .article-glass)::after, .project-glass .art::after { content:none; }
+}
+@media screen and (prefers-contrast:more), screen and (forced-colors:active) {
+  .project-glass, .article-glass, :is(.project-glass, .article-glass) .glass-arrow, .project-glass .direct::before {
+    border:1px solid var(--ink);
+    box-shadow:none;
+  }
+}

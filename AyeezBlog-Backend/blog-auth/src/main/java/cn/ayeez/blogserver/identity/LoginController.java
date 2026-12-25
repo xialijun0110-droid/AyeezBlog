@@ -160,7 +160,8 @@ class LoginController {
         result.put("mfa",factors.enabled(a.id()));
         result.put("identities",db.queryForList("select provider from auth_identity where uid=?",String.class,a.id()));
         result.put("codes",db.queryForObject("select count(*) from auth_recovery where uid=?",Integer.class,a.id()));
-        result.put("sessions",db.queryForList("select left(digest,20) as device,agent,method,seen,digest=? as here from auth_session where uid=? and expires>? and seen>? order by seen desc limit 30",sessions.hash(r),a.id(),now(),a.admin()?now()-900:0L));
+        long at=now();
+        result.put("sessions",db.queryForList("select left(digest,20) as device,agent,method,seen,digest=? as here from auth_session where uid=? and expires>? and seen>? order by seen desc limit 30",sessions.hash(r),a.id(),at,at-SessionTiming.idle(a.admin())));
         result.put("grants",db.queryForList("select c.id,c.client_name,g.authorities from oauth2_authorization_consent g join oauth2_registered_client c on g.registered_client_id=c.id where g.principal_name=?",""+a.id()));
         result.put("events",db.queryForList("select action,source,created from auth_event where uid=? order by id desc limit 12",a.id()));
         return result;
@@ -213,6 +214,14 @@ class LoginController {
     static Object ok(Object value) {return Map.of("code",200,"data",value);}
     @GetMapping("/admin/session")
     Object admin(HttpServletRequest r) {sessions.admin(r);return ok(true);}
+    @GetMapping({"/auth/session/activity","/admin/session/activity"})
+    SessionTiming timing(HttpServletRequest r) {
+        return sessions.timing(r);
+    }
+    @PostMapping({"/auth/session/activity","/admin/session/activity"})
+    SessionTiming activity(HttpServletRequest r,@RequestBody SessionTiming.Activity activity) {
+        return sessions.timing(r,activity);
+    }
     @PostMapping({"/auth/logout","/auth/logout-all","/admin/logout"})
     Object logout(HttpServletRequest r,HttpServletResponse response) {
         if(r.getServletPath().endsWith("-all")) sessions.revoke(sessions.user(r).id());

@@ -84,6 +84,11 @@ class MemberAdmin {
                             m.media.removeMember(uid,null);
                             db.update("delete from member_media where uid=?",uid);
                             db.update("delete from member_note where uid=?",uid);
+                            // 未安装简历或作品工具的旧库仍可注销。版本记录随简历级联删除。
+                            for (String table:List.of("member_resume","member_resume_favorite","member_tool_state")) {
+                                if (db.queryForObject("select count(*) from information_schema.tables where table_schema=database() and table_name=?",
+                                        Integer.class,table)>0) db.update("delete from "+table+" where uid=?",uid);
+                            }
                             db.update("delete from member_daily where uid=?",uid);
                             db.update("delete from member_comment where uid=?",uid);
                             db.update("delete from member_follow where uid=? or target=?",uid,uid);

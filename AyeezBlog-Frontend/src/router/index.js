@@ -2,189 +2,35 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { resolveScrollBehaviorWithLenis } from '@/plugins/smoothScroll';
 import { updatePageSeo } from '@/utils/seo';
 import { ensureAdsenseLoaded } from '@/utils/adsense';
+import { routes, preloadComponent } from './routes';
 
-import Home from '@/views/Home.vue';
-// 非首页页面拆包（首页加载完后再预取，见 Home.vue）
-const About = () => import('@/views/About.vue');
-const Privacy = () => import('@/views/Privacy.vue');
-const Archive = () => import('@/views/Archive.vue');
-const Links = () => import('@/views/Links.vue');
-const Comments = () => import('@/views/Comments.vue');
-const Logs = () => import('@/views/Logs.vue');
-const PostDetail = () => import('@/views/PostDetail.vue');
-const Albums = () => import('@/views/Albums.vue');
-const AlbumDetail = () => import('@/views/AlbumDetail.vue');
-const Talks = () => import('@/views/Talks.vue');
-const TalkDetail = () => import('@/views/TalkDetail.vue');
-const NotFound = () => import('@/views/NotFound.vue');
-
-const routes = [
-  { path: '/u/:name', name: 'MemberPage', component: () => import('@/center/MemberPage.vue'),
-    meta: {title: '个人主页', robots:'noindex, nofollow',allowAds:false} },
-  { path: '/account', name: 'Account', component: () => import('@/views/Account.vue'),
-    meta: { title: '账号与安全', robots: 'noindex, nofollow', allowAds: false } },
-  ...Object.entries({ explore: '搜索与问答', resume: '个人简历' })
-    .map(([name, title]) => ({ path: '/' + name, name, component: () => import('@/views/Studio.vue'), meta: { title } })),
-  { path: '/open-source', alias: '/themes', name: 'opensource', component: () => import('@/views/OpenSource.vue'), meta: { title: '开源' } },
-  { path: '/support-me', name: 'support', component: () => import('@/views/Support.vue'), meta: { title: '支持作者' } },
-  { path: '/projects', name: 'projects', component: () => import('@/views/Projects.vue'), meta: { title: '项目展示' } },
-  { path: '/project', redirect: '/projects' },
-  { path: '/works', redirect: '/projects' },
-  { path: '/blog', redirect: '/archive' },
-  {
-    path: '/',
-    name: 'Home',
-    component: Home,
-    meta: {
-      title: '',
-      description:
-        '',
-      allowAds: true
-    }
-  },
-  {
-    path: '/about',
-    name: 'About',
-    component: About,
-    meta: {
-      title: '关于我',
-      description: '关于本站：技术栈、开源项目与联系方式介绍。',
-      allowAds: false
-    }
-  },
-  {
-    path: '/privacy',
-    name: 'Privacy',
-    component: Privacy,
-    meta: {
-      title: '隐私政策',
-      description: '本站 的博客隐私政策，说明访问统计、评论、Cookie 与第三方服务使用方式。',
-      robots: 'noindex, follow',
-      allowAds: false
-    }
-  },
-  {
-    path: '/archive',
-    name: 'Archive',
-    component: Archive,
-    meta: {
-      title: '文章归档',
-      description: '按时间轴浏览本站 博客的全部技术文章与学习笔记。',
-      allowAds: false
-    }
-  },
-  {
-    path: '/links',
-    name: 'Links',
-    component: Links,
-    meta: {
-      title: '友情链接',
-      description: '本站 博客的友情链接集合。',
-      robots: 'noindex, follow',
-      allowAds: false
-    }
-  },
-  {
-    path: '/comments',
-    name: 'Comments',
-    component: Comments,
-    meta: {
-      title: '留言板',
-      description: '本站 博客的全站评论与留言互动区。',
-      robots: 'noindex, follow',
-      allowAds: false
-    }
-  },
-  {
-    path: '/logs',
-    name: 'Logs',
-    component: Logs,
-    meta: {
-      title: '更新日志',
-      description: '本站 博客的版本迭代与功能更新记录。',
-      robots: 'noindex, follow',
-      allowAds: false
-    }
-  },
-  {
-    path: '/albums',
-    name: 'Albums',
-    component: Albums,
-    meta: {
-      title: '相册',
-      description: '本站 的摄影与生活相册。',
-      robots: 'noindex, follow',
-      allowAds: false
-    }
-  },
-  {
-    path: '/albums/:id',
-    name: 'AlbumDetail',
-    component: AlbumDetail,
-    meta: {
-      title: '相册详情',
-      robots: 'noindex, follow',
-      allowAds: false
-    }
-  },
-  {
-    path: '/talks',
-    name: 'Talks',
-    component: Talks,
-    meta: {
-      title: '说说',
-      description: '本站 的日常随记与状态动态。',
-      robots: 'noindex, follow',
-      allowAds: false
-    }
-  },
-  {
-    path: '/talks/:id',
-    name: 'TalkDetail',
-    component: TalkDetail,
-    props: true,
-    meta: {
-      title: '说说详情',
-      robots: 'noindex, follow',
-      allowAds: false
-    }
-  },
-  {
-    path: '/posts/:id',
-    name: 'PostDetail',
-    component: PostDetail,
-    props: true, // 允许通过 props 接收路由参数
-    meta: {
-      title: '文章详情',
-      // 文章页是否加载广告由 PostDetail.vue 在确认文章有效且非 editing 状态后决定
-      allowAds: false
-    }
-  },
-  {
-    path: '/:pathMatch(.*)*',
-    name: 'NotFound',
-    component: NotFound,
-    meta: {
-      title: '页面未找到',
-      description: '请求的页面不存在。',
-      robots: 'noindex, nofollow',
-      allowAds: false
-    }
-  }
-];
+const isSkillCatalog = route => route.name === 'AiSkills' && ['discover', 'mine'].includes(route.params.section || 'discover');
 
 const router = createRouter({
   history: createWebHistory(),
   routes,
   scrollBehavior(_to, _from, savedPosition) {
-    if (_to.path === _from.path && !savedPosition && !_to.hash) return false;
+    if (!savedPosition && !_to.hash && (_to.path === _from.path || (isSkillCatalog(_to) && isSkillCatalog(_from)))) return false;
     return resolveScrollBehaviorWithLenis(savedPosition);
   }
 });
 
-router.afterEach((to) => {
+// 只预取页面模块，数据仍由组件挂载时读取。加载过的组件会被路由替换为对象。
+export function preloadPage(target) {
+  preloadComponent(target.matched.at(-1)?.components?.default);
+}
+
+const favicon = document.head.querySelector('link[rel="icon"]');
+const defaultIcon = favicon?.getAttribute('href');
+
+router.afterEach((to, from, failure) => {
+  if (!failure && favicon && to.meta.favicon !== from.meta.favicon) {
+    favicon.href = to.meta.favicon || defaultIcon;
+  }
+
   updatePageSeo({
     title: to.meta?.title,
+    siteName: to.meta?.siteName,
     description: to.meta?.description,
     canonicalPath: to.path,
     robots: to.meta?.robots

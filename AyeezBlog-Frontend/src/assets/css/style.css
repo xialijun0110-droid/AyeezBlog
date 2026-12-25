@@ -1,17 +1,13 @@
+@import '../../../../AyeezBlog-AuthUI/theme.css';
+
 :root {
   --page-gutter: 16px;
   color-scheme: light;
-  --paper: #faf9f7;
-  --ink: #191918;
-  --base: #fff;
-  --quiet: #666560;
-  --rule: #dfdedb;
-  --thin: #e9e7e3;
+  --thin: color-mix(in srgb, #e9e7e3, #383834 var(--theme-dark));
   --wash: color-mix(in srgb, var(--ink) 5%, var(--base));
   --spot: var(--accent, #ffda51);
   --tint: color-mix(in srgb, var(--spot) 15%, var(--base));
-  --note: #93600c;
-  --danger: #b13221;
+  --note: color-mix(in srgb, #93600c, #f2cc6f var(--theme-dark));
   --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
   --serif: 'Songti SC', STSong, 'Noto Serif CJK SC', 'Source Han Serif SC', 'Times New Roman', serif;
   --blog-link-color: var(--ink);
@@ -21,21 +17,15 @@
   font: 15px/1.6 -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei',
     sans-serif;
   color: var(--ink);
-  background: var(--paper);
   scroll-padding-top: 74px;
   scrollbar-color: var(--rule) var(--paper);
 }
-html.dark {
-  color-scheme: dark;
-  --paper: #191917;
-  --ink: #f6f5ef;
-  --base: #20201e;
-  --quiet: #bdbbb4;
-  --rule: #464640;
-  --thin: #383834;
-  --note: #f2cc6f;
-  --danger: #ffb4b4;
-}
+/* 接管 index.html 中防止首屏闪白的静态底色。 */
+:root, html.dark { background: var(--paper); }
+/* 长短页面切换时为非覆盖式滚动条保留宽度，避免导航整体横移。 */
+html:has(.blog-header) { scrollbar-gutter: stable; }
+/* 锁定随预览一起释放，浏览器后退或直接切页也不会留下滚动锁。 */
+html:has(.img-preview[aria-modal="true"], .album-detail-page .viewer[open]) { overflow: hidden; }
 *,
 *::before,
 *::after {
@@ -89,11 +79,15 @@ button:disabled {
   background: var(--spot);
   color: var(--spot-ink, #191918);
 }
-/* 首页、内容区与导航共用同一条边线，窄屏两侧各留 16px。 */
 .page-width {
-  width: min(992px, 100% - 2 * var(--page-gutter));
+  width: calc(100% - 2 * var(--page-gutter));
   margin-inline: auto;
   min-width: 0;
+}
+/* 桌面端所有前台页面的导航、正文和页脚共用边线。 */
+@media screen and (min-width: 1024px) {
+  .app-root { --blog-gutter: 15%; }
+  .page-width { width: calc(100% - 2 * var(--blog-gutter)); }
 }
 .app-root .app-main > .xia-auth {
   padding-inline: var(--page-gutter);
@@ -160,13 +154,72 @@ button:disabled {
   color: var(--quiet);
 }
 .search-count { position: relative; }
-.search-count input { width: 100%; min-width: 0; padding-right: 76px; }
+.search-count::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+  background: currentColor;
+  color: var(--quiet);
+  mask: url('@fortawesome/fontawesome-free/svgs/solid/magnifying-glass.svg') center/contain no-repeat;
+  pointer-events: none;
+}
+.search-count > input[type=search] {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 38px var(--count-space, 80px);
+}
 .search-count .input-count {
   position: absolute;
   top: 50%;
   right: 12px;
   transform: translateY(-50%);
   pointer-events: none;
+}
+/* 复合搜索框只高亮外边框，提交按钮仍保留独立的键盘焦点。 */
+.app-main :is(.search-field, .search-count > input, .search-filters select) {
+  caret-color: var(--active, var(--note));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-main :is(.search-field, .search-count > input, .search-filters select) {
+    transition: border-color .16s, box-shadow .16s, background-color .16s;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .app-main :is(.search-field, .search-count > input, .search-filters select):hover {
+    border-color: color-mix(in srgb, var(--quiet) 56%, transparent);
+  }
+}
+.app-main :is(.search-count > input, .search-filters select):focus,
+.app-main .search-field:has(> input:focus) {
+  border-color: var(--active, var(--note));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--spot) 20%, transparent);
+}
+.search-count:focus-within::before,
+.search-field:has(> input:focus) > svg {
+  color: var(--active, var(--note));
+}
+@media (forced-colors: none) {
+  .app-main :is(.search-count > input, .search-filters select):focus,
+  .app-main .search-field:has(> input:focus) > input {
+    outline: none;
+  }
+}
+.app-main .search-field > button:focus-visible {
+  outline: 2px solid var(--active, var(--note));
+  outline-offset: -3px;
+}
+.app-main :is(.search-field, .search-count) > input::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+@media (max-width: 700px) {
+  .app-main :is(.search-field, .search-count) > input {
+    font-size: 16px;
+  }
 }
 .twikoo [data-input-count] {
   position: relative;

@@ -1,6 +1,7 @@
 package cn.ayeez.blogserver.identity;
 
 import static cn.ayeez.blogserver.identity.AuthPolicy.*;
+import static cn.ayeez.blogserver.identity.SessionTiming.*;
 import jakarta.servlet.http.*;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -45,24 +46,26 @@ class Sessions {
         var hash=policy.digest(raw);
         Long uid=sessionOwner(hash);
         if(uid==null) return null;
-        db.update("update auth_session set seen=? where digest=? and seen<?",now(),hash,now()-30);
         var account=find("id",uid);
         return account!=null && account.active?account:null;
     }
-    // 长连接校验不能刷新 seen，否则后台标签页会延长管理员的空闲会话。
-    private static final String ACTIVE_SESSION = """
-            from auth_session s join user u on s.uid=u.id where u.status=1
-            and s.expires>? and (u.role<>1 or s.seen>?) and s.digest""";
+    // 业务请求和消息心跳只校验，不把后台同步当成人工操作。
+    static final String ACTIVE_RULE = "u.status=1 and s.expires>? and s.seen>case when u.role=1 then ? else ? end";
+    private static final String ACTIVE_SESSION =
+            "from auth_session s join user u on s.uid=u.id where "+ACTIVE_RULE+" and s.digest";
     Long sessionOwner(String hash) {
-        var ids=db.queryForList("select s.uid "+ACTIVE_SESSION+"=?",Long.class,now(),now()-900,hash);
+        long at=now();
+        var ids=db.queryForList("select s.uid "+ACTIVE_SESSION+"=?",Long.class,at,at-ADMIN_IDLE,at-MEMBER_IDLE,hash);
         return ids.isEmpty()?null:ids.getFirst();
     }
     // 多个标签页共享同一个会话，心跳与群发时合并校验。
     Map<String,Long> activeOwners(Set<String> hashes) {
         if(hashes.isEmpty()) return Map.of();
         var params=new ArrayList<Object>();
-        params.add(now());
-        params.add(now()-900);
+        long at=now();
+        params.add(at);
+        params.add(at-ADMIN_IDLE);
+        params.add(at-MEMBER_IDLE);
         params.addAll(hashes);
         String placeholders=String.join(",",Collections.nCopies(hashes.size(),"?"));
         return db.query("select s.digest,s.uid "+ACTIVE_SESSION+" in ("+placeholders+")",rows -> {
@@ -70,6 +73,38 @@ class Sessions {
             while(rows.next()) owners.put(rows.getString(1),rows.getLong(2));
             return owners;
         },params.toArray());
+    }
+    private record State(long seen,long expires,boolean admin) {}
+
+    SessionTiming timing(HttpServletRequest req) {
+        return timing(req,null);
+    }
+    @Transactional
+    public SessionTiming timing(HttpServletRequest req,Activity activity) {
+        String raw=cookie("xia",req);
+        require(!raw.isEmpty(),401,"请先登录");
+        String digest=policy.digest(raw);
+        // 上报时先锁住当前会话，再按服务器时间判定是否已过期，防止并发续活已失效的会话。
+        var rows=db.query("""
+                select s.seen,s.expires,u.role from auth_session s join user u on s.uid=u.id
+                where s.digest=? and u.status=1
+                """+(activity==null?"":" for update"),
+                (r,n)->new State(r.getLong(1),r.getLong(2),r.getInt(3)==1),digest);
+        require(!rows.isEmpty(),401,"请先登录");
+        var state=rows.getFirst();
+        long at=now(), seen=state.seen(), idle=idle(state.admin());
+        require(state.expires()>at && seen+idle>at,401,"登录已过期");
+        require(state.admin() || !req.getServletPath().startsWith("/admin/"),403,"仅管理员可用");
+        String session=digest.substring(0,20);
+        if(activity!=null) {
+            activity.validate(session);
+            long last=at-activity.age();
+            if(last>seen) {
+                require(db.update("update auth_session set seen=? where digest=?",last,digest)==1,401,"登录已过期");
+                seen=last;
+            }
+        }
+        return new SessionTiming(session,at,seen+idle,state.expires());
     }
     Account user(HttpServletRequest req) {
         Account a=current(req);
@@ -88,6 +123,8 @@ class Sessions {
     Map<String,Object> start(Account a,String method,HttpServletRequest req,HttpServletResponse res) {
         require(a!=null && a.active(),403,"账号不可用");
         if(mfa.enabled(a.id)) {
+            // GitHub 身份由 OAuth 回调核验并匹配站内账号；管理员仍须先完成验证器设置。
+            if (a.admin() && "github".equals(method)) return issue(a,method,req,res);
             String t=policy.ticket("mfa",""+a.id,method,300);
             set(res,"xia-step",t,300);
             return Map.of("next","mfa");
@@ -111,9 +148,10 @@ class Sessions {
             if(history.stream().noneMatch(row->req.getRemoteAddr().equals(row.get("source")))) policy.audit(a.id(),"source:new",req);
         }
         String raw=random();
-        long ttl=a.admin()?3600:604800;
+        long ttl=a.admin()?ADMIN_LIFETIME:MEMBER_LIFETIME;
         logout(req,res);
-        db.update("insert into auth_session values(?,?,?,?,?,?,?)",policy.digest(raw),a.id,method,policy.agent(req),now(),now(),now()+ttl);
+        long at=now();
+        db.update("insert into auth_session values(?,?,?,?,?,?,?)",policy.digest(raw),a.id,method,policy.agent(req),at,at,at+ttl);
         db.update("update user set last_login_at=now() where id=?",a.id);
         policy.audit(a.id,"login:"+method,req);
         set(res,"xia",raw,ttl);

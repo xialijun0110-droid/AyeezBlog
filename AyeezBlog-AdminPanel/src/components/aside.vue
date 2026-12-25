@@ -1,14 +1,35 @@
 <script setup>
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { EditPen, SwitchButton } from '@element-plus/icons-vue'
 import { logoutApi } from '@/api/index'
 import { groups } from './navigation'
+import { pendingRoute, preloadPage } from '@/router'
+import { parentPages, returnToParent } from '@/utils/navigation'
 import Brand from './Brand.vue'
 
-defineProps({ isMobile: Boolean, visible: Boolean })
+const props = defineProps({ isMobile: Boolean, visible: Boolean })
 const emit = defineEmits(['close'])
 const router = useRouter()
 const route = useRoute()
+const menu = ref(null)
+let timer
+function cancelPreload() { clearTimeout(timer) }
+function preview(path, event) {
+  cancelPreload()
+  if (path === route.path || navigator.connection?.saveData || event.pointerType === 'touch') return
+  // 只预取停留的菜单，快速划过侧栏不会一次下载全部编辑器。
+  timer = setTimeout(() => preloadPage(router.resolve(path)), 100)
+}
+onBeforeUnmount(cancelPreload)
+watch(() => props.visible, visible => {
+  if (!visible) cancelPreload()
+  else if (props.isMobile && menu.value) {
+    const current = menu.value.querySelector('a.current') || menu.value.querySelector('a')
+    current.focus({ preventScroll: true })
+    current.scrollIntoView({ block: 'nearest' })
+  }
+}, { flush: 'post' })
 async function logout() {
   try {
     await logoutApi()
@@ -24,21 +45,31 @@ function current(path) {
   if (route.name === 'LogsView') return path === '/logs'
   return path === route.path
 }
+function selectMenu(event, path) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  emit('close')
+  if (parentPages[route.name] !== path) return
+  event.preventDefault()
+  returnToParent(router)
+}
 </script>
 <template>
-  <aside class="studio-menu" v-if="!isMobile || visible" @keydown.esc="emit('close')">
+  <aside ref="menu" class="studio-menu" v-if="!isMobile || visible" @keydown.esc="emit('close')">
     <router-link @click="emit('close')" class="brand-link" to="/"><Brand /></router-link>
     <router-link @click="emit('close')" class="compose" to="/add-article"
+      @pointerenter="preview('/add-article', $event)" @pointerleave="cancelPreload"
       ><el-icon><EditPen /></el-icon>写文章</router-link
     >
     <nav aria-label="后台导航">
       <section v-for="group in groups" :key="group.title">
         <h2>{{ group.title }}</h2>
         <router-link
-          @click="emit('close')"
+          @click.capture="selectMenu($event, path)"
           v-for="[path, label, icon] in group.items"
           :key="path"
-          :to="path"
+          :to="route.path === path ? route.fullPath : path"
+          @pointerenter="preview(path, $event)" @pointerleave="cancelPreload"
+          :aria-busy="pendingRoute?.path === path"
           :class="{ current: current(path) }"
         >
           <el-icon><component :is="icon" /></el-icon>{{ label }}
@@ -52,6 +83,7 @@ function current(path) {
 </template>
 <style scoped>
 .studio-menu {
+  overscroll-behavior: contain;
   flex: 0 0 218px;
   width: 218px;
   background: var(--base);
@@ -121,6 +153,11 @@ nav a.current:after {
   border-radius: 50%;
   background: var(--spot);
   box-shadow: 0 0 0 1px #8a65001c;
+}
+@media (prefers-reduced-motion: no-preference) {
+  nav a { transition: background-color .12s ease, color .12s ease; }
+  nav a[aria-busy=true] { animation: pending .18s .12s forwards; }
+  @keyframes pending { to { background-color: var(--wash); } }
 }
 .el-icon {
   font-size: 17px;

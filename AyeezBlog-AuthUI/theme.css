@@ -1,0 +1,30 @@
+/* 全站只过渡一次深色占比，独立底色、边线和渐变都从同一帧取色。 */
+@property --theme-dark {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
+:root {
+  --theme-dark: 0%;
+  --paper: color-mix(in srgb, #faf9f7, #191917 var(--theme-dark));
+  --base: color-mix(in srgb, #fff, #20201e var(--theme-dark));
+  --rule: color-mix(in srgb, #dfdedb, #464640 var(--theme-dark));
+  --danger: color-mix(in srgb, #b13221, #ffb4b4 var(--theme-dark));
+}
+:root, body {
+  --ink: color-mix(in srgb, #191918, #f6f5ef var(--theme-dark));
+  --quiet: color-mix(in srgb, #666560, #bdbbb4 var(--theme-dark));
+}
+html.dark {
+  color-scheme: dark;
+  --theme-dark: 100%;
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  html[data-theme-changing]:not([data-motion="off"], [data-motion="reduced"]) {
+    transition: --theme-dark .2s ease;
+  }
+}
+html[data-theme-changing] .auth-field input { transition-property: none !important; }
+html[data-theme-changing] .auth-field label {
+  transition-property: top, left, padding, font-size !important;
+}

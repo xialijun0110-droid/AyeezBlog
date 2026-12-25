@@ -1,5 +1,6 @@
 <script setup>
-import { ref, onBeforeUnmount, watchEffect } from 'vue'
+import { ref, onBeforeUnmount, watch } from 'vue'
+import { applyTheme } from '../../../AyeezBlog-AuthUI/theme'
 
 const system = window.matchMedia('(prefers-color-scheme: dark)')
 const storageKey = 'xia-appearance'
@@ -16,9 +17,7 @@ function toggle() {
 }
 system.addEventListener('change', followSystem)
 onBeforeUnmount(() => system.removeEventListener('change', followSystem))
-watchEffect(() => {
-  document.documentElement.classList.toggle('dark', dark.value)
-})
+watch(dark, applyTheme, { immediate: true })
 </script>
 <template>
   <button type="button" class="theme-switch" aria-label="切换明暗主题" :aria-pressed="dark" @click="toggle">
@@ -32,43 +31,4 @@ watchEffect(() => {
     ></span>
   </button>
 </template>
-<style scoped>
-.theme-switch {
-  width: 44px;
-  height: 24px;
-  position: relative;
-  border: 1px solid var(--rule);
-  border-radius: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1px;
-  background: none;
-  cursor: pointer;
-}
-.theme-switch::before {
-  content: '';
-  position: absolute;
-  inset: -9px 0;
-}
-span {
-  width: 19px;
-  height: 19px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--quiet);
-}
-svg {
-  width: 12px;
-  height: 12px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-}
-.selected {
-  background: var(--ink);
-  color: var(--base);
-}
-</style>
+<style scoped src="../../../AyeezBlog-AuthUI/themeSwitch.css"></style>

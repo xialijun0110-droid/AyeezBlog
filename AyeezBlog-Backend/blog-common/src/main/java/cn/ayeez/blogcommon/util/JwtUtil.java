@@ -9,6 +9,8 @@ import io.jsonwebtoken.security.Keys;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Date;
 import java.util.Map;
 import java.util.UUID;
@@ -21,8 +23,7 @@ public class JwtUtil {
 
     private static SecretKey secretKey;
 
-    // 默认过期时间：1 小时（单位：毫秒）
-    private static final long EXPIRATION = 60 * 60 * 1000L;
+    private static final Duration EXPIRATION = Duration.ofHours(1);
 
     /**
      * 启动时校验签名密钥，避免服务启动后才发现管理端无法登录。
@@ -48,11 +49,16 @@ public class JwtUtil {
      * @return JWT 字符串
      */
     public static String generateToken(Map<String, Object> claims) {
+        return generateToken(claims, EXPIRATION);
+    }
+
+    public static String generateToken(Map<String, Object> claims, Duration lifetime) {
+        Instant issued = Instant.now();
         return Jwts.builder()
                 .setClaims(claims)
                 .setId(UUID.randomUUID().toString())
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + EXPIRATION))
+                .setIssuedAt(Date.from(issued))
+                .setExpiration(Date.from(issued.plus(lifetime)))
                 .signWith(secretKey, SignatureAlgorithm.HS256)
                 .compact();
     }

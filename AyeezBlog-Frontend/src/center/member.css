@@ -7,10 +7,6 @@
   min-width: 0;
 }
 /* 仅个人中心使用双栏玻璃外壳，不影响公开主页和文章阅读工具。 */
-.app-root:has(.member-space) .account-bar,
-.member-space.page-width {
-  width: min(1160px, 100% - var(--page-gutter) * 2);
-}
 .member-space {
   --surface: color-mix(in srgb, var(--base) 92%, transparent);
   --group: color-mix(in srgb, var(--ink) 4%, var(--surface));
@@ -90,6 +86,7 @@
 .member-space .menu-item.preferences { --symbol: #7764ca; }
 .member-space .menu-item.security { --symbol: #398268; }
 .member-space .menu-item.access { --symbol: #626b7b; }
+.member-space .menu-item.admin { --symbol: #4e5eb8; }
 .member-space aside nav a:hover { background: var(--wash); text-decoration: none; }
 .member-space aside nav a[aria-current] { background: var(--tint); font-weight: 620; }
 .member-space aside nav .visit-home { font-size: 14px; color: var(--secondary); padding-left: 17px; gap: 17px; }
@@ -209,11 +206,19 @@
   box-shadow: 0 1px 5px #0002, inset 0 0 0 1px var(--hairline);
 }
 .member-space .workspace .inbox-pages {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin-top: 18px;
+  width: fit-content;
+  margin: 18px auto 0;
+}
+.member-space .inbox-pages .motion-loading {
+  position: absolute;
+  left: calc(100% + 8px);
+  display: flex;
+  color: var(--secondary);
 }
 .member-space .workspace .inbox-pages :is(button, select) {
   width: auto;
@@ -225,7 +230,15 @@
 @media (max-width: 740px) {
   .member-space .workspace .inbox-pages :is(button, select) { min-height: 44px; padding-inline: 7px; }
 }
-.member-space .workspace .message-group { margin-top: 16px; }
+.member-space .inbox-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+  overflow: clip;
+  /* 跨页共用的日期分组可能从底部移到顶部，不能用它作为页面滚动锚点。 */
+  overflow-anchor: none;
+}
 .member-space .workspace .panel .message-group h2 { color: var(--secondary); font-size: 14px; margin-bottom: 9px; }
 .member-space .workspace .inbox-tools { margin-bottom: 20px; }
 .member-space .workspace .inbox-tools label { display: flex; align-items: center; margin: 0; }
@@ -268,7 +281,7 @@
 .member-space .event-list time { font-size: 13px; color: var(--secondary); font-variant-numeric: tabular-nums; }
 .member-space .message-group .unread .item-copy { font-weight: 600; }
 .member-space .message-group small { font-weight: 400; }
-.member-space .message-group .unread .item-symbol::after {
+.member-space .message-group .item-symbol::after {
   content: '';
   position: absolute;
   top: -3px;
@@ -278,7 +291,9 @@
   border-radius: 50%;
   background: var(--spot);
   box-shadow: 0 0 0 2px var(--base);
+  scale: 0;
 }
+.member-space .message-group .unread .item-symbol::after { scale: 1; }
 .member-space .workspace .identity .account-summary { padding: 18px 0 8px; }
 .member-space .workspace .identity .account-summary strong { font-size: 16px; }
 @container (max-width: 490px) {
@@ -400,12 +415,37 @@
 }
 .member-space .workspace :is(input, textarea, select) { transition: border-color .2s, box-shadow .2s; }
 .member-space .mobile-title, .member-space .center-back { display: none; }
+.member-title-leave-active { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-motion="off"], [data-motion="reduced"]) .member-space :is(aside, .workspace) {
-    animation: member-enter .42s ease-out backwards;
+    animation: member-enter .24s var(--motion-out, ease-out);
   }
-  .member-space .workspace { animation-delay: .07s; }
-  @keyframes member-enter { from { opacity: 0; transform: translateY(10px); } }
+  html:not([data-motion="off"], [data-motion="reduced"]) .member-title-enter-active {
+    animation: member-enter .18s var(--motion-out, ease-out);
+  }
+  html:not([data-motion="off"], [data-motion="reduced"]) .member-space .menu-symbol,
+  html:not([data-motion="off"], [data-motion="reduced"]) .member-space .message-group .item-symbol::after {
+    transition: scale .22s var(--motion-pop, ease-out);
+  }
+  html:not([data-motion="off"], [data-motion="reduced"]) .member-space .segments button {
+    transition: color .14s, background-color .17s, box-shadow .17s;
+  }
+  html:not([data-motion="off"], [data-motion="reduced"]) .mc input[role="switch"] {
+    transition: background-color .18s, border-color .18s, opacity .14s;
+  }
+  html:not([data-motion="off"], [data-motion="reduced"]) .mc input[role="switch"]::before {
+    transition: transform .21s var(--motion-pop, ease-out), background-color .15s, scale .12s;
+  }
+  html:not([data-motion="off"], [data-motion="reduced"]) .mc input[role="switch"]:enabled:active::before {
+    scale: 1.13;
+  }
+  html:not([data-motion="off"], [data-motion="reduced"]) .member-space .workspace[data-tab="preferences"] .sample {
+    transition: border-color .18s;
+  }
+  @keyframes member-enter { from { opacity: .4; translate: 0 5px; } }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 741px) {
+  html:not([data-motion="off"], [data-motion="reduced"]) .member-space a[aria-current] .menu-symbol { scale: 1.08; }
 }
 .member-space .workspace,
 .mc fieldset {
@@ -534,6 +574,7 @@
 }
 .mc input[type='range'] {
   display: block;
+  background-color: transparent;
   width: 100%;
   margin: 10px 0;
 }
@@ -661,7 +702,6 @@ html[data-layout='list'] .feed .post {
   align-items: center;
   gap: 18px;
   padding-bottom: 15px;
-  border-bottom: 1px dashed var(--rule);
 }
 html[data-layout='list'] .feed .meta {
   display: none;
@@ -704,14 +744,6 @@ html[data-code]:not([data-code='']) .post-container pre span:is(.hljs-keyword, .
 html[data-code]:not([data-code='']) .post-container pre span:is(.hljs-string, .hljs-number) {
   color: var(--code-string) !important;
 }
-html[data-motion='off'] *,
-html[data-motion='reduced'] .app-main * {
-  animation-duration: 0.01ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
-  scroll-behavior: auto !important;
-}
-
 .member-loading {
   display: flex;
   justify-content: center;

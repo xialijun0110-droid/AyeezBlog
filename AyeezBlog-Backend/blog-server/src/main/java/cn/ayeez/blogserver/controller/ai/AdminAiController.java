@@ -58,7 +58,7 @@ public class AdminAiController {
     }
 
     /**
-     * 火山引擎即梦（智能视觉）文生图生成封面并转存七牛，返回持久封面 URL。
+     * 火山引擎即梦（智能视觉）生成封面，按当前图片存储配置保存并返回持久地址。
      */
     @PostMapping("/article-cover")
     public Result<Map<String, String>> generateArticleCover(@RequestBody ArticleCoverRequest body) {

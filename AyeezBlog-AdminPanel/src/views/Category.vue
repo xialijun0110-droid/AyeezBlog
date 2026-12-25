@@ -1,23 +1,18 @@
 <template>
   <div class="category-page page-card">
     <div class="page-toolbar">
-      <el-input
-        v-model="keyword"
-        placeholder="请输入分类名称"
-        clearable
-        class="toolbar-input"
-      />
-      <el-button type="primary" @click="fetchList">搜索</el-button>
+      <ListSearch v-model="keyword" placeholder="请输入分类名称" :search="fetchList" :busy="loading" @clear="fetchList" />
       <el-button type="success" @click="openAddDialog">新增分类</el-button>
     </div>
 
     <div class="table-wrap">
-    <el-table :data="tableData" stripe style="width: 100%;">
-      <el-table-column prop="id" label="ID" width="90" />
+    <el-table :data="tableData" row-key="id" stripe style="width: 100%;" :aria-busy="loading">
+      <template #empty>{{ loading ? '加载中…' : failed ? '加载失败，请重新搜索' : '暂无分类' }}</template>
+      <el-table-column prop="id" label="ID" width="65" />
       <el-table-column prop="name" label="分类名称" min-width="180" />
       <el-table-column prop="description" label="描述" min-width="260" />
       <el-table-column prop="sort" label="排序" width="100" />
-      <el-table-column label="文章数" width="120">
+      <el-table-column label="文章数" width="90" fixed="right">
         <template #default="scope">
           <el-button type="primary" link @click="showPosts(scope.row)">
             {{ scope.row.postCount || 0 }}
@@ -38,15 +33,14 @@
     <div class="tree-wrap">
       <div class="tree-header">
         <h3>分类目录视图</h3>
-        <el-button size="small" @click="refreshTree">刷新目录</el-button>
+        <el-button size="small" :disabled="loading" @click="refreshTree">刷新目录</el-button>
       </div>
-      <el-empty v-if="!categoryTree.length" description="暂无可展示的分类目录" />
+      <p v-if="loading && !tableData.length" role="status">正在读取分类…</p>
+      <p v-else-if="failed" role="alert">目录读取失败，请刷新重试。</p>
+      <el-empty v-else-if="!tableData.length" description="暂无可展示的分类目录" />
       <el-tree
-        v-else
-        :data="categoryTree"
-        node-key="key"
-        default-expand-all
-        :expand-on-click-node="false"
+        v-else ref="tree" :key="treeVersion" node-key="key" lazy :load="loadChildren"
+        :props="{ isLeaf: 'leaf' }" :default-expanded-keys="expanded || folders.open"
       >
         <template #default="{ data }">
           <div class="tree-node">
@@ -85,11 +79,15 @@
       </template>
     </el-dialog>
 
-    <el-dialog :title="postDialogTitle" v-model="postDialogVisible" width="720px">
-      <el-table :data="postList" stripe style="width: 100%;">
-        <el-table-column prop="id" label="文章ID" width="140" />
-        <el-table-column prop="title" label="标题" min-width="380" />
-        <el-table-column label="操作" width="120">
+    <el-dialog :model-value="!!group" width="720px"
+      :title="'分类「' + (group?.name || '') + '」下的文章' + (postLoading || postError ? '' : '（' + postList.length + '）')"
+      @update:model-value="closePosts">
+      <el-skeleton v-if="postLoading" :rows="2" />
+      <p v-else-if="postError" role="alert">获取文章失败。<el-button link @click="showPosts(group)">重试</el-button></p>
+      <el-table v-else :data="postList" row-key="id" empty-text="暂无文章">
+        <el-table-column prop="id" label="文章ID" :width="isMobile ? 80 : 140" />
+        <el-table-column prop="title" label="标题" min-width="110" />
+        <el-table-column label="操作" :width="isMobile ? 68 : 80" fixed="right">
           <template #default="scope">
             <el-button type="primary" link @click="goEditPost(scope.row)">编辑</el-button>
           </template>
@@ -100,23 +98,28 @@
 </template>
 
 <script>
+import { ElInputNumber, ElTable, ElTableColumn, ElTree } from 'element-plus'
+import { readPageState, savePageState } from '@/utils/navigation'
+import { useTaxonomy } from './useTaxonomy'
+import ListSearch from '@/components/ListSearch.vue'
 import { addCategory, deleteCategory, getCategoryList, getCategoryPosts, updateCategory } from '@/api'
 import { Document, FolderOpened } from '@element-plus/icons-vue'
 
 export default {
   components: {
+    ElInputNumber, ElTable, ElTableColumn, ElTree,
+    ListSearch,
     FolderOpened,
     Document
   },
+  setup() {
+    return useTaxonomy('分类', getCategoryList, getCategoryPosts)
+  },
   data() {
     return {
-      keyword: '',
-      tableData: [],
-      categoryTree: [],
+      expanded: readPageState().expanded,
+      treeVersion: 0,
       dialogVisible: false,
-      postDialogVisible: false,
-      postDialogTitle: '分类下文章',
-      postList: [],
       isEdit: false,
       form: {
         id: null,
@@ -126,70 +129,60 @@ export default {
       }
     }
   },
-  mounted() {
-    this.fetchList()
+  computed: {
+    // 分类及文章总数已有接口返回，仅在展开分支时读取该分类的文章。
+    folders() {
+      const nodes = new Map(this.tableData.map(row => [row.id, {
+        key: 'category-' + row.id, type: 'category', label: row.name + ' (' + row.postCount + ')',
+        raw: row, folders: [], leaf: !Number(row.postCount)
+      }]))
+      const roots = [], open = []
+      for (const node of nodes.values()) {
+        const parent = nodes.get(node.raw.parentId)
+        if (parent && parent !== node) {
+          parent.folders.unshift(node)
+          parent.leaf = false
+        } else roots.push(node)
+      }
+      for (const node of nodes.values()) {
+        if (node.folders.length && !Number(node.raw.postCount)) open.push(node.key)
+      }
+      return { roots, open }
+    }
+  },
+  watch: {
+    tableData(_, previous) {
+      if (previous.length) this.expanded = this.openFolders()
+      this.treeVersion++
+    }
+  },
+  beforeRouteLeave(to, from) {
+    savePageState(from, { expanded: this.openFolders() })
   },
   methods: {
-    async fetchList() {
-      try {
-        const data = await getCategoryList({ keyword: this.keyword || undefined })
-        this.tableData = data || []
-        await this.buildTreeData()
-      } catch (error) {
-        console.error('获取分类列表失败:', error)
-        this.$message.error('获取分类列表失败')
-      }
+    openFolders() {
+      return this.$refs.tree?.getNode ? this.tableData.map(row => 'category-' + row.id)
+        .filter(key => this.$refs.tree.getNode(key)?.expanded) : this.expanded?.slice()
     },
     async refreshTree() {
-      await this.buildTreeData()
-      this.$message.success('目录已刷新')
+      if (await this.fetchList() !== undefined) this.$message.success('目录已刷新')
     },
-    async buildTreeData() {
-      if (!this.tableData.length) {
-        this.categoryTree = []
-        return
+    async loadChildren(node, resolve, reject) {
+      if (node.level === 0) return resolve(this.folders.roots)
+      const { folders, raw } = node.data
+      if (!Number(raw.postCount)) return resolve(folders)
+      const version = this.treeVersion
+      try {
+        const posts = await this.postsFor(raw)
+        if (version !== this.treeVersion) return reject()
+        resolve([...folders, ...posts.map(post => ({
+          key: 'post-' + raw.id + '-' + post.id, type: 'post',
+          label: post.title || '文章 ' + post.id, raw: post, leaf: true
+        }))])
+      } catch {
+        reject()
+        if (version === this.treeVersion) this.$message.error('获取分类文章失败，请重新展开')
       }
-      const postMap = {}
-      const postTasks = this.tableData.map(async (item) => {
-        try {
-          const posts = await getCategoryPosts({ id: item.id })
-          postMap[item.id] = posts || []
-        } catch (error) {
-          postMap[item.id] = []
-          console.error(`获取分类 ${item.id} 的文章失败:`, error)
-        }
-      })
-      await Promise.all(postTasks)
-      this.categoryTree = this.composeCategoryTree(this.tableData, postMap)
-    },
-    composeCategoryTree(categories, postMap) {
-      const nodeMap = new Map()
-      categories.forEach((item) => {
-        const posts = postMap[item.id] || []
-        nodeMap.set(item.id, {
-          key: `category-${item.id}`,
-          type: 'category',
-          label: `${item.name} (${posts.length})`,
-          raw: item,
-          children: posts.map((post) => ({
-            key: `post-${item.id}-${post.id}`,
-            type: 'post',
-            label: post.title || `文章 ${post.id}`,
-            raw: post
-          }))
-        })
-      })
-      const roots = []
-      categories.forEach((item) => {
-        const node = nodeMap.get(item.id)
-        const parentId = item.parentId
-        if (parentId && nodeMap.has(parentId)) {
-          nodeMap.get(parentId).children.unshift(node)
-        } else {
-          roots.push(node)
-        }
-      })
-      return roots
     },
     openAddDialog() {
       this.isEdit = false
@@ -245,17 +238,6 @@ export default {
         })
         .catch(() => {})
     },
-    async showPosts(row) {
-      try {
-        const data = await getCategoryPosts({ id: row.id })
-        this.postList = data || []
-        this.postDialogTitle = `分类「${row.name}」下的文章（${this.postList.length}）`
-        this.postDialogVisible = true
-      } catch (error) {
-        console.error('获取分类文章失败:', error)
-        this.$message.error('获取分类文章失败')
-      }
-    },
     goEditPost(row) {
       this.$router.push(`/edit-article/${row.id}`)
     }
@@ -290,7 +272,8 @@ export default {
 }
 
 .tree-node {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -304,6 +287,13 @@ export default {
   min-width: 0;
 }
 
+.tree-node-left span { overflow: hidden; text-overflow: ellipsis; }
+.tree-wrap :deep(.el-tree-node__content) { height: auto; min-height: 36px; }
+/* 异步展开时直接给文章行留出完整高度，避免按钮在按下与松开之间移位。 */
+.tree-wrap :deep(.el-tree-node__children) {
+  transition: none;
+  max-height: none !important;
+}
 .tree-node-icon {
   color: var(--quiet);
 }
@@ -324,6 +314,8 @@ export default {
     gap: 4px;
   }
 
+  .tree-node-left { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .tree-node { padding-block: 5px; }
   .tree-node-actions {
     white-space: normal;
   }

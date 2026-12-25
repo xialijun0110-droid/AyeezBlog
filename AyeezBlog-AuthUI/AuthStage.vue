@@ -1,8 +1,10 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { mountGalaxy } from './galaxy.js'
+import { brandLabel } from './brand.js'
 
 const props = defineProps({ appearance: Object, subtitle: String, title: String, admin: Boolean, signup: Boolean, failure: [String, Boolean] })
+const label = computed(() => brandLabel(props.appearance?.name))
 const canvas = ref(null)
 const panel = ref(null)
 let galaxy
@@ -32,7 +34,10 @@ defineExpose({ celebrate })
   <section class="xia-auth" :class="{ 'account-glass': appearance }">
     <canvas v-if="!appearance" ref="canvas" aria-hidden="true" />
     <div v-if="appearance" class="login-brand">
-      <strong><img :src="appearance.logo" alt="" />{{ appearance.name }}</strong>
+      <strong>
+        <img :src="appearance.logo" :alt="label ? '' : appearance.name" />
+        {{ label }}
+      </strong>
       <p>{{ appearance.tagline }}</p>
     </div>
     <Transition name="turn" mode="out-in">
@@ -52,7 +57,6 @@ defineExpose({ celebrate })
 <style scoped>
 .xia-auth {
   --field-line: color-mix(in srgb, var(--ink) 22%, transparent);
-  --danger: #b13221;
   --header-height: 64px;
   isolation: isolate;
   overflow-anchor: none;
@@ -68,7 +72,6 @@ defineExpose({ celebrate })
   overflow-wrap: anywhere;
   overflow: clip;
 }
-:global(html.dark .xia-auth) { --danger: #ffb4b4; }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 .auth-panel {
   width: min(100%, 440px);

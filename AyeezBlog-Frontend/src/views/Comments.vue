@@ -99,13 +99,12 @@
         </div>
       </div>
 
-      <div v-comment-limits class="comment-card">
+      <div class="comment-card">
         <div class="card-header">
           <h2 class="card-title">留言区</h2>
           <span class="meta-muted">提示：这里发表的是本页（/comments）评论</span>
         </div>
-        <div id="tcomment" ref="twikooEmbed" class="twikoo-wrap"></div>
-        <p v-if="twikooEmbedError" class="twikoo-embed-error">{{ twikooEmbedError }}</p>
+        <TwikooEmbed id="tcomment" class="twikoo-wrap" path="/comments" />
       </div>
       </template>
     </div>
@@ -114,7 +113,8 @@
 
 <script>
 import { fetchAllPosts } from '@/api';
-import { commentLimits, loadTwikoo, getTwikooEnvId, mapCommentPathToPagePath, twikooKeysForUrl, htmlToText, fetchTwikooComments } from '@/utils/twikoo';
+import TwikooEmbed from '@/components/TwikooEmbed.vue';
+import { getTwikooEnvId, mapCommentPathToPagePath, twikooKeysForUrl, htmlToText, fetchTwikooComments } from '@/utils/twikoo';
 
 const CommentNode = {
   name: 'CommentNode',
@@ -158,12 +158,10 @@ const CommentNode = {
 };
 
 export default {
-  directives: { commentLimits },
   name: 'Comments',
-  components: { CommentNode },
+  components: { CommentNode, TwikooEmbed },
   data() {
     return {
-      twikooEmbedError: '',
 
       viewMode: 'recent', // recent | tree
 
@@ -227,34 +225,9 @@ export default {
     }
   },
   mounted() {
-    if (!this.twikooEnvId) { this.twikooEmbedError = '站长暂未开启评论'; return; }
-    this.initTwikooEmbed();
-    this.loadAllSiteComments();
+    if (this.twikooEnvId) this.loadAllSiteComments();
   },
   methods: {
-    async initTwikooEmbed() {
-      this.twikooEmbedError = '';
-      await this.$nextTick();
-      const el = this.$refs.twikooEmbed;
-      if (!el) {
-        this.twikooEmbedError = '留言区容器未就绪，请刷新重试';
-        return;
-      }
-      try {
-        const tw = await loadTwikoo();
-        await Promise.resolve(
-          tw.init({
-            envId: this.twikooEnvId,
-            el,
-            path: '/comments'
-          })
-        );
-      } catch (e) {
-        const msg = e && e.message ? e.message : String(e);
-        console.error('Twikoo 留言区初始化失败', e);
-        this.twikooEmbedError = `Twikoo 加载失败：${msg}`;
-      }
-    },
     normalizeCommentNode(node) {
       if (!node || typeof node !== 'object') return node;
       if (!node.commentText) {
@@ -824,13 +797,6 @@ export default {
 #tcomment {
   color: var(--ink);
   min-height: 120px;
-}
-
-.twikoo-embed-error {
-  margin-top: 10px;
-  font-size: 13px;
-  color: var(--danger);
-  line-height: 1.5;
 }
 
 /* Twikoo：用 :deep 覆盖内部样式，贴合站点黑金/绿色调 */

@@ -2,6 +2,7 @@ package cn.ayeez.blogserver.service.impl;
 
 import cn.ayeez.blogpojo.bo.Auth;
 import cn.ayeez.blogpojo.dto.response.LoginInfo;
+import cn.ayeez.blogserver.identity.SessionTiming;
 import cn.ayeez.blogserver.mapper.AuthMapper;
 import cn.ayeez.blogserver.service.AdminSessionStore;
 import cn.ayeez.blogserver.service.AdminTotp;
@@ -14,6 +15,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -63,7 +65,7 @@ public class AuthServiceImpl implements AuthService {
         Map<String, Object> claims = new HashMap<>();
         claims.put("username", user.getUsername());
         claims.put("purpose", "admin-cookie-v1");
-        String jwt = JwtUtil.generateToken(claims);
+        String jwt = JwtUtil.generateToken(claims, Duration.ofSeconds(SessionTiming.ADMIN_LIFETIME));
         sessions.create(UUID.fromString(JwtUtil.parseToken(jwt).getId()), credentialStamp(user, stored));
         return new LoginInfo(user.getId(), user.getUsername(), user.getNickname(), jwt);
     }
@@ -76,6 +78,14 @@ public class AuthServiceImpl implements AuthService {
         }
         var user = authMapper.findByUsername(claims.get("username", String.class));
         return user != null && sessions.matches(UUID.fromString(claims.getId()), credentialStamp(user, user.getPassword()));
+    }
+
+    @Override
+    public SessionTiming activity(String token, SessionTiming.Activity activity) {
+        // AdminTokenFilter 已核对账号和凭据，直接从签名令牌读取固定截止时间。
+        Claims claims = validatedClaims(token);
+        if (claims == null) return null;
+        return sessions.activity(UUID.fromString(claims.getId()), claims.getExpiration().toInstant().getEpochSecond(), activity);
     }
 
     @Override

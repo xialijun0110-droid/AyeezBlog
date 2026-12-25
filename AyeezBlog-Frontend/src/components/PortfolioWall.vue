@@ -1,4 +1,5 @@
 <script setup>
+import '@/assets/css/portfolio.css'
 import { settings } from '../center/member'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { site, sectionEnabled } from '../studio'

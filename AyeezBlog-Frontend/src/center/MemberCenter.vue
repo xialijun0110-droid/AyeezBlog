@@ -1,22 +1,23 @@
 <script setup>
-import { computed, watch, ref, onBeforeUnmount } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, watch, ref, nextTick, onBeforeUnmount } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   member,
   refreshMember,
   clearMember,
   unread,
-  messages, messageTotal, inboxPage as page, inboxSize, selectInbox, inboxLoading, inboxError,
+  messages, messageTotal, inboxPage, inboxTarget, inboxSize, selectInbox, inboxLoading, inboxError,
   center,
   inbox,
   stamp,
   article,
-  home,
   settings,
   allowed,
   useAction,
 } from './member'
+import { home } from './publicMember'
 import { getLenis } from '@/plugins/smoothScroll'
+import { motionEnabled } from '@/utils/motion'
 import { eventLabel } from './accountEvents'
 import Avatar from './Avatar.vue'
 import EditProfile from './EditProfile.vue'
@@ -25,8 +26,9 @@ import Bookshelf from './Bookshelf.vue'
 import Activity from './Activity.vue'
 import AccessPanel from './AccessPanel.vue'
 
-const props = defineProps({ profile: Object, recovery: Boolean, attention: Boolean })
+const props = defineProps({ profile: Object, adminHref: String, recovery: Boolean, attention: Boolean })
 const route = useRoute()
+const router = useRouter()
 const { busy, error, run } = useAction()
 const tabs = {
   profile: '个人资料',
@@ -47,18 +49,24 @@ const icons = {
   access: 'M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16',
 }
 const menu = computed(() => !Object.hasOwn(tabs, route.query.tab) && route.hash !== '#grants')
+function backToMenu() {
+  // 从菜单进入时直接退回，直达子页时替换当前记录，避免返回后又跳进同一子页。
+  if (router.options.history.state?.back === '/account') router.back()
+  else router.replace('/account')
+}
 function scrollToTop() {
   const scroll = getLenis()
   if (scroll) scroll.scrollTo(0, { immediate: true })
   else window.scrollTo(0, 0)
 }
-watch(() => [route.query.tab, route.hash], () => {
+watch([() => route.query.tab, () => route.hash], () => {
   if (!route.hash) scrollToTop()
 }, { flush: 'post' })
 const tab = computed(() =>
   route.hash === '#grants' ? 'security' : Object.hasOwn(tabs, route.query.tab) ? route.query.tab : 'profile',
 )
 const ready = computed(() => member.value && props.profile?.id === member.value.id)
+const publicPage = computed(() => ready.value && settings.value.public === '1' && allowed('pages') && home(member.value.publicId))
 const load = () => run(refreshMember)
 watch(
   () => props.profile?.id,
@@ -72,6 +80,8 @@ watch(
 )
 watch(() => props.recovery, active => { if (!active && props.profile) load() })
 const onlyUnread = ref(true)
+const messageList = ref(null)
+const page = computed(() => inboxLoading.value ? inboxTarget.value : inboxPage.value)
 const pages = computed(() => Math.ceil((onlyUnread.value ? unread.value : messageTotal.value) / inboxSize))
 watch(tab, (t) => {
   error.value = ''
@@ -85,8 +95,24 @@ function filterMessages(value) {
 }
 function changePage(next) {
   selectInbox(onlyUnread.value, next)
-  scrollToTop()
 }
+watch(inboxPage, async (next, previous, onCleanup) => {
+  const list = messageList.value
+  if (!list || !messages.value.length) return
+  // 更新 DOM 前保留已展示的高度，避免末页消息较少时分页栏和滚动位置一起上跳。
+  const before = list.getBoundingClientRect().height
+  list.style.minHeight = before + 'px'
+  if (!motionEnabled() || !list.animate) return
+  await nextTick()
+  const after = list.getBoundingClientRect().height
+  const frames = {
+    transform: [`translateX(${next > previous ? 6 : -6}px)`, 'none'],
+    opacity: [.88, 1],
+  }
+  if (after > before) frames.height = [before + 'px', after + 'px']
+  const motion = list.animate(frames, { duration: 160, easing: 'cubic-bezier(.2,.75,.25,1)' })
+  onCleanup(() => motion.cancel())
+})
 const messageGroups = computed(() => {
   const groups = new Map()
   for (const item of messages.value) {
@@ -104,7 +130,9 @@ function mark(item) {
 }
 </script>
 <template>
-  <slot v-if="recovery || !profile" />
+  <!-- 授权回调从会话检查到资料就绪共用同一加载画面，失败时仍显示重试入口。 -->
+  <slot v-if="$slots.loading && !recovery && !ready && (!profile || busy)" name="loading" />
+  <slot v-else-if="recovery || !profile" />
   <div v-else class="member-space mc page-width" :class="{ 'show-menu': menu }">
     <aside>
       <h1 class="mobile-title">个人中心</h1>
@@ -130,19 +158,29 @@ function mark(item) {
           </span>
           {{ label }} <b v-if="key === 'inbox' && unread">{{ unread }}</b>
         </router-link>
-        <router-link v-if="settings.public === '1' && allowed('pages')" class="visit-home" :to="home(profile.username)"
+        <router-link class="menu-item library" to="/tools/resume/mine">
+          <span class="menu-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM9 11h6M9 15h5"/></svg></span>
+          我的简历
+        </router-link>
+        <a v-if="ready && adminHref" class="menu-item admin" :href="adminHref">
+          <span class="menu-symbol" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z"/></svg>
+          </span>
+          进入后台管理
+        </a>
+        <router-link v-if="publicPage" class="visit-home" :to="publicPage"
           ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6L9 15m1-10H5a1 1 0 0 0-1 1v13q0 1 1 1h13q1 0 1-1v-5"/></svg>
           查看主页</router-link
         >
       </nav>
     </aside>
     <div class="workspace" :data-tab="tab">
-      <router-link class="center-back" to="/account"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>个人中心</router-link>
+      <a class="center-back" href="/account" @click.exact.prevent="backToMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>个人中心</a>
       <header class="row">
-        <h1>{{ tabs[tab] }}</h1>
+        <Transition name="member-title"><h1 :key="tab">{{ tabs[tab] }}</h1></Transition>
         <template v-if="ready && tab === 'profile'">
-          <router-link v-if="settings.public === '1'" :to="home(member.username)">预览主页 ↗</router-link>
-          <router-link v-else to="/account?tab=preferences">主页未公开 · 设置可见范围 ↗</router-link>
+          <router-link v-if="publicPage" :to="publicPage">预览主页 ↗</router-link>
+          <router-link v-else-if="settings.public !== '1'" to="/account?tab=preferences">主页未公开 · 设置可见范围 ↗</router-link>
         </template>
       </header>
       <p v-if="error" role="alert">{{ error }} <button @click="load">重试</button></p>
@@ -161,36 +199,41 @@ function mark(item) {
             <button :disabled="busy || !unread" @click="mark('all')">全部已读</button>
           </div>
           <div v-if="(busy || inboxLoading) && !messages.length" class="member-loading" role="status">正在读取消息…</div>
-          <p v-else-if="inboxError" role="alert">{{ inboxError }} <button @click="changePage(page)">重试</button></p>
+          <p v-else-if="inboxError" role="alert">{{ inboxError }} <button @click="changePage(inboxTarget)">重试</button></p>
           <div v-else-if="!messages.length && !error" class="settings-group center-empty">
             <span aria-hidden="true"></span>暂无{{ onlyUnread ? '未读' : '' }}消息
             <button v-if="onlyUnread && messageTotal" @click="filterMessages(false)">查看全部消息</button>
           </div>
-          <section v-for="[day, items] in messageGroups" :key="day" class="message-group">
-            <h2>{{ day }}</h2>
-            <div class="settings-group">
-              <div class="line item-row" v-for="m in items" :key="m.item" :class="{ unread: !Number(m.seen) }">
-                <span class="item-symbol" :data-kind="m.item.split('-')[0]" aria-hidden="true"></span>
-                <div class="item-copy">
-                  <router-link v-if="m.postId" :to="article(m.postId)" @click="mark(m.item)">{{ m.title }} ↗</router-link>
-                  <span v-else :title="m.item.startsWith('event-') ? m.title : undefined">{{
-                    m.item.startsWith('event-') ? eventLabel(m.title) : m.title
-                  }}</span>
-                  <small>
-                    {{ m.item.startsWith('event-') ? '账号活动' : m.item.startsWith('grant-') ? '应用授权' : m.postId ? '文章动态' : '站内通知' }}
-                    · {{ m.stamp ? stamp(m.stamp).split(' ').pop() : '—' }}
-                  </small>
+          <div v-if="messages.length" ref="messageList" class="inbox-list" :aria-busy="inboxLoading">
+            <section v-for="[day, items] in messageGroups" :key="day" class="message-group">
+              <h2>{{ day }}</h2>
+              <div class="settings-group">
+                <div class="line item-row" v-for="m in items" :key="m.item" :class="{ unread: !Number(m.seen) }">
+                  <span class="item-symbol" :data-kind="m.item.split('-')[0]" aria-hidden="true"></span>
+                  <div class="item-copy">
+                    <router-link v-if="m.postId" :to="article(m.postId)" @click="mark(m.item)">{{ m.title }} ↗</router-link>
+                    <span v-else :title="m.item.startsWith('event-') ? m.title : undefined">{{
+                      m.item.startsWith('event-') ? eventLabel(m.title) : m.title
+                    }}</span>
+                    <small>
+                      {{ m.item.startsWith('event-') ? '账号活动' : m.item.startsWith('grant-') ? '应用授权' : m.postId ? '文章动态' : '站内通知' }}
+                      · {{ m.stamp ? stamp(m.stamp).split(' ').pop() : '—' }}
+                    </small>
+                  </div>
+                  <button v-if="!Number(m.seen)" :disabled="busy" @click="mark(m.item)">标为已读</button>
                 </div>
-                <button v-if="!Number(m.seen)" :disabled="busy" @click="mark(m.item)">标为已读</button>
               </div>
-            </div>
-          </section>
+            </section>
+          </div>
           <nav v-if="pages > 1" class="inbox-pages" aria-label="消息分页">
             <button :disabled="page === 1" @click="changePage(page - 1)">上一页</button>
             <select aria-label="选择消息页码" :value="page" @change="changePage(Number($event.target.value))">
               <option v-for="n in pages" :key="n" :value="n">{{ n }} / {{ pages }}</option>
             </select>
             <button :disabled="page === pages" @click="changePage(page + 1)">下一页</button>
+            <span v-if="inboxLoading && messages.length && page !== inboxPage" class="motion-loading" role="status" aria-label="正在翻页">
+              <span class="motion-busy" aria-hidden="true"></span>
+            </span>
           </nav>
         </section>
         <AccessPanel

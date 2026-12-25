@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import '@/assets/css/project-pages.css'
+import '@/assets/css/project-glass.css'
 import ProjectCards from '@/components/ProjectCards.vue'
 import { displayDate } from '@/utils/portfolio'
 import { site, studio, sectionEnabled } from '../studio'
@@ -67,7 +68,7 @@ const sparkline = computed(() => {
 })
 </script>
 <template>
-  <section class="project-page page-width">
+  <section class="project-page projects-index page-width">
     <header class="page-head">
       <div>
         <h1>开源</h1>
@@ -81,14 +82,14 @@ const sparkline = computed(() => {
       <p v-else-if="error" class="status" role="alert">{{ error }} <button @click="load">重试</button></p>
       <p v-if="catalog?.stale" class="status">GitHub 同步暂时不可用，仓库信息以上次成功同步为准。</p>
       <div v-if="projects.length" class="stats">
-        <div class="tile" title="公开原创仓库 · 近 28 周按最后更新日期分布（UTC）">
+        <div class="tile project-glass" title="公开原创仓库 · 近 28 周按最后更新日期分布（UTC）">
           <h2><i class="book"></i>公开仓库</h2>
           <strong>{{ projects.length }}</strong>
           <div class="heat" aria-hidden="true">
             <i v-for="(n,i) in updates" :key="i" :style="n ? { background: 'var(--mint)', opacity: Math.min(1,.45+n*.18) } : null"></i>
           </div>
         </div>
-        <div class="tile languages" title="按各仓库的主要语言统计仓库数量占比">
+        <div class="tile project-glass languages" title="按各仓库的主要语言统计仓库数量占比">
           <h2><span aria-hidden="true">&lt;/&gt;</span>主要语言</h2>
           <div class="bar">
             <span v-for="g in languages" :key="g.name" :style="{flex:g.count, background:g.color}"></span>
@@ -98,7 +99,7 @@ const sparkline = computed(() => {
             <span v-if="!languages.length">暂无语言数据</span>
           </div>
         </div>
-        <div class="tile" title="按仓库最近更新顺序逐个累加 Stars，非历史趋势">
+        <div class="tile project-glass" title="按仓库最近更新顺序逐个累加 Stars，非历史趋势">
           <h2><i class="star"></i>累计 Stars</h2>
           <strong>{{ stars.toLocaleString() }}</strong>
           <svg viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
@@ -108,8 +109,8 @@ const sparkline = computed(() => {
       </div>
       <template v-if="projects.length">
         <header class="list-head">
-          <h2>仓库列表</h2>
-          <div class="controls">
+          <h2>仓库列表<small role="status" v-if="query.trim()"> · {{ visible.length }} 个</small></h2>
+          <div class="controls search-filters">
             <label class="search-count">
               <input v-model="query" type="search" maxlength="120" placeholder="搜索仓库" aria-label="按名称、技术栈或主题搜索仓库">
               <span class="input-count">{{ query.length }} / 120</span>
@@ -117,13 +118,13 @@ const sparkline = computed(() => {
             <select v-model="sort" aria-label="仓库排序"><option value="updated">最近更新</option><option value="stars">Stars 最多</option></select>
           </div>
         </header>
-        <a class="repo" v-for="repo in visible" :key="repo.name" :href="repo.url" target="_blank" rel="noopener">
+        <a class="repo project-glass" v-for="repo in visible" :key="repo.name" :href="repo.url" target="_blank" rel="noopener">
           <i class="book"></i>
           <div><strong>{{ repo.name }}</strong><p>{{ repo.description || repo.topics.join(' · ') }}</p></div>
           <span><i :style="{background:languageColor(repo.language)}"></i>{{ repo.language || '未标注' }}</span>
           <span><i class="star"></i>{{ repo.stars }}</span>
           <time :datetime="repo.updatedAt">{{ displayDate(repo.updatedAt) }}</time>
-          <b aria-hidden="true">↗</b>
+          <b class="glass-arrow" aria-hidden="true">↗</b>
         </a>
         <p v-if="!visible.length" class="status">没有匹配的仓库。<button @click="query=''">清空搜索</button></p>
       </template>
@@ -134,15 +135,17 @@ const sparkline = computed(() => {
     </section>
     <p v-if="!tools.length && !featured.length && !showRepoSection" class="status">暂未展示开源项目。<router-link to="/projects">查看项目 ↗</router-link></p>
     <header v-if="tools.length" class="list-head"><h2>本站用到的开源项目</h2><router-link to="/projects">项目展示 ↗</router-link></header>
-    <a class="repo tool" v-for="{name,repo,description} in tools" :key="repo" :href="'https://github.com/'+repo" target="_blank" rel="noopener">
-      <i class="book"></i><div><strong>{{ name }}</strong><p>{{ description }}</p></div><small>{{ repo }}</small><b aria-hidden="true">↗</b>
+    <a class="repo tool project-glass" v-for="{name,repo,description} in tools" :key="repo" :href="'https://github.com/'+repo" target="_blank" rel="noopener">
+      <i class="book"></i><div><strong>{{ name }}</strong><p>{{ description }}</p></div><small>{{ repo }}</small><b class="glass-arrow" aria-hidden="true">↗</b>
     </a>
   </section>
 </template>
 <style scoped>
 .page-head + section > .list-head:first-child { margin-top: 0; }
 .stats { display:grid; grid-template-columns: 1.15fr 1.16fr .96fr; gap:16px; }
-.tile { display:flex; flex-direction:column; padding:20px; min-height:186px; gap:10px; }
+.tile { display:flex; flex-direction:column; padding:20px; min-height:186px; gap:10px; --glow-strength:24%; }
+.stats .tile:first-child { --glow:#6edabe; }
+.languages { --glow:#aa9ec9; }
 .tile h2, .legend, .repo span { display:flex; align-items:center; gap:10px; }
 .tile h2 { font-size:16px; font-weight:500; }
 .tile strong { font-size:32px; font-weight:500; line-height:1.2; font-variant-numeric:tabular-nums; }
@@ -158,26 +161,35 @@ polyline { fill:none; stroke:var(--mint); stroke-width:1.6; stroke-dasharray:1; 
 .bar span { transform-origin:left; animation:expand .85s ease-out; }
 @keyframes expand { from { transform:scaleX(0); } }
 .legend { flex-wrap:wrap; font-size:13px; gap:6px 18px; margin-bottom:10px; }
-.legend span { display:flex; align-items:center; gap:7px; }
+.legend span { display:flex; align-items:center; gap:7px; min-width:0; }
 .legend i,.repo span i:not(.star) { width:10px; height:10px; flex:none; border-radius:50%; }
 .github, input, select { background:var(--paper); border:1px solid var(--hair); border-radius:9px; padding:8px 14px; font-size:14px; }
-.github::before,.book,.star,.search-count::before { content:''; display:block; width:18px; height:18px; background:currentColor; mask:center/contain no-repeat; flex:none; }
+.github::before,.book,.star { content:''; display:block; width:18px; height:18px; background:currentColor; mask:center/contain no-repeat; flex:none; }
 .github::before { mask-image:url('@fortawesome/fontawesome-free/svgs/brands/github.svg'); }
 .book { mask-image:url('@fortawesome/fontawesome-free/svgs/solid/book.svg'); }
 .star { mask-image:url('@fortawesome/fontawesome-free/svgs/regular/star.svg'); }
 .controls { display:flex; gap:12px; }
 .search-count { max-width:255px; }
-.search-count::before { position:absolute; left:12px; top:50%; transform:translateY(-50%); mask-image:url('@fortawesome/fontawesome-free/svgs/solid/magnifying-glass.svg'); width:14px; color:var(--quiet); }
-.search-count input { padding-left:36px; }
 .search-count:not(:focus-within) .input-count { visibility:hidden; }
-.repo { display:grid; grid-template-columns:20px 1fr 12% 9% 100px 20px; gap:20px; align-items:center; padding:16px 8px; border-bottom:1px solid var(--line); font-size:14px; }
-.list-head + .repo { border-top:1px solid var(--line); }
-.tool { grid-template-columns:20px 1fr 26% 20px; }
+.repo {
+  display:grid;
+  grid-template-columns:20px minmax(0,1fr) 14% 10% 100px 28px;
+  gap:16px;
+  align-items:center;
+  padding:16px 20px;
+  font-size:14px;
+  --glow:var(--mint);
+  --glow-strength:10%;
+  --glass-depth:0 7px 18px -12px;
+}
+.repo + .repo { margin-top:12px; }
+.tool { grid-template-columns:20px minmax(0,1fr) 26% 28px; }
 .repo strong { font-size:17px; font-weight:550; }
 .repo p, small, time { font-size:14px; color:var(--quiet); }
-.repo b { font-size:18px; font-weight:400; transition:transform .25s; }
-.repo:hover, .github:hover { background:var(--track); }
-.repo:hover b { transform:translate(2px,-2px); }
+.repo b { font-weight:400; }
+.repo:is(:hover,:focus-visible) :is(strong,b,.book) { color:var(--note); }
+.github { transition:background-color .14s; }
+.github:is(:hover,:focus-visible) { background:var(--track); }
 @media(max-width:850px) {
   .stats { gap:10px; }
   .tile { padding:14px; min-height:165px; }
@@ -193,13 +205,14 @@ polyline { fill:none; stroke:var(--mint); stroke-width:1.6; stroke-dasharray:1; 
   .tile strong { font-size:25px; }
   .heat,.tile svg { gap:1px; height:38px; }
   .controls { width:100%; gap:8px; }
-  .search-count { flex:1; min-width:0; max-width:none; }
-  .search-count input { padding-right:8px; }
+  .search-count { flex:1; min-width:0; max-width:none; --count-space:8px; }
+  .controls :is(input,select) { min-height:44px; }
   .input-count { display:none; }
-  .repo { grid-template-columns:auto auto 1fr auto; gap:8px 14px; padding:16px 2px; }
+  .repo { grid-template-columns:auto auto minmax(0,1fr) 28px; gap:8px 12px; padding:14px 16px; }
   .repo .book { display:none; }
   .repo div { grid-column:1/4; }
-  .repo b { grid-column:4; grid-row:1; }
+  .repo b { grid-column:4; grid-row:1; align-self:start; }
+  .repo time { grid-column:3/-1; }
   .repo small { grid-column:1/-1; }
   .repo span, time, small { font-size:12px; }
 }

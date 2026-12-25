@@ -29,6 +29,11 @@ export function searchPreview(snippet, query) {
   return (start ? '…' : '') + text.slice(start, start + 170) + (text.length > start + 170 ? '…' : '')
 }
 
+// 仅处理文件管理生成的站内地址，保留外链和带签名参数的原始地址。
+export function mediaCardUrl(src) {
+  return /^\/api\/media\/images\/[\w-]+$/.test(src) ? src + '?size=card' : src
+}
+
 export function coverAlbum(posts) {
   const photos = posts.filter(p => p.cover).map(p => ({
     id: p.id, postId: p.id, caption: p.title, imageUrl: p.cover,

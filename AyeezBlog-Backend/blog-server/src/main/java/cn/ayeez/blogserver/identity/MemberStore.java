@@ -15,6 +15,8 @@ import cn.ayeez.blogserver.service.MediaStore;
 @Service
 @ConditionalOnProperty(name="xia.auth.enabled",havingValue="true")
 class MemberStore {
+    // 私有收藏元数据不进入偏好编辑表单，防止批量保存偏好时覆盖书架状态。
+    static final String SAVED_COLUMNS = "savedColumns";
     final Sessions sessions;
     final AuthPolicy policy;
     final JdbcTemplate db;
@@ -70,27 +72,39 @@ class MemberStore {
     void post(String id) {
         require(!db.queryForList("select id from blog_post where id=? and editing=0",String.class,id).isEmpty(),404,"文章不可用");
     }
+    // 主页和关注只认公开标识，旧用户名不能用来探测账号或跳转到新地址。
+    Long publicUid(String publicId) {
+        if(!publicId.matches("[0-9a-f]{32}")) return null;
+        var ids=db.queryForList("select id from user where public_id=? and status=1",Long.class,publicId);
+        return ids.isEmpty()?null:ids.getFirst();
+    }
+    static void hideLogin(Map<String,Object> profile) {
+        String username=(String)profile.remove("username");
+        profile.put("nickname",publicNickname((String)profile.get("nickname"),username));
+    }
     Map<String,Object> profile(long uid,boolean self) {
         var row=db.queryForMap("""
-            select u.username,u.nickname,u.avatar,u.created_at as joined,p.details,p.prefs,
+            select u.public_id as publicId,u.username,u.nickname,u.avatar,u.created_at as joined,p.details,p.prefs,
             (select version from member_media where uid=u.id and kind='cover') as coverId,
-            (select subject from auth_identity where provider='github' and uid=u.id) as githubId,
+            (select 1 from auth_identity where provider='github' and uid=u.id) as hasGithub,
             exists(select 1 from auth_session where uid=u.id and seen>? and expires>?) as online
             from user u left join member_profile p on p.uid=u.id where u.id=? and u.status=1
             """,now()-300,now(),uid);
         var out=new HashMap<String,Object>(row);
         var prefs=decode(out.remove("prefs"));
         var details=decode(out.remove("details"));
-        var github=out.remove("githubId");
+        boolean hasGithub=out.remove("hasGithub")!=null;
         var cover=out.remove("coverId");
         if(cover!=null) out.put("cover","/api/auth/center/image/"+cover);
         if(self) {
+            prefs.remove(SAVED_COLUMNS);
             out.put("prefs",prefs);
-            out.put("hasGithub",github!=null);
+            out.put("hasGithub",hasGithub);
             out.put("features",features());
             out.put("id",uid);
         } else {
             require("1".equals(prefs.get("public")),404,"主页未公开");
+            hideLogin(out);
             if(!"1".equals(prefs.get("online"))) out.remove("online");
             if(!"1".equals(prefs.get("social"))) details.keySet().removeAll(LINKS);
             if("1".equals(prefs.get("favorites")) && !"0".equals(config().get("library"))) {
@@ -114,7 +128,7 @@ class MemberStore {
 }
 
 @RestControllerAdvice(assignableTypes={MemberController.class,LibraryController.class,MemberAdmin.class,
-        MemberAccess.class,Passkeys.class})
+        MemberAccess.class,Passkeys.class,ResumeController.class,ToolStateController.class})
 class MemberErrors extends IdentityErrors {
     @ExceptionHandler(org.springframework.dao.EmptyResultDataAccessException.class)
     org.springframework.http.ResponseEntity<?> missing() {

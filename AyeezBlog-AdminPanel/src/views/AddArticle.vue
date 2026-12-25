@@ -1,5 +1,5 @@
 <template>
-  <div v-loading="loading" class="add-article page-card">
+  <div v-loading="loading" class="add-article page-card" :inert="submitting">
     <header class="article-page-header">
       <div class="article-page-header__text">
         <h1 class="article-page-title">{{ isEdit ? '编辑文章' : '添加文章' }}</h1>
@@ -80,7 +80,7 @@
                 :disabled="coverUploading"
               >
                 <el-button :loading="coverUploading" type="primary" plain>
-                  {{ coverUploading ? '正在上传封面…' : '选择图片并上传到七牛' }}
+                  {{ coverUploading ? '正在上传封面…' : '选择图片并上传' }}
                 </el-button>
               </el-upload>
               <el-progress
@@ -188,7 +188,7 @@
         <div class="editor-pane editor-pane--source">
           <div class="editor-pane__head">
             <span class="editor-pane__label">Markdown 源码</span>
-            <MediaUpload folder="articles" label="插入图片" @uploaded="insertMedia" />
+            <MediaUpload ref="bodyUpload" folder="articles" label="插入图片" @uploaded="insertMedia" />
           </div>
           <div class="editor-pane__body">
             <el-input
@@ -198,7 +198,7 @@
               placeholder="支持 Front-Matter；正文使用 Markdown 编写"
               :autosize="false"
               class="editor-textarea"
-              @input="parseFrontMatter"
+              @input="parseFrontMatter(true)"
             />
           </div>
         </div>
@@ -208,7 +208,9 @@
             <span class="editor-pane__hint">Markdown 渲染</span>
           </div>
           <div class="preview-pane-scroll">
-            <div class="md-preview" v-html="renderedHtml"></div>
+            <p v-if="failedPreviewBody" role="alert">正文预览失败。<el-button text @click="renderPreview(failedPreviewBody)">重试</el-button></p>
+            <p v-else-if="previewPending && !renderedHtml" role="status">正在加载预览…</p>
+            <div v-else class="md-preview" v-html="renderedHtml"></div>
           </div>
         </div>
       </div>
@@ -224,19 +226,16 @@
 </template>
 
 <script>
+import { ElDatePicker, ElProgress, ElUpload } from 'element-plus'
 import WriterTools from '../components/WriterTools.vue';
-import MarkdownIt from 'markdown-it';
-import markdownItTexmath from 'markdown-it-texmath';
-import katex from 'katex';
-import DOMPurify from 'dompurify';
 import fm from 'front-matter';
-import yaml from 'js-yaml';
-import 'katex/dist/katex.min.css';
+import { dump } from 'js-yaml';
 import MediaUpload from '@/components/MediaUpload.vue'
+import { goBack, previousPage } from '@/utils/navigation'
 import { addPost, getPostDetail, updatePost, uploadQiniuImage, generateArticleDescription, generateArticleCover } from '../api/index';
 
 export default {
-  components: { WriterTools, MediaUpload },
+  components: { ElDatePicker, ElProgress, ElUpload, WriterTools, MediaUpload },
   data() {
     return {
       loading: false,
@@ -247,6 +246,10 @@ export default {
       draftKey: this.$route.params.id ? 'ayeez.draft.v1.post.' + this.$route.params.id : 'ayeez.draft.v1.new',
       draftDirty: false,
       draftTimer: null,
+      previewTimer: null,
+      previewRevision: 0,
+      previewPending: false,
+      failedPreviewBody: '',
       /** 从表单写回 Markdown 时跳过 parse 对表单的覆盖，避免循环 */
       suppressParseToForm: false,
       /** 正在从 Markdown 解析回填表单，禁止触发表单→正文同步 */
@@ -316,19 +319,22 @@ export default {
       }
     }
   },
+  beforeRouteLeave(to) {
+    if (to.name !== 'Login') return this.confirmLeave();
+  },
+  beforeRouteUpdate(to, from) {
+    if (to.params.id !== from.params.id) return this.confirmLeave();
+  },
   beforeUnmount() {
     this.disposed = true;
     window.removeEventListener('pagehide', this.saveDraft);
     this.saveDraft();
     clearTimeout(this.draftTimer);
+    this.cancelPreview();
     clearTimeout(this._formSyncTimer);
     this.clearAiHintTimers();
   },
   async created() {
-    this.md = new MarkdownIt({
-      html: false
-    });
-    this.md.use(markdownItTexmath, { engine: katex, delimiters: 'dollars' });
     if (this.isEdit) {
       await this.loadArticle();
     }
@@ -341,6 +347,21 @@ export default {
     window.addEventListener('pagehide', this.saveDraft);
   },
   methods: {
+    confirmLeave() {
+      if (!this.draftReady) return true;
+      if (this.submitting) {
+        this.$message.warning('正在提交文章，请稍候');
+        return false;
+      }
+      // 正常返回前先落盘。旧草稿待处理或本地空间不足时不能静默丢掉本次输入。
+      this.saveDraft();
+      const pending = this.$refs.bodyUpload?.busy || this.coverUploading || this.aiCoverLoading || this.aiDescriptionLoading;
+      if (!this.draftDirty && !pending) return true;
+      const message = this.draftDirty ? '当前改动未能保存为本地草稿，离开后将丢失。' : '上传或生成尚未完成，离开后结果不会填入文章。';
+      return this.$confirm(message, '离开页面', {
+        type: 'warning', confirmButtonText: '放弃并离开', cancelButtonText: '继续编辑'
+      }).then(() => true, () => false);
+    },
     insertMedia(url) {
       const editor = this.$refs.sourceEditor?.textarea;
       const text = this.markdownContent || '';
@@ -354,8 +375,9 @@ export default {
       });
     },
     queueDraft() {
-      if (!this.draftReady || this.loading || this.submitting || this.savedDraft) return;
+      if (!this.draftReady || this.loading || this.submitting) return;
       this.draftDirty = true;
+      if (this.savedDraft) return;
       clearTimeout(this.draftTimer);
       this.draftTimer = setTimeout(this.saveDraft, 900);
     },
@@ -370,11 +392,13 @@ export default {
       } catch { this.draftStatus = '草稿保存失败，请备份正文'; }
     },
     forgetDraft() {
+      const keepCurrent = this.savedDraft && this.draftDirty;
       try {
         localStorage.removeItem(this.draftKey);
         this.savedDraft = null;
         this.draftStatus = '';
         this.draftDirty = false;
+        if (keepCurrent) this.queueDraft();
       } catch { this.draftStatus = '无法移除浏览器草稿'; }
     },
     restoreDraft() {
@@ -406,9 +430,6 @@ export default {
         this.parseFrontMatter();
       }
     },
-    sanitizeHtml(html) {
-      return DOMPurify.sanitize(html || '');
-    },
     clearAiHintTimers() {
       if (this._aiCoverHintTimer) {
         clearInterval(this._aiCoverHintTimer);
@@ -425,7 +446,7 @@ export default {
       const hints = [
         '已向即梦提交文生图请求，出图较慢请稍候（通常需数十秒）…',
         '即梦正在绘制封面，请继续等待…',
-        '已拿到图片，正在下载并上传到七牛…'
+        '封面生成和保存可能需要几分钟，请稍候…'
       ];
       let step = 0;
       this.aiCoverHint = hints[0];
@@ -463,6 +484,7 @@ export default {
           description,
           coverPrompt: (this.coverAiUserPrompt || '').trim()
         });
+        if (this.disposed) return;
         const url = data && data.coverUrl ? String(data.coverUrl).trim() : '';
         if (!url) {
           this.$message.error('未返回封面地址');
@@ -470,8 +492,9 @@ export default {
         }
         this.form.cover = this.normalizeCoverUrl(url);
         this.coverPreviewError = false;
-        this.$message.success('封面已生成并上传到七牛');
+        this.$message.success('封面已生成并保存');
       } catch (error) {
+        if (this.disposed) return;
         const msg = this.pickAxiosErrorMessage(error, '生成封面失败');
         this.$message.error(msg);
         console.error('AI 生成封面失败:', error);
@@ -499,6 +522,7 @@ export default {
           title: (this.form.title || '').trim(),
           content
         });
+        if (this.disposed) return;
         const desc = data && data.description ? String(data.description).trim() : '';
         if (!desc) {
           this.$message.error('未返回有效简介');
@@ -507,6 +531,7 @@ export default {
         this.form.description = desc;
         this.$message.success('已生成简介，可继续编辑后保存');
       } catch (error) {
+        if (this.disposed) return;
         const msg = this.pickAxiosErrorMessage(error, '生成简介失败');
         this.$message.error(msg);
         console.error('AI 生成简介失败:', error);
@@ -549,20 +574,20 @@ export default {
           this.coverUploadProgress = percent;
           onProgress && onProgress({ percent });
         });
+        if (this.disposed) return;
         this.form.cover = url;
         this.coverUploadProgress = 100;
         this.$message.success('封面上传成功，已自动填入链接');
         onSuccess && onSuccess({ url, key });
       } catch (e) {
+        if (this.disposed) return;
         console.error('封面上传失败:', e);
         const serverMsg = e?.response?.data?.error || e?.response?.data?.message || '';
         this.$message.error(serverMsg || (e && e.message ? e.message : '封面上传失败'));
         onError && onError(e);
       } finally {
         this.coverUploading = false;
-        setTimeout(() => {
-          this.coverUploadProgress = 0;
-        }, 600);
+        this.coverUploadProgress = 0;
       }
     },
     normalizeToArray(value) {
@@ -588,9 +613,10 @@ export default {
       this.suppressFormWatch = true;
       try {
         const post = await getPostDetail({ id: this.articleId });
+        if (this.disposed) return;
         if (!post) {
           this.$message.error('文章不存在或已被删除');
-          this.$router.push('/article');
+          goBack(this.$router, '/article');
           return;
         }
         this.form.title = post.title || '';
@@ -613,11 +639,8 @@ export default {
         // 列值包含后端生成的摘要，回显时不能被旧的 Markdown 元数据覆盖。
         this.parseFrontMatter();
         Object.assign(this.form, columns, { tags: this.form.tags, category: this.form.category });
-        if (!this.renderedHtml) {
-          const parsed = fm(this.markdownContent || '');
-          this.renderedHtml = this.sanitizeHtml(this.md.render(parsed.body || ''));
-        }
       } catch (error) {
+        if (this.disposed) return;
         console.error('获取文章详情失败:', error);
         this.$message.error('获取文章详情失败，请稍后再试');
       } finally {
@@ -646,8 +669,7 @@ export default {
       };
     },
     assembleMarkdownWithFrontMatter(attributes, body) {
-      const yamlStr = yaml
-        .dump(attributes, { lineWidth: -1, sortKeys: true, noRefs: true })
+      const yamlStr = dump(attributes, { lineWidth: -1, sortKeys: true, noRefs: true })
         .replace(/\n$/, '');
       return `---\n${yamlStr}\n---\n\n${body}`;
     },
@@ -668,8 +690,7 @@ export default {
         this.parsedFrontMatter.tags = this.normalizeToArray(this.form.tags);
         this.parsedFrontMatter.categories = this.normalizeToArray(this.form.category);
 
-        const after = fm(this.markdownContent);
-        this.renderedHtml = this.sanitizeHtml(this.md.render(after.body || ''));
+        // 表单只修改元数据，原正文的预览和已排队的渲染均可继续使用。
         this.$nextTick(() => {
           this.suppressParseToForm = false;
         });
@@ -678,7 +699,40 @@ export default {
         this.suppressParseToForm = false;
       }
     },
-    parseFrontMatter() {
+    cancelPreview() {
+      clearTimeout(this.previewTimer);
+      this.previewRevision++;
+      this.previewPending = false;
+      this.failedPreviewBody = '';
+    },
+    async renderPreview(body) {
+      if (!body.trim()) {
+        this.renderedHtml = '';
+        return;
+      }
+      const revision = this.previewRevision;
+      this.previewPending = !this.renderedHtml;
+      this.failedPreviewBody = '';
+      try {
+        // dollars 模式至少需要两个 $。有公式时并行加载两部分，空白编辑器不请求预览资源。
+        const [{ renderArticlePreview }, math] = await Promise.all([
+          import('../utils/articlePreview.js'),
+          body.indexOf('$') !== body.lastIndexOf('$') ? import('../utils/articleMath.js') : null
+        ]);
+        // 首次下载期间可能已经继续输入、重置或离开页面。
+        if (revision !== this.previewRevision) return;
+        this.renderedHtml = renderArticlePreview(body, math?.default);
+      } catch (error) {
+        if (revision !== this.previewRevision) return;
+        this.renderedHtml = '';
+        this.failedPreviewBody = body;
+        console.error('Markdown 预览失败:', error);
+      } finally {
+        if (revision === this.previewRevision) this.previewPending = false;
+      }
+    },
+    parseFrontMatter(typing = false) {
+      this.cancelPreview();
       try {
         const { attributes, body } = fm(this.markdownContent);
 
@@ -720,7 +774,9 @@ export default {
           });
         }
 
-        this.renderedHtml = this.sanitizeHtml(this.md.render(body));
+        // 元数据仍即时回填，只合并连续键入时昂贵的全文排版和 HTML 清洗。
+        if (typing) this.previewTimer = setTimeout(() => this.renderPreview(body), 120);
+        else this.renderPreview(body);
       } catch (error) {
         console.error('Front-Matter 解析失败:', error);
         this.$message.error('Front-Matter 格式错误，请检查内容');
@@ -784,15 +840,17 @@ export default {
       try {
         if (this.isEdit) {
           await updatePost(postData);
-          this.$message.success('文章更新成功');
         } else {
           await addPost(postData);
-          this.$message.success('文章提交成功');
         }
+        if (this.disposed) return;
+        this.$message.success(this.isEdit ? '文章更新成功' : '文章提交成功');
         this.forgetDraft();
         this.draftReady = false;
-        this.$router.push('/article');
+        if (previousPage(this.$router)?.split(/[?#]/)[0] === '/article') goBack(this.$router, '/article');
+        else this.$router.replace('/article');
       } catch (error) {
+        if (this.disposed) return;
         this.submitting = false;
         this.queueDraft();
         console.error(this.isEdit ? '更新文章失败:' : '添加文章失败:', error);
@@ -800,6 +858,8 @@ export default {
       }
     },
     resetForm() {
+      this.cancelPreview();
+      clearTimeout(this._formSyncTimer);
       this.suppressFormWatch = true;
       this.form = {
         title: '',
@@ -835,8 +895,8 @@ export default {
   --article-border: var(--rule);
   --article-muted: var(--quiet);
   --article-surface: var(--wash);
-  /* 与右侧预览同高：整栏占满视口 */
-  --editor-pane-h: calc(100vh - 32px);
+  /* 两栏等高，给固定顶栏和上下各 16px 留白。 */
+  --editor-pane-h: calc(100vh - var(--studio-bar-height, 0px) - 32px);
 
   padding: 20px 22px 24px;
   display: flex;
@@ -1042,7 +1102,7 @@ export default {
 /* 右侧预览：与左侧同高，占满视口，滚动浏览正文 */
 .editor-pane--preview {
   position: sticky;
-  top: 16px;
+  top: calc(var(--studio-bar-height, 0px) + 16px);
   align-self: start;
   width: 100%;
   min-height: 0;

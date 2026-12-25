@@ -2,21 +2,22 @@
   <div class="talks">
     <div class="talks-inner page-width">
       <div class="talks-header">
-        <div class="talks-tagline section-label">JOURNAL</div>
         <h1 class="talks-title-gradient">{{ $route.meta.title }}</h1>
-        <p class="talks-subtitle">记录生活与开发中的片刻。</p>
+        <p class="talks-subtitle">记录生活与开发中的片刻。
+          <router-link v-if="$site.menu.includes('albums')" to="/albums">打开相册 ↗</router-link></p>
       </div>
 
       <div class="talks-layout">
         <main class="talks-main">
-          <p v-if="journalLoading" role="status">正在读取随笔…</p>
+          <div v-if="journalLoading && reserved.journals !== null" class="journals motion-loading" role="status"
+            :style="{ minHeight: reserved.journals }">正在读取随笔…</div>
           <p v-else-if="journalError" role="alert">随笔加载失败。<button @click="loadJournal">重试</button></p>
-          <section v-else-if="journals.length" class="journals">
+          <section v-else-if="journals.length" ref="journalSection" class="journals">
             <h2>生活随笔</h2>
             <PostRows :posts="journals.slice(0,5)" />
             <router-link :to="{path:'/archive',query:{topic:$site.showcase.journalTopic}}">查看全部随笔 ↗</router-link>
           </section>
-          <div v-if="loading" class="state">加载中…</div>
+          <div v-if="loading" class="state motion-loading" role="status">加载中…</div>
           <div v-else-if="error" class="state state--error">说说加载失败。<button @click="load">重试</button></div>
           <div v-else-if="!items.length && !journals.length && !journalLoading && !journalError" class="state">还没有说说。</div>
 
@@ -60,14 +61,15 @@
           </div>
         </main>
 
-        <aside class="talks-side">
+        <aside ref="sidebar" class="talks-side" :style="sidebarLoading && !sidebarCompact ? { minHeight: reserved.sidebar } : null">
           <div class="side-mobile-head">
-            <button class="side-toggle-btn" type="button" @click="toggleSidebarCompact">
+            <button class="side-toggle-btn" type="button" :aria-expanded="!sidebarCompact" @click="toggleSidebarCompact">
               {{ sidebarCompact ? '展开状态栏（待办）' : '缩略状态栏（待办）' }}
             </button>
           </div>
 
-          <p v-if="sidebarError && !sidebarCompact" role="alert">状态加载失败。<button @click="loadSidebar">重试</button></p>
+          <p v-if="sidebarLoading && !sidebarCompact" class="motion-loading" role="status">正在读取状态…</p>
+          <p v-else-if="sidebarError && !sidebarCompact" role="alert">状态加载失败。<button @click="loadSidebar">重试</button></p>
           <template v-else-if="!sidebarCompact && !sidebarLoading">
           <section class="side-card">
             <div class="side-title">我的状态</div>
@@ -107,21 +109,22 @@
         </aside>
       </div>
 
-      <div v-if="previewOpen" class="img-preview" @click.self="closePreview" role="dialog" aria-modal="true">
+      <div v-if="previewOpen" class="img-preview" data-lenis-prevent @click.self="closePreview" role="dialog" aria-modal="true">
         <button class="preview-close" type="button" @click="closePreview" aria-label="关闭">×</button>
         <img class="preview-img" :src="previewUrl" alt="" />
       </div>
 
       <div v-if="!loading && total > pageSize" class="pager">
-        <button class="pager-btn" :disabled="page <= 1" @click="prevPage">上一页</button>
+        <button class="pager-btn" :disabled="page <= 1" @click="changePage(page - 1)">上一页</button>
         <span class="pager-text">{{ page }} / {{ totalPages }}</span>
-        <button class="pager-btn" :disabled="page >= totalPages" @click="nextPage">下一页</button>
+        <button class="pager-btn" :disabled="page >= totalPages" @click="changePage(page + 1)">下一页</button>
       </div>
     </div>
   </div>
 </template>
 
 <script>
+import { scrollPageTo } from '@/plugins/smoothScroll'
 import { readPublications } from '@/usePublications'
 import PostRows from '@/components/PostRows.vue'
 import { fetchTalks, fetchTalkSidebar } from '@/api'
@@ -130,7 +133,9 @@ export default {
   name: 'Talks',
   components: { PostRows },
   data() {
+    const saved = history.state?.talksLayout
     return {
+      reserved: saved?.path === this.$route.fullPath && saved.width === window.innerWidth ? saved : {},
       authorName: this.$site.owner,
       authorAvatar: this.$site.logo || '/mark.svg',
       myStatus: '',
@@ -138,7 +143,8 @@ export default {
       myDoing: '',
       sideNotes: [],
       todos: [],
-      loading: false,
+      loading: true,
+      loadId: 0,
       error: '',
       items: [],
       journals: [],
@@ -146,16 +152,22 @@ export default {
       journalError: false,
       sidebarError: false,
       total: 0,
-      page: 1,
       pageSize: 10,
       previewOpen: false,
       previewUrl: '',
-      sidebarLoading: false,
-      isMobile: false,
-      sidebarCompact: false
+      sidebarLoading: true,
+      isMobile: window.innerWidth <= 980
     }
   },
   computed: {
+    page() {
+      const page = this.$route.query.page
+      // 接口页码是正整数，重复参数或超出后端 Integer 范围时回到第一页。
+      return typeof page === 'string' && /^[1-9]\d*$/.test(page) && Number(page) <= 2_147_483_647 ? Number(page) : 1
+    },
+    sidebarCompact() {
+      return this.isMobile && this.$route.query.sidebar !== 'open'
+    },
     totalPages() {
       return Math.max(1, Math.ceil((this.total || 0) / this.pageSize))
     },
@@ -166,31 +178,45 @@ export default {
       return 'dot--online'
     }
   },
+  watch: {
+    page() {
+      if (this.$route.name === 'Talks') this.load()
+    }
+  },
   mounted() {
     this.load()
     this.loadJournal()
     this.loadSidebar()
-    this.handleResize()
     window.addEventListener('keydown', this.onKeydown, { passive: true })
     window.addEventListener('resize', this.handleResize, { passive: true })
   },
+  beforeRouteLeave(_, from) {
+    // 返回时先为随笔和手机状态栏留出原有空间，避免异步内容把已定位的说说挤下去。
+    if (history.state?.current !== from.fullPath) return
+    const talksLayout = {
+      path: from.fullPath,
+      width: window.innerWidth,
+      journals: this.$refs.journalSection ? `${this.$refs.journalSection.offsetHeight}px` : null,
+      sidebar: !this.sidebarCompact && this.$refs.sidebar ? `${this.$refs.sidebar.offsetHeight}px` : undefined
+    }
+    history.replaceState({ ...history.state, talksLayout }, '')
+  },
   beforeUnmount() {
+    this.loadId++
     window.removeEventListener('keydown', this.onKeydown)
     window.removeEventListener('resize', this.handleResize)
   },
   methods: {
     handleResize() {
-      const mobile = window.innerWidth <= 980
-      const changed = mobile !== this.isMobile
-      this.isMobile = mobile
-      // 移动端默认缩略，桌面端默认展开
-      if (changed) {
-        this.sidebarCompact = mobile
-      }
+      this.isMobile = window.innerWidth <= 980
+    },
+    // 切换页码和状态栏只更新当前记录，避免返回时逐次回放列表操作。
+    setQuery(values) {
+      return this.$router.replace({ name: 'Talks', query: { ...this.$route.query, ...values }, hash: this.$route.hash })
     },
     toggleSidebarCompact() {
       if (!this.isMobile) return
-      this.sidebarCompact = !this.sidebarCompact
+      this.setQuery({ sidebar: this.sidebarCompact ? 'open' : undefined })
     },
     parseJsonArray(jsonStr) {
       if (!jsonStr) return []
@@ -226,19 +252,27 @@ export default {
       return d.toLocaleString('zh-CN', { hour12: false })
     },
     async load() {
+      const request = ++this.loadId
       this.loading = true
       this.error = ''
       try {
         const resp = await fetchTalks(this.page, this.pageSize, 'created_at', 'desc')
-        const rows = resp?.data?.rows || resp?.rows || []
+        if (request !== this.loadId || this.$route.name !== 'Talks') return
+        const rows = resp?.data?.rows ?? resp?.rows
+        if (!Array.isArray(rows)) throw new Error(resp?.message || '说说列表加载失败')
         const total = resp?.data?.total ?? resp?.total ?? 0
-        this.items = Array.isArray(rows) ? rows : []
         this.total = Number(total) || 0
+        if (this.page > this.totalPages) {
+          await this.changePage(this.totalPages)
+          return
+        }
+        this.items = rows
       } catch (e) {
+        if (request !== this.loadId) return
         const msg = e?.message ? String(e.message) : String(e)
         this.error = msg
       } finally {
-        this.loading = false
+        if (request === this.loadId) this.loading = false
       }
     },
     async loadJournal() {
@@ -281,28 +315,18 @@ export default {
       if (!u) return
       this.previewUrl = u
       this.previewOpen = true
-      // 禁止背景滚动
-      document.body.style.overflow = 'hidden'
     },
     closePreview() {
       this.previewOpen = false
       this.previewUrl = ''
-      document.body.style.overflow = ''
     },
     goDetail(id) {
-      this.$router.push(`/talks/${id}`)
+      this.$router.push({ name: 'TalkDetail', params: { id } })
     },
-    async prevPage() {
-      if (this.page <= 1) return
-      this.page -= 1
-      await this.load()
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-    },
-    async nextPage() {
-      if (this.page >= this.totalPages) return
-      this.page += 1
-      await this.load()
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+    async changePage(page) {
+      if (page < 1 || page > this.totalPages || page === this.page) return
+      const failure = await this.setQuery({ page: page > 1 ? String(page) : undefined })
+      if (!failure && this.$route.name === 'Talks' && this.page === page) scrollPageTo(0)
     }
   }
 }
@@ -310,7 +334,7 @@ export default {
 
 <style scoped>
 .talks-main { min-width:0; }
-.journals { margin:0 0 26px; }
+.journals { display:flow-root; margin:0 0 26px; }
 .journals h2 { font:600 20px var(--serif); }
 .journals > a { display:inline-block; margin-top:12px; color:var(--quiet); font-size:14px; }
 .talks {
@@ -324,33 +348,16 @@ export default {
   padding-block: 20px;
 }
 
-.talks-header {
-  font-family: var(--mono);
-  margin-bottom: 14px;
+.talks-inner .talks-header,
+.talks-inner .talks-header .talks-subtitle {
+  text-align: left;
 }
-
-.talks-tagline {
-  font-size: 12px;
-  letter-spacing: 2px;
-  color: var(--quiet);
+.talks-inner .talks-header .talks-title-gradient {
+  font-family: inherit;
 }
-
-.talks-title-gradient {
-  font-size: 46px;
-  letter-spacing: 6px;
-  font-family: var(--serif);
-  font-weight: 700;
-  color: var(--ink);
+.talks-subtitle a {
+  white-space: nowrap;
 }
-
-.talks-subtitle {
-  margin: 10px 0 0;
-  color: var(--quiet);
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-  letter-spacing: 0;
-  font-size: 14px;
-}
-
 .state {
   margin-top: 18px;
   color: var(--quiet);
@@ -607,7 +614,13 @@ export default {
 }
 
 .images--grid-3 {
-  grid-template-columns: repeat(3, var(--cell));
+  grid-template-columns: repeat(3, minmax(0, var(--cell)));
+}
+
+.images--grid-3 .img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
 }
 
 .images--single {
@@ -710,7 +723,7 @@ export default {
 
 @media (max-width: 980px) {
   .talks-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
 

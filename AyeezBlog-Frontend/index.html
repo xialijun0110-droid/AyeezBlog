@@ -4,10 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="/mark.svg">
+    <link id="home-desk" rel="preload" as="image" href="/src/assets/imgs/west-lake-desk.webp" fetchpriority="high" media="not all">
+    <style>html { background: #faf9f7 } html.dark { background: #191917 }</style>
+    <script>
+      if (location.pathname === '/') document.getElementById('home-desk').media = 'all'
+      // 首帧沿用本机选择，避免深色页面在主题组件挂载前闪白。
+      let theme
+      try { theme = localStorage.getItem('xia-appearance') } catch { /* 存储不可用时跟随系统 */ }
+      if (theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark')
+      }
+    </script>
+    <script type="module" src="/src/router/routes.js"></script>
+    <script type="module" src="/src/startup.js"></script>
     <title>技术博客</title>
   </head>
   <body style="margin:0">
-    <div id="app"><p role="status" style="text-align:center;margin-top:20vh;color:#888">正在加载博客…</p></div>
+    <div id="app"><p role="status" style="text-align:center;margin-top:20vh;color:#888">正在加载…</p></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

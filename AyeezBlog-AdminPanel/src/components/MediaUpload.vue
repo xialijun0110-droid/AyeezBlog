@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElUpload } from 'element-plus'
 import { uploadQiniuImage } from '@/api'
 const props = defineProps({
   folder: { type: String, required: true },
@@ -8,6 +8,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['uploaded'])
 const busy = ref(false)
+defineExpose({ busy })
 async function upload({ file }) {
   if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 8388608 || !file.size) {
     ElMessage.warning('请选择 8 MB 以内的 PNG 或 JPG 图片')

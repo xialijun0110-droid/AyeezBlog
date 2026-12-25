@@ -1,137 +1,250 @@
 <script setup>
 import AccountMenu from '../center/AccountMenu.vue'
-import { member } from '../center/member'
+import { loadAuthOptions, member } from '../center/member'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { preloadPage } from '../router'
 import { site, sectionEnabled } from '../studio'
+import { useCompactNav } from '../useCompactNav'
+import { brandLabel } from '../../../AyeezBlog-AuthUI/brand.js'
+import { isResumeReturn } from '../resume/navigation'
+import ResumeNav from '../resume/ResumeNav.vue'
+import GlassNav from './GlassNav.vue'
+import resumeLogo from '@/assets/imgs/resume-logo.png'
+import Icon from './ReadingIcon.vue'
 import ThemeSwitch from './ThemeSwitch.vue'
 import ImageTrail from './ImageTrail.vue'
 
 const labels = {
   explore: '搜索与问答',
-  projects: '项目',
-  resume: '简历',
-  about: '关于',
-  archive: '文章',
+  projects: '作品',
+  journey: '经历',
+  'open-source': '开源',
+  'support-me': '支持作者',
+  resume: '简历制作',
+  about: '关于我',
+  archive: '技术',
   links: '友链',
-  talks: '说说',
+  talks: '生活',
   comments: '留言',
   albums: '相册',
   logs: '日志',
 }
-// 简历和关于属于同一组个人资料，主导航只放一个入口。
-const primary = computed(() =>
-  ['archive', 'projects', 'about'].filter(
-    (key) => site.menu.includes(key)
-  )
-)
-const more = computed(() => site.menu.filter((key) => !primary.value.includes(key) && labels[key]))
+// 经历和简历制作只在小屏提供快捷入口，桌面端也不将它们放入「更多」。
+const compact = useCompactNav()
+const primaryKeys = ['journey', 'projects', 'archive', 'talks', 'resume', 'about']
+const primary = computed(() => primaryKeys.filter(key => {
+  if (key === 'journey') return compact.value && site.menu.includes('about')
+  if (key === 'resume' && !compact.value) return false
+  return site.menu.includes(key)
+}))
+const more = computed(() => site.menu.filter(key => key !== 'explore' && !primaryKeys.includes(key) && labels[key]))
 const menu = ref(null)
 const identityEnabled = ref(false)
-const hasMore = computed(() => identityEnabled.value || more.value.length > 0)
+// 刷新沿用本标签页上次的头像占位，只记布局，不用它判断登录状态。
+const avatarSlotKey = 'xia-nav-avatar-slot'
+const reserveAvatar = ref(false)
+try {
+  reserveAvatar.value = sessionStorage.getItem(avatarSlotKey) === '1'
+} catch { reserveAvatar.value = true }
+function syncAvatarSlot() {
+  const visible = Boolean(member.value)
+  if (reserveAvatar.value === visible) return
+  reserveAvatar.value = visible
+  try {
+    if (visible) sessionStorage.setItem(avatarSlotKey, '1')
+    else sessionStorage.removeItem(avatarSlotKey)
+  } catch { /* 存储不可用不影响当前布局 */ }
+}
+watch(() => Boolean(member.value), syncAvatarSlot)
+const hasMore = computed(() => more.value.length > 0 || (identityEnabled.value && !member.value && !reserveAvatar.value))
 onMounted(async () => {
   try {
-    const res = await fetch('/api/auth/options')
-    identityEnabled.value = res.ok && Boolean((await res.json()).issuer)
+    identityEnabled.value = Boolean((await loadAuthOptions())?.issuer)
   } catch { /* 认证服务离线时仍允许阅读 */ }
+  if (!identityEnabled.value) reserveAvatar.value = false
 })
 const route = useRoute()
+const isResumeIntro = computed(() => route.name === 'ResumeIntro')
+const standalone = computed(() => route.meta.resumeTool)
 const router = useRouter()
 
-// 导航仅预取页面模块，数据请求仍由页面挂载时触发。
+// 博客菜单先展示产品介绍，原 /resume 仍是「关于我」里的站长个人简历。
+function primaryTarget(key) {
+  return key === 'resume' ? { name: 'ResumeIntro' } : '/' + key
+}
+const currentSection = computed(() => {
+  if (['PostDetail', 'Columns'].includes(route.name)) return 'archive'
+  if (route.meta.projectTool || ['ProjectDetail', 'opensource'].includes(route.name)) return 'projects'
+  if (['TalkDetail', 'Albums', 'AlbumDetail'].includes(route.name)) return 'talks'
+  if (isResumeIntro.value) return compact.value ? 'resume' : 'projects'
+  if (route.name === 'resume' || (route.name === 'Journey' && !compact.value)) return 'about'
+})
+
+const pageStart = ref(null)
+const floating = ref(false)
+let edgeObserver
+onMounted(() => {
+  // 仅跨过页首时切换外观，避免逐帧测量导航或改变正文占位。
+  edgeObserver = new IntersectionObserver(entries => {
+    floating.value = !entries.at(-1).isIntersecting
+  })
+  edgeObserver.observe(pageStart.value)
+})
+onBeforeUnmount(() => {
+  edgeObserver.disconnect()
+  cancelPrefetch()
+})
+
+// 鼠标横扫菜单时不同时加载途经的所有模块。键盘聚焦和实际点击无需等待。
+let prefetchTimer
+function cancelPrefetch() {
+  clearTimeout(prefetchTimer)
+}
 function prefetchPage(event) {
+  cancelPrefetch()
   const link = event.target.closest('a')
-  if (!link || navigator.connection?.saveData || link.pathname === route.path) return
+  if (!link || event.pointerType === 'touch' || navigator.connection?.saveData || link.pathname === route.path) return
+  if (event.type === 'focusin') loadPage(link)
+  else prefetchTimer = setTimeout(() => loadPage(link), 90)
+}
+function loadPage(link) {
   const target = router.resolve(link.pathname)
-  if (!link.closest('.extra') && !['opensource', 'Archive', 'projects', 'About', 'support'].includes(target.name)) return
-  const load = target.matched.at(-1)?.components.default
-  // Vue Router 首次导航成功后会将懒加载函数替换为组件对象。
-  if (typeof load === 'function') {
-    load().catch(error => console.warn('导航预加载失败，点击时将重试', error))
-  }
+  if (!link.closest('.extra') && !['Journey', 'Talks', 'opensource', 'Archive', 'projects', 'ResumeIntro', 'About', 'support'].includes(target.name)) return
+  preloadPage(target)
 }
 
+function closeFromKeyboard() {
+  if (!menu.value?.open) return
+  close()
+  menu.value.querySelector('summary').focus()
+}
 function close(event) {
   if (menu.value && !menu.value.contains(event?.target)) menu.value.open = false
 }
+function leaveMenu(event) {
+  if (event.relatedTarget && !menu.value.contains(event.relatedTarget)) close()
+}
 watch(
   () => route.fullPath,
-  () => close()
+  () => {
+    cancelPrefetch()
+    close()
+  }
 )
 onMounted(() => document.addEventListener('click', close))
 onBeforeUnmount(() => document.removeEventListener('click', close))
 </script>
 
 <template>
-  <header class="blog-header" :class="{ 'home-header': route.name === 'Home' }" @keydown.esc="close()">
+  <span ref="pageStart" class="page-start" aria-hidden="true"></span>
+  <header data-no-trail :class="standalone ? 'resume-header' : ['blog-header', { floating }]" @keydown.esc="closeFromKeyboard">
     <div class="bar page-width" :class="{ 'support-bar': route.name === 'support', 'account-bar': route.name === 'Account' }">
-      <router-link to="/" class="brand" :aria-label="site.name + ' 首页'">
-        <img :src="site.logo || '/mark.svg'" alt="" width="36" height="36" />
-        <span>{{ site.name.replace(' · ', ' ') }}</span>
+      <ResumeNav v-if="standalone" />
+      <router-link v-else to="/" class="brand" :aria-label="site.name + ' 首页'">
+        <img :src="isResumeIntro ? resumeLogo : site.logo || '/mark.svg'"
+          :class="{ 'resume-logo': isResumeIntro }" alt="" width="36" height="36" />
+        <span v-if="brandLabel(site.name)">{{ site.name }}</span>
       </router-link>
-      <ImageTrail v-if="['Home', 'support'].includes(route.name) && sectionEnabled('trail')" />
+      <!-- 首页由页脚提供拖尾，其余页面共用这里的图层，只有支持页显示导航栏开关。 -->
+      <ImageTrail v-if="route.name && route.name !== 'Home' && sectionEnabled('trail')"
+        :show-switch="route.name === 'support'" />
       <span v-if="route.name === 'support'" class="trail-hint" aria-hidden="true">
         <svg viewBox="0 0 44 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
           <path d="M42 5C35 16 17 16 20 6C23 -2 36 9 24 14Q18 17 3 15M7 11L2 15L7 20" />
         </svg>
         Magic Click!
       </span>
-      <nav aria-label="博客导航" @pointerover="prefetchPage" @focusin="prefetchPage">
-        <router-link to="/">首页</router-link>
-        <router-link v-if="site.menu.includes('open-source')" to="/open-source">开源</router-link>
-        <router-link
-          v-for="key in primary"
-          :key="key"
-          :to="'/' + key"
-          :class="{ writing: key === 'archive', active: key === 'archive' && route.name === 'PostDetail' }"
-          >{{ labels[key] }}</router-link
-        >
-        <router-link v-if="site.menu.includes('support-me')" class="support-link" to="/support-me">支持</router-link>
-        <details
-          ref="menu"
-          :class="{ 'support-only': !hasMore, 'compact-only': !hasMore && !site.menu.includes('support-me') }"
-        >
-          <summary aria-label="更多导航" title="更多导航">•••</summary>
-          <div class="extra">
-            <router-link class="compact-link" to="/" @click="close()">首页</router-link>
-            <router-link v-if="site.menu.includes('open-source')" class="compact-link" to="/open-source" @click="close()">开源</router-link>
-            <router-link v-for="key in primary" :key="key" class="compact-link" :to="'/' + key" @click="close()">{{ labels[key] }}</router-link>
-            <router-link v-if="identityEnabled && !member" to="/account" @click="close()">登录与账号</router-link>
-            <router-link v-if="site.menu.includes('support-me')" class="mobile-support" to="/support-me" @click="close()">支持作者</router-link>
-            <router-link v-for="key in more" :key="key" :to="'/' + key" @click="close()">{{
-              labels[key]
-            }}</router-link>
-          </div>
-        </details>
+      <GlassNav :disabled="standalone" :aria-label="standalone ? '外观与账号' : '主导航'"
+        @pointerover="prefetchPage" @pointerleave="cancelPrefetch" @focusin="prefetchPage">
+        <template v-if="!standalone">
+          <router-link to="/">首页</router-link>
+          <router-link v-for="key in primary" :key="key" :to="primaryTarget(key)"
+            :class="{ active: key === currentSection, shortcut: key === 'resume' || key === 'journey' }">
+            {{ labels[key] }}
+          </router-link>
+          <router-link v-if="site.menu.includes('explore')" to="/explore" class="search-link"
+            title="搜索与问答" aria-label="搜索与问答"><Icon name="search" /></router-link>
+          <details ref="menu" @focusout="leaveMenu" :class="{ 'compact-only': !hasMore }">
+            <summary aria-label="更多导航" title="更多导航">•••</summary>
+            <div class="extra" data-lenis-prevent>
+              <router-link class="compact-link" to="/" @click="close()">首页</router-link>
+              <router-link v-for="key in primary" :key="key" class="compact-link"
+                :class="{ active: key === currentSection, duplicate: key === 'resume' || key === 'journey' }"
+                :to="primaryTarget(key)" @click="close()">{{ key === 'about' ? '关于' : labels[key] }}</router-link>
+              <router-link v-if="site.menu.includes('explore')" class="compact-link compact-search" to="/explore" @click="close()">搜索与问答</router-link>
+              <router-link v-if="identityEnabled && !member" to="/account" @click="close()">登录与账号</router-link>
+              <router-link v-for="key in more" :key="key" :to="'/' + key" @click="close()">{{
+                labels[key]
+              }}</router-link>
+            </div>
+          </details>
+        </template>
+        <router-link v-else-if="identityEnabled && !member && isResumeReturn(route.path)"
+          :to="{ name: 'Account', query: { continue: route.path } }">登录</router-link>
         <ThemeSwitch />
-        <AccountMenu v-if="identityEnabled" />
-      </nav>
+        <span v-if="!standalone && !compact && reserveAvatar && !member" class="avatar-slot" aria-hidden="true"></span>
+        <AccountMenu v-if="identityEnabled" @ready="syncAvatarSlot" />
+      </GlassNav>
     </div>
+    <slot />
   </header>
 </template>
 
 <style scoped>
+.page-start {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 16px;
+  pointer-events: none;
+}
 .blog-header {
-  --nav-glass: color-mix(in srgb, var(--paper) 68%, transparent);
-  background: var(--nav-glass);
-  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--thin);
+  background: var(--paper);
   z-index: 50;
   position: sticky;
   top: 0;
 }
-.blog-header.home-header {
-  background: var(--paper);
-  backdrop-filter: none;
+.blog-header .bar {
+  min-height: 74px;
+  position: relative;
+  isolation: isolate;
 }
-@supports (animation-timeline: scroll()) {
-  .blog-header:not(.home-header) {
-    animation: nav-glass linear both;
-    animation-timeline: scroll(root);
-    animation-range: 0 64px;
-  }
-  @keyframes nav-glass {
-    from { background: transparent; backdrop-filter: blur(0); }
-    to { background: var(--nav-glass); backdrop-filter: blur(10px); }
+/* 玻璃独占背景层，菜单可以越过圆角，也能透出下方的页面。 */
+.blog-header .bar::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 8px -8px;
+  border-radius: 28px;
+  --glass-opacity: calc(74% + .06 * var(--theme-dark));
+  opacity: 0;
+  transform: scale(1.02, 1.2);
+}
+@media (min-width: 1240px) {
+  .blog-header .bar::before { inset-inline: -18px; }
+}
+.blog-header.floating {
+  background: transparent;
+  border-color: transparent;
+  pointer-events: none;
+}
+.blog-header.floating .bar {
+  pointer-events: auto;
+}
+.blog-header.floating .bar::before {
+  opacity: 1;
+  transform: none;
+}
+.blog-header.floating nav > a:not(:hover, :focus-visible, .active, .router-link-exact-active) {
+  color: color-mix(in srgb, var(--ink) 84%, var(--base));
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"], [data-motion="reduced"]) .blog-header {
+    transition: background-color .16s, border-color .16s;
+    & .bar::before { transition: transform .22s var(--motion-out), opacity .16s; }
   }
 }
 .bar,
@@ -150,14 +263,10 @@ nav {
   min-width: 0;
 }
 .brand span {
-  background: var(--spot);
-  color: var(--spot-ink, #221e15);
-  font: 600 11px var(--mono);
-  letter-spacing: -0.03em;
-  text-transform: uppercase;
-  border-radius: 30px;
-  padding: 6px 10px;
-  box-shadow: 0 3px 12px color-mix(in srgb, var(--spot) 22%, transparent);
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 740;
+  letter-spacing: -.045em;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -166,7 +275,7 @@ nav {
 .trail-hint {
   display: none;
 }
-@media (min-width: 1024px) {
+@media (min-width: 1500px) {
   .support-bar :deep(.trail-switch) {
     margin-right: 0;
   }
@@ -185,7 +294,7 @@ nav {
     color: var(--spot);
   }
 }
-.brand img {
+.brand img:not(.resume-logo) {
   border-radius: 50%;
   object-fit: cover;
 }
@@ -195,8 +304,19 @@ a {
 }
 nav {
   font-size: 14px;
-  gap: clamp(16px, 3vw, 30px);
+  --nav-gap: clamp(16px, 3vw, 30px);
+  gap: var(--nav-gap);
   white-space: nowrap;
+}
+.blog-header nav > a {
+  position: relative;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.blog-header nav > a::after {
+  content: '';
+  position: absolute;
+  inset: 0 calc(var(--nav-gap) / -2);
 }
 nav a,
 summary {
@@ -204,34 +324,25 @@ summary {
   align-items: center;
   min-height: 40px;
 }
-a:hover,
-.router-link-exact-active,
-.active {
+a:is(:hover, :focus-visible, .router-link-exact-active, .active) {
   color: var(--ink);
-  font-weight: 600;
+}
+nav .extra a:is(.router-link-exact-active, .active) {
+  text-shadow: 0 0 .45px currentColor;
 }
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-motion="off"], [data-motion="reduced"]) nav a {
-    transition: color 140ms ease-out, opacity 100ms ease-out;
-  }
-  nav a:active {
-    opacity: 0.7;
+    transition: color 140ms ease-out;
   }
 }
-.writing,
-details {
-  position: relative;
+details { position: relative; }
+.blog-header nav > a, .blog-header summary { min-height: 44px; }
+/* 与账号头像等宽，间距跟随导航断点的 gap。 */
+.avatar-slot { flex: 0 0 30px; }
+@media (pointer: coarse) {
+  .avatar-slot { margin-left: 4px; }
 }
-.writing:after {
-  content: '';
-  position: absolute;
-  top: 8px;
-  right: -6px;
-  background: #36ac78;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-}
+.search-link { font-size: 17px; justify-content: center; }
 summary {
   cursor: pointer;
   list-style: none;
@@ -244,13 +355,11 @@ summary::-webkit-details-marker {
   position: absolute;
   right: 0;
   width: 146px;
-  top: 100%;
-  background: var(--base);
-  border: 1px solid var(--rule);
-  border-radius: 13px;
+  top: calc(100% + 14px);
+  transform-origin: top right;
+  border-radius: 17px;
   padding: 6px;
-  box-shadow: 0 7px 25px #0000000c;
-  max-height: 70vh;
+  max-height: min(70dvh, 100dvh - 92px);
   overflow: auto;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -258,71 +367,58 @@ summary::-webkit-details-marker {
     transition: content-visibility 150ms allow-discrete;
   }
   html:not([data-motion="off"], [data-motion="reduced"]) details .extra {
-    transition: opacity 150ms ease-out, transform 150ms ease-out;
+    transition: opacity .13s, transform .19s var(--motion-pop);
   }
   @starting-style {
     details[open] .extra {
       opacity: 0;
-      transform: translateY(-6px);
+      transform: translateY(-5px) scale(.955);
     }
   }
   details:not([open]) .extra {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(-5px) scale(.955);
+    transition: opacity .11s, transform .12s var(--motion-out);
     pointer-events: none;
   }
 }
 .extra a {
-  border-radius: 8px;
+  color: var(--ink);
+  border-radius: 11px;
   padding-inline: 12px;
 }
-.extra a:hover {
-  background: var(--wash);
+.extra a:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
-@media (max-width: 600px) {
-  .brand span {
-    display: none;
-  }
-  .bar {
-    min-height: 55px;
-  }
-  nav {
-    font-size: 13px;
-    gap: 14px;
-  }
-  .brand img {
-    width: 32px;
-    height: 32px;
-  }
+@media (max-width: 900px), (1024px <= width < 1200px) {
+  .blog-header nav { --nav-gap: 18px; }
+  .bar:has(.member-menu) .trail-hint { display: none; }
 }
-@media (max-width: 385px) {
-  nav {
-    gap: 10px;
-    font-size: 12px;
-  }
+@media (1024px <= width < 1200px) {
+  .support-bar nav { --nav-gap: 10px; }
 }
-.extra .mobile-support, .extra .compact-link { display: none; }
-@media (min-width:681px) { .support-only { display:none; } }
-@media (max-width: 680px) {
-  .support-link { display: none; }
-  .extra .mobile-support, .account-bar .extra .compact-link { display: flex; }
-  .account-bar nav > a { display: none; }
-  .account-bar .brand span { display: block; }
-  .brand span { display: none; }
+.extra .compact-link { display: none; }
+@media (min-width: 781px) { .compact-only { display: none; } }
+@media (max-width: 780px) {
+  .blog-header .bar { min-height: 60px; gap: 6px; }
+  .blog-header .bar::before { inset-block: 4px; }
+  .blog-header .brand img { width: 32px; height: 32px; }
+  .blog-header .brand span { font-size: 18px; }
+  .blog-header nav { --nav-gap: 12px; }
+  .blog-header nav > a:not(.shortcut, .search-link) { display: none; }
+  .blog-header nav > a, .blog-header summary { justify-content:center; min-width: 36px; }
+  .extra .compact-link:not(.duplicate, .compact-search) { display: flex; }
+  .extra { width: 172px; max-height: min(76dvh, 520px, 100dvh - 84px); }
+  .extra a { min-height: 44px; }
 }
-@media (max-width: 365px) {
-  nav { gap: 8px; }
-  .bar { gap: 6px; }
+@media (max-width: 500px) {
+  .blog-header nav { --nav-gap: 5px; }
+  .blog-header nav > a, .blog-header summary { min-width: 42px; }
+  .blog-header nav > .search-link { display: none; }
+  .extra .compact-search { display: flex; }
 }
-@media(max-width: 760px) {
-  .bar:has(.member-menu) .brand span, .bar:has(.member-menu) .trail-hint { display:none }
-  .bar:has(.member-menu) nav {gap:10px}
-}
-@media (min-width: 481px) {
-  .compact-only { display: none; }
-}
-@media (max-width: 480px) {
-  nav > a { display: none; }
-  .extra .compact-link { display: flex; }
+@media (max-width: 380px) {
+  .blog-header .brand span { display: none; }
+  .blog-header nav { --nav-gap: 3px; }
 }
 </style>

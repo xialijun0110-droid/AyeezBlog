@@ -2,6 +2,8 @@ package cn.ayeez.blogserver.identity;
 
 import static cn.ayeez.blogserver.identity.AuthPolicy.*;
 import java.util.*;
+import cn.ayeez.blogserver.service.TechnicalColumns;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -15,11 +17,62 @@ import static cn.ayeez.blogserver.identity.MemberStore.*;
 class LibraryController {
     private final MemberStore m;
     private final JdbcTemplate db;
-    LibraryController(MemberStore m) { this.m=m; this.db=m.db; }
+    private final TechnicalColumns columns;
+    LibraryController(MemberStore m, TechnicalColumns columns) {
+        this.m=m;
+        this.db=m.db;
+        this.columns=columns;
+    }
+
+    private static Set<String> savedColumns(Map<String,String> prefs) {
+        Set<String> saved=new LinkedHashSet<>(Arrays.asList(prefs.getOrDefault(SAVED_COLUMNS,"").split(",")));
+        saved.remove("");
+        return saved;
+    }
+
+    @GetMapping("/columns")
+    Object columnState(HttpServletRequest r) {
+        long uid=m.uid(r);
+        var prefs=m.preferences(uid);
+        var ids=columns.index().stream().flatMap(c -> c.chapters().stream())
+                .map(TechnicalColumns.Chapter::id).distinct().toList();
+        var progress=ids.isEmpty() ? List.of() : new NamedParameterJdbcTemplate(db).queryForList("""
+                select post_id as id,visited,progress from member_item
+                where uid=:uid and visited is not null and post_id in (:ids)
+                """,Map.of("uid",uid,"ids",ids));
+        return Map.of("saved",savedColumns(prefs),"progress",progress);
+    }
+
+    @PostMapping("/column")
+    @Transactional
+    public Object bookmark(@RequestBody Map<String,String> b,HttpServletRequest r) {
+        long uid=m.uid(r);
+        String slug=required(b,"slug",48);
+        String on=field(b,"on");
+        require(Set.of("0","1").contains(on),400,"收藏状态无效");
+        if ("1".equals(on)) {
+            m.enabled("library");
+            require(columns.index().stream().anyMatch(c -> c.slug().equals(slug)),404,"专栏不可用");
+        }
+        // 和偏好设置使用相同行锁，收藏专栏不批量修改文章收藏或原有文件夹。
+        db.update("insert into member_profile(uid) values(?) on duplicate key update uid=uid",uid);
+        var prefs=m.decode(db.queryForObject("select prefs from member_profile where uid=? for update",String.class,uid));
+        var saved=savedColumns(prefs);
+        // 只改变当前专栏，其他暂时下线的专栏恢复后仍保留原收藏。
+        if ("1".equals(on)) saved.add(slug);
+        else saved.remove(slug);
+        prefs.put(SAVED_COLUMNS,String.join(",",saved));
+        db.update("update member_profile set prefs=? where uid=?",m.json.writeValueAsString(prefs),uid);
+        return Map.of("saved",saved);
+    }
+
     @GetMapping("/library")
     Object library(HttpServletRequest r) {
         long uid=m.uid(r);
-        return Map.of("items",db.queryForList("""
+        var saved=savedColumns(m.preferences(uid));
+        var volumes=saved.isEmpty() ? List.of() : columns.index().stream().filter(v -> saved.contains(v.slug()))
+                .map(v -> Map.of("slug",v.slug(),"name",v.name())).toList();
+        return Map.of("columns",volumes,"items",db.queryForList("""
             select p.id,p.title,i.folder,i.saved,i.later,i.liked,i.visited,i.progress
             from member_item i join blog_post p on i.post_id=p.id where i.uid=? and p.editing=0
             order by coalesce(i.visited,i.saved,i.later,i.liked) desc
@@ -29,10 +82,11 @@ class LibraryController {
                 select c.id,c.post_id as postId,p.title,c.body,c.created from member_comment c join blog_post p on p.id=c.post_id
                 where c.uid=? and p.editing=0 order by c.id desc
                 """,uid),
-            "following",db.queryForList("""
-                select u.username,u.nickname from member_follow f join user u on f.target=u.id
+            "following",db.query("""
+                select u.public_id,u.username,u.nickname from member_follow f join user u on f.target=u.id
                 where f.uid=? and u.status=1
-                """,uid));
+                """,(row,n)->Map.of("publicId",row.getString("public_id"),
+                        "nickname",publicNickname(row.getString("nickname"),row.getString("username"))),uid));
     }
 
     private List<Map<String,Object>> notes(long uid) {
@@ -41,6 +95,10 @@ class LibraryController {
             on n.post_id=p.id where uid=? and editing=0 order by n.updated desc
             """,uid);
     }
+    // 明确列出响应字段，评论人和被回复人都不向外返回登录名。
+    record Comment(long id,String body,long created,Long parent,String avatar,String publicId,
+                   String displayName,String replyTo,int mine,int publicPage) {}
+
     @GetMapping("/post")
     Object post(@RequestParam String id,HttpServletRequest r) {
         m.post(id);
@@ -52,14 +110,22 @@ class LibraryController {
         return Map.of("item",items.isEmpty()?Map.of():items.getFirst(),"features",features,"likes",rows.getFirst().get("likes"),
             "signedIn",user!=null,"history",user!=null && "1".equals(m.preferences(uid).get("history")),
             "notes",db.queryForList("select id,excerpt,body from member_note where uid=? and post_id=? order by updated desc",uid,id),
-            "comments","0".equals(features.get("comments"))?List.of():db.queryForList("""
-                select c.id,c.body,c.created,c.parent,u.avatar,u.username,coalesce(u.nickname,u.username) as displayName,
-                coalesce(v.nickname,v.username) as replyTo, c.uid=? as mine,
+            "comments","0".equals(features.get("comments"))?List.of():db.query("""
+                select c.id,c.body,c.created,c.parent,u.avatar,u.public_id,u.username,u.nickname,
+                v.username as replyLogin,v.nickname as replyNick,c.uid=? as mine,
                 (? and json_unquote(json_extract(p.prefs,'$.public'))='1') as publicPage from member_comment c
                 join user u on c.uid=u.id and u.status=1 left join member_comment a on c.parent=a.id
                 left join user v on a.uid=v.id left join member_profile p on p.uid=c.uid
                 where c.post_id=? order by c.id desc limit 100
-                """,uid,!"0".equals(features.get("pages")),id));
+                """,(row,n)->{
+                    int mine=row.getInt("mine"), visible=row.getInt("publicPage");
+                    String reply=row.getString("replyLogin");
+                    return new Comment(row.getLong("id"),row.getString("body"),row.getLong("created"),
+                            row.getObject("parent",Long.class),row.getString("avatar"),
+                            visible==1 || mine==1 ? row.getString("public_id") : null,
+                            publicNickname(row.getString("nickname"),row.getString("username")),
+                            reply==null ? null : publicNickname(row.getString("replyNick"),reply),mine,visible);
+                },uid,!"0".equals(features.get("pages")),id));
     }
     @PostMapping("/item")
     @Transactional

@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
@@ -86,11 +87,35 @@ public class KodoObjects {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("上传中断");
+        } catch (SdkException e) {
+            throw new IllegalStateException("七牛上传签名失败", e);
         } catch (IOException e) {
             throw new IllegalStateException("无法连接七牛上传服务");
         }
         // 读回校验通过后调用方才能更新索引，签名地址始终留在后端。
         download(key, hash(bytes));
+    }
+
+    public void delete(String key) {
+        checkPath(key);
+        try (var signer = signer()) {
+            var delete = signer.presignDeleteObject(p -> p.signatureDuration(EXPIRY)
+                    .deleteObjectRequest(r -> r.bucket(bucket).key(key)));
+            var request = HttpRequest.newBuilder(URI.create(delete.url().toString()))
+                    .timeout(Duration.ofSeconds(12)).DELETE().build();
+            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            int status = response.statusCode();
+            // 云端成功但本地事务未提交时，允许重试。空间不存在或权限错误不能当成成功。
+            if (status == 204 || status == 200 ||
+                    (status == 404 && response.body().contains("<Code>NoSuchKey</Code>"))) return;
+            if (status == 403) throw new IllegalStateException("七牛拒绝删除，请检查博客专用账号的删除权限后重试");
+            throw new IllegalStateException("七牛删除失败（HTTP " + status + "），请重试");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("七牛删除中断，请重试");
+        } catch (SdkException | IOException e) {
+            throw new IllegalStateException("未能确认七牛删除结果，请重试");
+        }
     }
 
     public byte[] download(String key, String sha) {
@@ -113,6 +138,8 @@ public class KodoObjects {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("下载中断");
+        } catch (SdkException e) {
+            throw new IllegalStateException("七牛下载签名失败", e);
         } catch (IOException e) {
             throw new IllegalStateException("无法连接七牛下载服务");
         }

@@ -1,33 +1,27 @@
 <script setup>
-import { watch } from 'vue'
-import { saveSettings, settings } from '../center/member'
-import { ref, onBeforeUnmount, watchEffect } from 'vue'
+import { computed, ref, onBeforeUnmount, watch } from 'vue'
+import { applyTheme } from '../../../AyeezBlog-AuthUI/theme'
+import { rememberTheme, saveSettings, syncTheme, theme } from '../center/member'
 
 const system = window.matchMedia('(prefers-color-scheme: dark)')
-const storageKey = 'xia-appearance'
-const choice = ref(localStorage.getItem(storageKey))
-const dark = ref(choice.value ? choice.value === 'dark' : system.matches)
+const systemDark = ref(system.matches)
+const dark = computed(() => theme.value === 'system' ? systemDark.value : theme.value === 'dark')
 
-watch(() => settings.value.theme, theme => {
-  if (theme) {
-    choice.value = theme === 'system' ? null : theme
-    dark.value = choice.value ? theme === 'dark' : system.matches
-  }
-}, { immediate: true })
 function followSystem() {
-  if (!choice.value) dark.value = system.matches
+  systemDark.value = system.matches
 }
 function toggle() {
-  dark.value = !dark.value
-  choice.value = dark.value ? 'dark' : 'light'
-  localStorage.setItem(storageKey, choice.value)
-  saveSettings({theme: choice.value}).catch(e => window.alert(e.message))
+  const next = dark.value ? 'light' : 'dark'
+  rememberTheme(next)
+  saveSettings({ theme: next }).catch(e => window.alert(e.message))
 }
 system.addEventListener('change', followSystem)
-onBeforeUnmount(() => system.removeEventListener('change', followSystem))
-watchEffect(() => {
-  document.documentElement.classList.toggle('dark', dark.value)
+window.addEventListener('storage', syncTheme)
+onBeforeUnmount(() => {
+  system.removeEventListener('change', followSystem)
+  window.removeEventListener('storage', syncTheme)
 })
+watch(dark, applyTheme, { immediate: true })
 </script>
 <template>
   <button type="button" class="theme-switch" aria-label="切换明暗主题" :aria-pressed="dark" @click="toggle">
@@ -41,43 +35,24 @@ watchEffect(() => {
     ></span>
   </button>
 </template>
+<style scoped src="../../../AyeezBlog-AuthUI/themeSwitch.css"></style>
 <style scoped>
-.theme-switch {
-  width: 44px;
-  height: 24px;
-  position: relative;
-  border: 1px solid var(--rule);
-  border-radius: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1px;
-  background: none;
-  cursor: pointer;
+/* 博客沿用原有尺寸和日月图标，滑块复用导航的透色，不叠加第二层模糊。 */
+.blog-header .theme-switch {
+  flex: none;
+  border-color: color-mix(in srgb, var(--ink) 16%, transparent);
+  background: linear-gradient(165deg, #ffffff12, transparent),
+    color-mix(in srgb, var(--base) 66%, transparent);
+  box-shadow: inset 0 1px 3px #0002, 0 1px 0 #ffffff35;
 }
-.theme-switch::before {
-  content: '';
-  position: absolute;
-  inset: -9px 0;
+.blog-header .theme-switch::before {
+  inset-block: -11px;
 }
-span {
-  width: 19px;
-  height: 19px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--quiet);
-}
-svg {
-  width: 12px;
-  height: 12px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-}
-.selected {
-  background: var(--ink);
-  color: var(--base);
+.blog-header .theme-switch::after {
+  background:
+    radial-gradient(ellipse at 30% 0%, #fff9, transparent 52%),
+    linear-gradient(145deg, transparent 55%, #fff3),
+    color-mix(in srgb, var(--ink) 92%, transparent);
+  box-shadow: inset 0 1px 1px #fffb, inset 0 -1px 1px #0003, 0 1px 3px #0003;
 }
 </style>

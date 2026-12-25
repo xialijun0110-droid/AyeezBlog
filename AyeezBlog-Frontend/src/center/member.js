@@ -1,6 +1,7 @@
 import { ref, computed, watch } from 'vue'
 import { api } from '../../../AyeezBlog-AuthUI/authRequest.js'
 import { loadSite } from '@/studio'
+import { createAppearance } from './appearance'
 import './member.css'
 import { initSmoothScroll, destroySmoothScroll } from '@/plugins/smoothScroll'
 
@@ -11,16 +12,24 @@ export const unread = ref(0)
 export const messageTotal = ref(0)
 export const latestEvent = ref(null)
 export const inboxPage = ref(1)
+export const inboxTarget = ref(1)
 export const inboxSize = 5
 export const inboxLoading = ref(false)
 export const inboxError = ref('')
 let inboxFilter = null
 export const settings = computed(() => member.value?.prefs || {})
+export const { theme, rememberTheme, syncTheme } = createAppearance(settings)
 export const stamp = (value) =>
   value ? new Date(Number(value) * 1000).toLocaleString('zh-CN', { hour12: false }) : '—'
 export const allowed = (key) => member.value?.features[key] !== '0'
 export const article = (id) => '/posts/' + encodeURIComponent(id)
-export const home = (name) => '/u/' + encodeURIComponent(name)
+
+// 导航栏和账号页同时挂载时共用一次请求，完成后不缓存登录方式和注册开关。
+let optionsRequest
+export function loadAuthOptions() {
+  optionsRequest ??= api('options').finally(() => { optionsRequest = null })
+  return optionsRequest
+}
 
 let revision = 0
 let inboxRevision = 0
@@ -67,7 +76,7 @@ function resetInbox() {
   messages.value = []
   unread.value = messageTotal.value = 0
   latestEvent.value = null
-  inboxPage.value = 1
+  inboxPage.value = inboxTarget.value = 1
   inboxLoading.value = false
   inboxError.value = ''
 }
@@ -75,9 +84,13 @@ function resetInbox() {
 // 离开消息中心后，实时通知只刷新全局计数和最新安全事件。
 export function selectInbox(filter, page = 1) {
   if (filter === null && inboxFilter === null) return
-  inboxFilter = filter
-  inboxPage.value = page
-  messages.value = []
+  // 同一筛选下翻页保留当前列表，等最新请求成功后再一起切换页码和消息。
+  if (filter !== inboxFilter) {
+    inboxFilter = filter
+    inboxPage.value = 1
+    messages.value = []
+  }
+  inboxTarget.value = page
   inboxError.value = ''
   if (filter !== null || inboxLoading.value) {
     inbox().catch(error => console.warn('消息读取失败', error))
@@ -92,7 +105,7 @@ export async function inbox() {
   if (inboxFilter === null) params.set('summaryOnly', 'true')
   else {
     params.set('onlyUnread', inboxFilter)
-    params.set('page', inboxPage.value)
+    params.set('page', inboxTarget.value)
     params.set('size', inboxSize)
   }
   inboxLoading.value = true
@@ -103,7 +116,7 @@ export async function inbox() {
     unread.value = data.unread
     messageTotal.value = data.total
     latestEvent.value = data.latestEvent
-    inboxPage.value = data.page
+    inboxPage.value = inboxTarget.value = data.page
     messages.value = data.items
     inboxError.value = ''
   } catch (error) {
@@ -115,7 +128,7 @@ export async function inbox() {
   }
 }
 
-// 每个页面只维护一条连接，切换个人中心子页时复用。
+// 隐藏的标签页释放长连接，避免同时打开多个页面时挤占同源的页面模块和接口请求。
 export function useMessageStream() {
   watch(() => member.value?.id, (uid, previous, onCleanup) => {
     resetInbox()
@@ -148,24 +161,33 @@ export function useMessageStream() {
       }
     }
     function connect() {
-      if (stream || member.value?.id !== uid) return
-      stream = new EventSource('/api/auth/center/messages/stream?viewer=' + encodeURIComponent(uid))
+      if (document.hidden || stream || member.value?.id !== uid) return
+      const source = new EventSource('/api/auth/center/messages/stream?viewer=' + encodeURIComponent(uid))
+      stream = source
       // 慢连接或代理暂不支持 SSE 时也能显示首屏未读数。
       connectingUid = uid
       retry = setTimeout(sync, 1200)
-      // 首次连接和原生自动重连均补读一次，覆盖建立连接前的消息空档。
-      stream.onopen = sync
-      stream.addEventListener('inbox', sync)
-      stream.addEventListener('expired', () => {
+      // 首次打开、回到前台和原生重连均补读一次，忽略旧连接队列中的事件。
+      const update = () => { if (stream === source) sync() }
+      source.onopen = update
+      source.addEventListener('inbox', update)
+      source.addEventListener('expired', () => {
+        if (stream !== source) return
         disconnect()
         resetInbox()
       })
     }
+    function syncVisibility() {
+      if (document.hidden) disconnect()
+      else connect()
+    }
     connect()
+    document.addEventListener('visibilitychange', syncVisibility)
     window.addEventListener('pagehide', disconnect)
     window.addEventListener('pageshow', connect)
     onCleanup(() => {
       disconnect()
+      document.removeEventListener('visibilitychange', syncVisibility)
       window.removeEventListener('pagehide', disconnect)
       window.removeEventListener('pageshow', connect)
     })
@@ -186,8 +208,6 @@ watch(settings, (p) => {
     root.style.setProperty('--spot-ink', root.dataset.oldInk)
     delete root.dataset.oldInk
   }
-  if (p.motion === 'off' || p.motion === 'reduced') destroySmoothScroll()
-  else if (p.motion === 'full') initSmoothScroll()
   const styles = {
     '--spot': p.accent === 'default' ? '' : p.accent,
     '--user-width': p.width && p.width + 'px',
@@ -196,6 +216,8 @@ watch(settings, (p) => {
   }
   for (const [k, v] of Object.entries(styles)) root.style.setProperty(k, v || '')
   for (const k of ['layout', 'motion', 'code']) root.dataset[k] = p[k] || ''
+  if (p.motion === 'off' || p.motion === 'reduced') destroySmoothScroll()
+  else if (p.motion === 'full') initSmoothScroll()
 })
 
 export function useAction() {

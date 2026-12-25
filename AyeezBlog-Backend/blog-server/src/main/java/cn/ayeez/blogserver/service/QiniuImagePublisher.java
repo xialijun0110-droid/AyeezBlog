@@ -49,7 +49,7 @@ public class QiniuImagePublisher {
     public record PublishedImage(String key, String url) {
     }
 
-    record ImageData(byte[] bytes, String type) {
+    record ImageData(byte[] bytes, String type, byte[] thumbnail) {
     }
 
     public PublishedImage publish(String directory, InputStream input) throws IOException {
@@ -66,14 +66,14 @@ public class QiniuImagePublisher {
         try {
             ImageData image;
             try {
-                image = sanitize(input);
+                image = sanitize(input, managed());
             } catch (IOException e) {
                 throw new IllegalArgumentException("图片无法解码", e);
             }
             if (managed()) {
                 String id = UUID.randomUUID().toString();
                 String url = store.add(id, directory, directory + "-" + id.substring(0,8),
-                        "image/" + image.type(), image.bytes(), null);
+                        "image/" + image.type(), image.bytes(), image.thumbnail());
                 return new PublishedImage(id, url);
             }
             String date = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy/MM/dd"));
@@ -107,6 +107,10 @@ public class QiniuImagePublisher {
     }
 
     static ImageData sanitize(InputStream input) throws IOException {
+        return sanitize(input, true);
+    }
+
+    private static ImageData sanitize(InputStream input, boolean thumbnail) throws IOException {
         try (var source = new MemoryCacheImageInputStream(input)) {
             var readers = ImageIO.getImageReaders(source);
             if (!readers.hasNext()) throw new IllegalArgumentException("仅支持有效的 JPEG 或 PNG 图片");
@@ -128,7 +132,7 @@ public class QiniuImagePublisher {
                     if (!ImageIO.write(image, type, output) || output.size() > MAX_BYTES) {
                         throw new IllegalArgumentException("重新编码后的图片超过 8 MB");
                     }
-                    return new ImageData(output.toByteArray(), type);
+                    return new ImageData(output.toByteArray(), type, thumbnail ? MediaThumbnails.encode(image) : null);
                 } finally {
                     image.flush();
                 }

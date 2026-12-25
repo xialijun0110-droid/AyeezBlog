@@ -1,23 +1,18 @@
 <template>
   <div class="tag-page page-card">
     <div class="page-toolbar">
-      <el-input
-        v-model="keyword"
-        placeholder="请输入标签名称"
-        clearable
-        class="toolbar-input"
-      />
-      <el-button type="primary" @click="fetchList">搜索</el-button>
+      <ListSearch v-model="keyword" placeholder="请输入标签名称" :search="fetchList" :busy="loading" @clear="fetchList" />
       <el-button type="success" @click="openAddDialog">新增标签</el-button>
     </div>
 
     <div class="table-wrap">
-    <el-table :data="tableData" stripe style="width: 100%;">
-      <el-table-column prop="id" label="ID" width="90" />
+    <el-table :data="tableData" row-key="id" stripe style="width: 100%;" :aria-busy="loading">
+      <template #empty>{{ loading ? '加载中…' : failed ? '加载失败，请重新搜索' : '暂无标签' }}</template>
+      <el-table-column prop="id" label="ID" width="65" />
       <el-table-column prop="name" label="标签名称" min-width="180" />
       <el-table-column prop="slug" label="Slug" min-width="180" />
       <el-table-column prop="description" label="描述" min-width="260" />
-      <el-table-column label="文章数" width="120">
+      <el-table-column label="文章数" width="90" fixed="right">
         <template #default="scope">
           <el-button type="primary" link @click="showPosts(scope.row)">
             {{ scope.row.postCount || 0 }}
@@ -53,11 +48,15 @@
       </template>
     </el-dialog>
 
-    <el-dialog :title="postDialogTitle" v-model="postDialogVisible" width="720px">
-      <el-table :data="postList" stripe style="width: 100%;">
-        <el-table-column prop="id" label="文章ID" width="140" />
-        <el-table-column prop="title" label="标题" min-width="380" />
-        <el-table-column label="操作" width="120">
+    <el-dialog :model-value="!!group" width="720px"
+      :title="'标签「' + (group?.name || '') + '」下的文章' + (postLoading || postError ? '' : '（' + postList.length + '）')"
+      @update:model-value="closePosts">
+      <el-skeleton v-if="postLoading" :rows="2" />
+      <p v-else-if="postError" role="alert">获取文章失败。<el-button link @click="showPosts(group)">重试</el-button></p>
+      <el-table v-else :data="postList" row-key="id" empty-text="暂无文章">
+        <el-table-column prop="id" label="文章ID" :width="isMobile ? 80 : 140" />
+        <el-table-column prop="title" label="标题" min-width="110" />
+        <el-table-column label="操作" :width="isMobile ? 68 : 80" fixed="right">
           <template #default="scope">
             <el-button type="primary" link @click="goEditPost(scope.row)">编辑</el-button>
           </template>
@@ -68,17 +67,19 @@
 </template>
 
 <script>
+import { ElTable, ElTableColumn } from 'element-plus'
+import { useTaxonomy } from './useTaxonomy'
+import ListSearch from '@/components/ListSearch.vue'
 import { addTag, deleteTag, getTagList, getTagPosts, updateTag } from '@/api'
 
 export default {
+  components: { ElTable, ElTableColumn, ListSearch },
+  setup() {
+    return useTaxonomy('标签', getTagList, getTagPosts)
+  },
   data() {
     return {
-      keyword: '',
-      tableData: [],
       dialogVisible: false,
-      postDialogVisible: false,
-      postDialogTitle: '标签下文章',
-      postList: [],
       isEdit: false,
       form: {
         id: null,
@@ -88,19 +89,7 @@ export default {
       }
     }
   },
-  mounted() {
-    this.fetchList()
-  },
   methods: {
-    async fetchList() {
-      try {
-        const data = await getTagList({ keyword: this.keyword || undefined })
-        this.tableData = data || []
-      } catch (error) {
-        console.error('获取标签列表失败:', error)
-        this.$message.error('获取标签列表失败')
-      }
-    },
     openAddDialog() {
       this.isEdit = false
       this.form = { id: null, name: '', slug: '', description: '' }
@@ -154,17 +143,6 @@ export default {
           this.fetchList()
         })
         .catch(() => {})
-    },
-    async showPosts(row) {
-      try {
-        const data = await getTagPosts({ id: row.id })
-        this.postList = data || []
-        this.postDialogTitle = `标签「${row.name}」下的文章（${this.postList.length}）`
-        this.postDialogVisible = true
-      } catch (error) {
-        console.error('获取标签文章失败:', error)
-        this.$message.error('获取标签文章失败')
-      }
     },
     goEditPost(row) {
       this.$router.push(`/edit-article/${row.id}`)

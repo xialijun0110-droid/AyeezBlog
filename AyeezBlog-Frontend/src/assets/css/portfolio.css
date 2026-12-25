@@ -1,94 +1,3 @@
-.portfolio h1 em {
-  font: italic 500 1.03em/1 Georgia, 'Times New Roman', serif;
-  display: inline-block;
-  position: relative;
-  margin: 0 0.11em 0 0.13em;
-  z-index: 0;
-}
-.portfolio h1 em:before {
-  content: '';
-  position: absolute;
-  left: -6%;
-  right: -13%;
-  bottom: 8%;
-  height: 21%;
-  background: var(--spot);
-  z-index: -1;
-  transform: rotate(-6deg);
-  border-radius: 45% 21% 34% 27%;
-  opacity: 0.86;
-}
-.portfolio .xa-intro {
-  max-width: 882px;
-  margin-inline: auto;
-  text-align: center;
-  padding: 25px 0 27px;
-}
-.portfolio .xa-eyebrow {
-  font: 11px var(--mono);
-  letter-spacing: 0.095em;
-  color: var(--quiet);
-  border: 1px solid var(--rule);
-  border-radius: 20px;
-  padding: 4px 14px;
-  display: inline-block;
-}
-.portfolio .xa-intro h1 {
-  color: var(--ink);
-  font: 700 clamp(36px, 6.5cqw, 60px) / 1.18 var(--serif);
-  letter-spacing: -0.055em;
-  padding: 16px 0 15px;
-}
-.portfolio .xa-intro p {
-  font-size: 14px;
-  line-height: 1.9;
-  color: var(--quiet);
-  font-weight: 400;
-}
-.portfolio .xa-intro p b {
-  font-weight: 600;
-  color: var(--ink);
-}
-.portfolio .xa-paths {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 29px;
-}
-.portfolio .xa-paths a {
-  border: 1px solid var(--rule);
-  border-radius: 14px;
-  flex-direction: column;
-  align-items: start;
-  text-align: left;
-  padding: 14px 17px 13px;
-  gap: 5px;
-  position: relative;
-  transition: background 0.2s, transform 0.2s;
-}
-.portfolio .xa-paths a:hover {
-  background: var(--base);
-  transform: translateY(-2px);
-  color: var(--ink);
-}
-.portfolio .xa-paths small {
-  font: 10px var(--mono);
-  letter-spacing: 0.09em;
-  color: var(--quiet);
-}
-.portfolio .xa-paths strong {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-}
-.portfolio .xa-paths svg {
-  position: absolute;
-  right: 13px;
-  top: 13px;
-  color: var(--quiet);
-  width: 16px;
-  height: 16px;
-}
 .portfolio .xa-wall {
   border: 1px solid var(--rule);
   background: var(--base);
@@ -284,33 +193,6 @@
   }
 }
 @container (max-width:615px) {
-  .portfolio .xa-intro {
-    padding: 20px 0;
-  }
-  .portfolio .xa-intro p {
-    font-size: 13px;
-  }
-  .portfolio .xa-paths {
-    gap: 7px;
-    margin-bottom: 22px;
-  }
-  .portfolio .xa-paths a {
-    padding: 12px 10px;
-    gap: 4px;
-    border-radius: 10px;
-  }
-  .portfolio .xa-paths small {
-    font-size: 9px;
-    letter-spacing: 0.01em;
-  }
-  .portfolio .xa-paths strong {
-    font-size: 13px;
-  }
-  .portfolio .xa-paths svg {
-    right: 8px;
-    top: 10px;
-    width: 13px;
-  }
   .portfolio .xa-logos {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -336,17 +218,6 @@
     padding: 12px 13px;
   }
 }
-@container (max-width:395px) {
-  .portfolio .xa-paths svg {
-    display: none;
-  }
-  .portfolio .xa-paths a {
-    padding: 11px 8px;
-  }
-  .portfolio .xa-intro p {
-    font-size: 12px;
-  }
-}
 .portfolio {
   container-type: inline-size;
   font-size: 14px;
@@ -357,16 +228,6 @@
 }
 .portfolio a {
   text-decoration: none;
-}
-.portfolio .xa-paths a {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  min-width: 0;
-  color: var(--ink);
-}
-.portfolio .xa-intro p {
-  overflow-wrap: anywhere;
 }
 .portfolio .xa-logo span,
 .portfolio .xa-person span {
@@ -427,7 +288,7 @@
   animation-play-state: paused;
 }
 @media (hover: hover) {
-  .portfolio .xa-lane:hover .xa-belt {
+  .portfolio .xa-lane:is(:hover, :focus-within) .xa-belt {
     animation-play-state: paused;
   }
 }
@@ -438,17 +299,15 @@
 }
 .portfolio .rotate-enter-active,
 .portfolio .rotate-leave-active {
-  transition: opacity 0.5s var(--delay), transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) var(--delay),
-    filter 0.5s var(--delay);
+  transition: opacity .26s var(--delay), transform .32s var(--motion-out) var(--delay);
 }
 .portfolio .rotate-enter-from,
 .portfolio .rotate-leave-to {
   opacity: 0;
-  filter: blur(2px);
-  transform: translateY(58%);
+  transform: translateY(35%);
 }
 .portfolio .rotate-leave-to {
-  transform: translateY(-58%);
+  transform: translateY(-35%);
 }
 @container (max-width:615px) {
   .portfolio .xa-belt {

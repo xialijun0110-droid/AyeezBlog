@@ -1,6 +1,7 @@
 <template>
   <div class="albums-page">
     <div class="albums-inner page-width">
+      <PageBack />
       <div class="albums-header">
         <div class="albums-tagline section-label">ALBUMS</div>
         <h1 class="albums-title">{{ $route.meta.title }}</h1>
@@ -35,17 +36,19 @@
 <script>
 import { sectionEnabled } from '../studio';
 import { readPublications } from '@/usePublications';
-import { coverAlbum } from '@/utils/publications';
+import { coverAlbum, mediaCardUrl } from '@/utils/publications';
 import { fetchAlbums } from '@/api';
+import PageBack from '@/components/PageBack.vue';
 
 export default {
   name: 'Albums',
+  components: { PageBack },
   data() {
     return {
       withGallery: sectionEnabled('gallery'),
       albums: [],
       error: '',
-      isLoading: false
+      isLoading: true
     };
   },
   async mounted() {
@@ -70,9 +73,7 @@ export default {
     },
     getCover(album, index) {
       const covers = album && Array.isArray(album.coverImages) ? album.coverImages : [];
-      if (covers[index]) return covers[index];
-      if (covers.length > 0) return covers[covers.length - 1];
-      return '';
+      return mediaCardUrl(covers[index] || covers[covers.length - 1] || '');
     },
     goToAlbum(id) {
       this.$router.push({ name: 'AlbumDetail', params: { id } });
@@ -132,15 +133,10 @@ export default {
   box-shadow: none;
   padding: 16px 16px 14px;
   cursor: pointer;
-  transition: none;
-  outline: none;
 }
-
-.album-card:hover,
 .album-card:focus-visible {
-  transform: none;
-  border-color: transparent;
-  box-shadow: none;
+  outline: 2px solid var(--note);
+  outline-offset: 2px;
 }
 
 .album-stack {
@@ -157,7 +153,7 @@ export default {
   border-radius: 10px;
   border: 4px solid var(--rule);
   box-shadow: none;
-  transition: transform 0.2s ease;
+  transition: transform .26s var(--motion-pop);
 }
 
 .stack-photo--one {
@@ -181,16 +177,13 @@ export default {
   z-index: 3;
 }
 
-.album-card:hover .stack-photo--one {
-  transform: rotate(-6deg) translateY(-4px);
-}
-
-.album-card:hover .stack-photo--two {
-  transform: rotate(3deg) translateY(-5px);
-}
-
-.album-card:hover .stack-photo--three {
-  transform: rotate(7deg) translateY(-4px);
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion="off"], [data-motion="reduced"]) .album-card {
+    &:is(:hover, :focus-visible) .stack-photo--one { transform: rotate(-7deg) translateY(-4px); }
+    &:is(:hover, :focus-visible) .stack-photo--two { transform: rotate(1deg) translateY(-9px); }
+    &:is(:hover, :focus-visible) .stack-photo--three { transform: rotate(8deg) translateY(-4px); }
+    &:active .stack-photo { transform: scale(.98); transition-duration: .09s; }
+  }
 }
 
 .album-title {

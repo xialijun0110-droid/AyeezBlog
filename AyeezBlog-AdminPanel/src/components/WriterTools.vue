@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElDrawer, ElMessage, ElOption, ElSelect } from 'element-plus'
 import fm from 'front-matter'
 import request from '@/utils/request'
 import { lineDiff } from '../utils/lineDiff'

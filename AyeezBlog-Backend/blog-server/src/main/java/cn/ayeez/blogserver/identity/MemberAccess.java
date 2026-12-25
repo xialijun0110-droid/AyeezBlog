@@ -131,7 +131,11 @@ class MemberAccess {
         long uid=ids.getFirst();
         m.policy.limit("api:"+uid,60,60);
         db.update("update member_token set used=? where digest=?",now(),digest);
-        if("profile".equals(scope)) return db.queryForMap("select username,nickname,avatar from user where id=?",uid);
+        if("profile".equals(scope)) {
+            var profile=db.queryForMap("select public_id as publicId,username,nickname,avatar from user where id=?",uid);
+            hideLogin(profile);
+            return profile;
+        }
         m.enabled("library");
         return db.queryForList("""
             select p.id,p.title,i.folder from blog_post p join member_item i on p.id=i.post_id

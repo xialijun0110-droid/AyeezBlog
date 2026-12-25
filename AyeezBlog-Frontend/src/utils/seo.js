@@ -56,6 +56,7 @@ export function setJsonLd(data) {
  */
 export function updatePageSeo({
   title,
+  siteName = site.name,
   description,
   canonicalPath,
   robots,
@@ -63,13 +64,11 @@ export function updatePageSeo({
 } = {}) {
   if (typeof document === 'undefined') return;
 
-  const SITE_NAME = site.name
-  const DEFAULT_TITLE = site.name
-  const DEFAULT_DESCRIPTION = site.bio || site.name
+  const DEFAULT_DESCRIPTION = site.bio || siteName
   const trimmedTitle = title ? String(title).trim() : '';
   document.title = trimmedTitle
-    ? (trimmedTitle.includes(SITE_NAME) ? trimmedTitle : `${trimmedTitle} - ${SITE_NAME}`)
-    : DEFAULT_TITLE;
+    ? (trimmedTitle.includes(siteName) ? trimmedTitle : `${trimmedTitle} - ${siteName}`)
+    : siteName;
 
   const desc = description && String(description).trim()
     ? String(description).trim().slice(0, 180)

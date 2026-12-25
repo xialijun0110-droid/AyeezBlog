@@ -104,6 +104,14 @@ p { margin:0; line-height:1.85; }
 nav { display:flex; width:fit-content; margin:29px auto 0; padding:0 10px 11px; border-bottom:1px dashed var(--rule); }
 nav a { display:grid; place-items:center; width:42px; height:40px; color:var(--quiet); }
 nav a:hover,nav a:focus-visible { color:var(--ink); }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  html:not([data-motion="off"], [data-motion="reduced"]) .support {
+    & i { transition:transform .2s var(--motion-pop); }
+    & nav a:is(:hover,:focus-visible) i { transform:translateY(-2px) scale(1.1); }
+    & .payments a:is(:hover,:focus-visible) i { transform:translateY(2px); }
+    & nav a:active i { transform:scale(.92); }
+  }
+}
 i { display:inline-block; vertical-align:middle; width:20px; height:20px; background:currentColor; mask:var(--icon) center/contain no-repeat; }
 .github { --icon:url('@fortawesome/fontawesome-free/svgs/brands/github.svg'); }
 .articles { --icon:url('@fortawesome/fontawesome-free/svgs/regular/newspaper.svg'); }

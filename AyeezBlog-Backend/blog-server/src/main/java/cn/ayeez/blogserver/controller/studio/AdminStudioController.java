@@ -1,9 +1,11 @@
 package cn.ayeez.blogserver.controller.studio;
 
 import cn.ayeez.blogcommon.util.Result;
+import cn.ayeez.blogserver.identity.ResumeTemplates;
 import cn.ayeez.blogserver.service.*;
 import cn.ayeez.blogserver.service.ai.StudioModels;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
@@ -20,6 +22,16 @@ public class AdminStudioController {
     private final ProjectCatalog projects;
     public record Writing(String action, String title, String content) {}
 
+    private final ResumeTemplates resumes;
+
+    @GetMapping("/resume-templates")
+    public Result<?> resumeTemplates() { return Result.success(resumes.read()); }
+
+    @PutMapping("/resume-templates")
+    public Result<?> saveResumeTemplates(@RequestBody ResumeTemplates.Catalog input) {
+        return Result.success(resumes.save(input));
+    }
+
     @GetMapping("/support-codes")
     public Result<?> supportCodes() { return Result.success(codes.read()); }
 
@@ -33,13 +45,28 @@ public class AdminStudioController {
     }
 
     @GetMapping("/site")
-    public Result<?> site() { return Result.success(settings.site()); }
+    public Result<StudioSettings.Site> site() { return Result.success(settings.site()); }
+
+    @GetMapping("/journey")
+    public Result<Journey> journey() { return Result.success(settings.journey()); }
+
+    @PutMapping("/journey")
+    public Result<Journey> saveJourney(@RequestBody Journey value) {
+        return Result.success(settings.saveJourney(value));
+    }
+
+    @ExceptionHandler(Journey.Conflict.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public Result<?> journeyConflict(Journey.Conflict ex) { return Result.error(409, ex.getMessage()); }
 
     @PutMapping("/site")
-    public Result<?> save(@RequestBody StudioSettings.Site site) {
-        settings.save("site", site);
-        return Result.success(site);
+    public Result<StudioSettings.Site> save(@RequestBody StudioSettings.Site site) {
+        return Result.success(settings.saveSite(site));
     }
+
+    @ExceptionHandler(StudioSettings.Profile.Conflict.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public Result<?> profileConflict(StudioSettings.Profile.Conflict ex) { return Result.error(409, ex.getMessage()); }
 
     @GetMapping("/showcase")
     public Result<?> showcase() { return Result.success(settings.showcase()); }
@@ -53,7 +80,7 @@ public class AdminStudioController {
     @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
     public Result<?> malformed(org.springframework.http.converter.HttpMessageNotReadableException ex) {
         Throwable cause = ex.getMostSpecificCause();
-        return Result.error(400, cause instanceof Showcase.Invalid
+        return Result.error(400, cause instanceof Showcase.Invalid || cause instanceof Journey.Invalid
                 ? cause.getMessage() : "请检查配置格式、字段长度和链接地址");
     }
 

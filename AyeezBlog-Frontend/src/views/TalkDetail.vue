@@ -1,9 +1,10 @@
 <template>
   <div class="talk-detail">
     <div class="inner page-width">
+      <PageBack fallback="/talks" fallback-label="返回生活" />
       <div class="card">
-        <div v-if="loading" class="state">加载中…</div>
-        <div v-else-if="error" class="state state--error">加载失败：{{ error }}</div>
+        <div v-if="loading" class="state" role="status">加载中…</div>
+        <div v-else-if="error" class="state state--error" role="alert">加载失败：{{ error }}</div>
 
         <template v-else>
           <div class="moment">
@@ -33,19 +34,18 @@
                 <span class="time">{{ formatTime(talk.createdAt) }}</span>
                 <span class="id">#{{ talk.id }}</span>
               </div>
-              <button class="back-btn" type="button" @click="goBack">返回</button>
             </div>
           </div>
         </template>
       </div>
 
-      <div v-comment-limits class="card">
+      <div class="card">
         <div class="card-title">评论</div>
-        <div id="tcomment-talk" ref="twikooTalk"></div>
+        <TwikooEmbed v-if="!loading" id="tcomment-talk" :path="'/talks/' + id" />
       </div>
     </div>
 
-    <div v-if="previewOpen" class="img-preview" @click.self="closePreview" role="dialog" aria-modal="true">
+    <div v-if="previewOpen" class="img-preview" data-lenis-prevent @click.self="closePreview" role="dialog" aria-modal="true">
       <button class="preview-close" type="button" @click="closePreview" aria-label="关闭">×</button>
       <img class="preview-img" :src="previewUrl" alt="" />
     </div>
@@ -54,18 +54,20 @@
 
 <script>
 import { fetchTalkById } from '@/api'
-import { commentLimits, loadTwikoo, getTwikooEnvId } from '@/utils/twikoo'
+import PageBack from '@/components/PageBack.vue'
+import TwikooEmbed from '@/components/TwikooEmbed.vue'
 
 export default {
-  directives: { commentLimits },
+  components: { TwikooEmbed },
   name: 'TalkDetail',
+  components: { PageBack },
   props: ['id'],
   data() {
     return {
       authorName: this.$site.owner,
       authorAvatar: this.$site.logo || '/mark.svg',
       talk: {},
-      loading: false,
+      loading: true,
       error: '',
       images: [],
       previewOpen: false,
@@ -75,12 +77,10 @@ export default {
   async created() {
     await this.load()
   },
-  async mounted() {
-    await this.$nextTick()
-    await this.initTwikoo()
+  mounted() {
     window.addEventListener('keydown', this.onKeydown, { passive: true })
   },
-  beforeDestroy() {
+  beforeUnmount() {
     window.removeEventListener('keydown', this.onKeydown)
   },
   methods: {
@@ -112,30 +112,14 @@ export default {
       try {
         const resp = await fetchTalkById(this.id)
         const talk = resp?.data || resp
-        this.talk = talk || {}
+        if (!talk?.id) throw new Error(resp?.message || '说说不存在')
+        this.talk = talk
         this.images = this.parseImages(this.talk.images)
       } catch (e) {
         const msg = e?.message ? String(e.message) : String(e)
         this.error = msg
       } finally {
         this.loading = false
-      }
-    },
-    async initTwikoo() {
-      const el = this.$refs.twikooTalk
-      if (!el) return
-      try {
-        if (!getTwikooEnvId()) { el.textContent = '站长暂未开启评论'; return }
-        const tw = await loadTwikoo()
-        await Promise.resolve(
-          tw.init({
-            envId: getTwikooEnvId(),
-            el,
-            path: `/talks/${this.id}`
-          })
-        )
-      } catch (e) {
-        console.error('说说页 Twikoo 初始化失败', e)
       }
     },
     onKeydown(e) {
@@ -149,16 +133,10 @@ export default {
       if (!u) return
       this.previewUrl = u
       this.previewOpen = true
-      document.body.style.overflow = 'hidden'
     },
     closePreview() {
       this.previewOpen = false
       this.previewUrl = ''
-      document.body.style.overflow = ''
-    },
-    goBack() {
-      if (window.history.length > 1) this.$router.back()
-      else this.$router.push('/talks')
     }
   }
 }
@@ -181,7 +159,7 @@ export default {
   flex-direction: column;
   gap: 16px;
   margin: 0 auto;
-  align-items: center;
+  align-items: flex-start;
 }
 
 .card {
@@ -199,20 +177,6 @@ export default {
   font-size: 12px;
   color: var(--quiet);
   white-space: nowrap;
-}
-
-.back-btn {
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 1px solid var(--rule);
-  background: var(--wash);
-  color: var(--ink);
-  cursor: pointer;
-}
-
-.back-btn:hover {
-  border: 1px solid var(--rule);
 }
 
 .state {

@@ -1,5 +1,47 @@
+// 同尺寸的默认封面和背景共用两种配色，离开账号页后允许回收画布。
+const discsBySize = new Map()
+
+export function getDiscSource(size) {
+  const cached = discsBySize.get(size)?.deref()
+  if (cached) return cached
+
+  const discs = new Map()
+  function paint(disc, progressive) {
+    if (disc.done) return
+    const until = performance.now() + 3
+    do {
+      const step = disc.drawing.next()
+      disc.canvas = step.value
+      disc.done = step.done
+    } while (!disc.done && (!progressive || performance.now() < until))
+    if (disc.done) {
+      for (const ready of disc.waiting.splice(0)) ready(disc.canvas)
+    } else requestAnimationFrame(() => paint(disc, true))
+  }
+  function getDisc(dark, progressive = false, onReady) {
+    let disc = discs.get(dark)
+    if (!disc) {
+      disc = { drawing: drawDisc(size, dark), waiting: [] }
+      discs.set(dark, disc)
+      paint(disc, progressive)
+      // 预绘另一种配色，避免首次切换时集中绘制十多万颗星点。
+      if (discs.size === 1) requestAnimationFrame(() => getDisc(!dark, true))
+    } else if (!progressive && !disc.done) {
+      // 关闭动效时背景只绘制一次，须拿到完整画布。
+      paint(disc, false)
+    }
+    if (onReady) {
+      if (disc.done) onReady(disc.canvas)
+      else disc.waiting.push(onReady)
+    }
+    return disc.canvas
+  }
+  if (typeof WeakRef === 'function') discsBySize.set(size, new WeakRef(getDisc))
+  return getDisc
+}
+
 // 在离屏画布上绘制星尘、旋臂与星核，逐帧只旋转并投影整张星盘。
-export function makeDisc(size, dark) {
+function* drawDisc(size, dark) {
   const disc = document.createElement('canvas')
   disc.width = disc.height = size
   const pen = disc.getContext('2d')
@@ -19,6 +61,7 @@ export function makeDisc(size, dark) {
   const noise = () => Math.random() + Math.random() + Math.random() - 1.5
   const colors = dark ? ['#ffb154', '#ffdb9c', '#ffebc8'] : ['#844408', '#ac6012', '#df9022']
   for (let i = 0; i < size * 65; i++) {
+    if (i && i % 2048 === 0) yield disc
     const r = Math.random() ** .98
     const a = (i % 3) * Math.PI * 2 / 3 - 5.3 * Math.log(1 + r * 8) + noise() * (i % 4 ? .26 : 1.8)
     const d = radius * (r + noise() * (.008 + r * .06))
@@ -48,7 +91,7 @@ export function makeDisc(size, dark) {
 
 export function createAccountGalaxy() {
   const size = innerWidth < 800 ? 1024 : 1664
-  const discs = new Map()
+  const getDisc = getDiscSource(size)
   const halo = document.createElement('canvas')
   halo.width = halo.height = 22
   const pen = halo.getContext('2d')
@@ -86,8 +129,7 @@ export function createAccountGalaxy() {
     ctx.rotate(tilt)
     ctx.scale(1, depth)
     ctx.rotate(spin)
-    if (!discs.has(dark)) discs.set(dark, makeDisc(size, dark))
-    ctx.drawImage(discs.get(dark), -radius, -radius, radius * 2, radius * 2)
+    ctx.drawImage(getDisc(dark, !reduced), -radius, -radius, radius * 2, radius * 2)
     ctx.restore()
 
     const cos = Math.cos(tilt), sin = Math.sin(tilt)

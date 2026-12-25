@@ -1,34 +1,26 @@
 <template>
-  <section class="article-list page-card">
+  <section class="article-list page-card" :aria-busy="loading">
     <span class="edition">WRITING</span>
     <header>
       <h1>
-        文章管理 <small v-if="!failed && !loading">{{ total }} 篇</small>
+        文章管理 <small v-if="!failed && (!loading || articles.length)">{{ total }} 篇</small>
       </h1>
       <el-button type="primary" @click="goToAddArticle">＋ 添加文章</el-button>
     </header>
     <div class="page-toolbar">
-      <el-input
-        v-model="searchKeyword"
-        placeholder="请输入文章标题关键词"
-        aria-label="文章标题关键词"
-        class="toolbar-input"
-        clearable
-        @clear="handleSearch"
-        @keyup.enter="handleSearch"
-      />
-      <el-button @click="handleSearch" :loading="loading">搜索</el-button>
+      <ListSearch v-model="searchKeyword" label="文章标题关键词" placeholder="请输入文章标题关键词"
+        :search="handleSearch" :busy="loading" @clear="handleSearch" />
     </div>
-    <el-skeleton v-if="loading" animated :rows="5" />
+    <el-skeleton v-if="loading && !articles.length" animated :rows="5" />
     <p v-else-if="failed" role="alert">
       获取文章列表失败 <el-button text @click="fetchArticles">重试</el-button>
     </p>
     <div class="empty" v-else-if="!articles.length">
-      <el-empty :image-size="94" :description="searchKeyword.trim() ? '没有匹配的文章' : '暂无文章'" />
+      <el-empty :image-size="94" :description="appliedKeyword ? '没有匹配的文章' : '暂无文章'" />
     </div>
     <template v-else>
       <article v-for="row in articles" :key="row.id">
-        <img v-if="row.cover" :src="normalizeCoverUrl(row.cover)" alt="封面" class="cover-img" />
+        <img v-if="row.cover" :src="normalizeCoverUrl(row.cover)" alt="封面" class="cover-img" loading="lazy" decoding="async" />
         <div class="details">
           <h2>{{ row.title }}</h2>
           <div class="badges" v-if="hasAnyBadge(row)">
@@ -43,8 +35,8 @@
           </p>
         </div>
         <div class="row-actions">
-          <el-button size="small" @click="editArticle(row)">编辑</el-button>
-          <el-button size="small" type="danger" text @click="deleteArticle(row)">删除</el-button>
+          <el-button size="small" :disabled="loading" @click="editArticle(row)">编辑</el-button>
+          <el-button size="small" type="danger" text :disabled="loading" @click="deleteArticle(row)">删除</el-button>
         </div>
       </article>
     </template>
@@ -62,48 +54,74 @@
 </template>
 
 <script>
+import { ElPagination } from 'element-plus'
+import ListSearch from '@/components/ListSearch.vue'
 import { getPostList, deletePost } from '@/api' // 引入接口
+import { readPageState, savePageState } from '@/utils/navigation'
 
 export default {
+  components: { ElPagination, ListSearch },
   data() {
+    const { currentPage = 1, searchKeyword = '', appliedKeyword = '' } = readPageState()
     return {
+      requestId: 0,
       loading: false,
       failed: false,
       articles: [], // 文章列表
       total: 0, // 总数
-      currentPage: 1, // 当前页码
+      currentPage,
       pageSize: 10, // 每页条数
       effectivePageSize: 10, // 后端严格模式下可能覆盖请求值
-      searchKeyword: '', // 搜索关键词
+      searchKeyword,
+      appliedKeyword,
     }
   },
   mounted() {
     this.fetchArticles() // 初始化加载数据
   },
+  beforeRouteLeave(to, from) {
+    savePageState(from, {
+      currentPage: this.currentPage, searchKeyword: this.searchKeyword, appliedKeyword: this.appliedKeyword
+    })
+  },
+  beforeUnmount() {
+    this.requestId++
+  },
   methods: {
     async fetchArticles() {
+      const id = ++this.requestId
       this.loading = true
       this.failed = false
       try {
         const data = await getPostList({
           page: this.currentPage,
           pageSize: this.pageSize,
-          title: this.searchKeyword?.trim() || undefined,
+          title: this.appliedKeyword || undefined,
         })
 
+        if (id !== this.requestId) return
+        this.effectivePageSize = data.pageSize || this.pageSize
+        // 编辑或删除后最后一页可能已经消失，先回到有效页再更新列表。
+        const last = Math.max(1, Math.ceil(data.total / this.effectivePageSize))
+        if (this.currentPage > last) {
+          this.currentPage = last
+          return this.fetchArticles()
+        }
         this.articles = data.rows
         this.total = data.total
-        this.effectivePageSize = data.pageSize || this.pageSize
+        return data.total
       } catch (error) {
+        if (id !== this.requestId) return
         console.error('获取文章列表失败:', error)
         this.failed = true
       } finally {
-        this.loading = false
+        if (id === this.requestId) this.loading = false
       }
     },
     handleSearch() {
+      this.appliedKeyword = this.searchKeyword.trim()
       this.currentPage = 1
-      this.fetchArticles()
+      return this.fetchArticles()
     },
     handlePageChange(page) {
       this.currentPage = page
@@ -123,6 +141,7 @@ export default {
     normalizeCoverUrl(url) {
       const raw = (url || '').trim()
       if (!raw) return ''
+      if (raw.startsWith('/api/media/images/')) return raw
       if (/^https?:\/\//i.test(raw)) return raw
       if (/^\/\//.test(raw)) return `https:${raw}`
       return `https://${raw}`
@@ -231,13 +250,6 @@ h2 {
   .time {
     flex-direction: column;
     align-items: flex-start;
-  }
-  .page-toolbar .toolbar-input {
-    width: auto;
-    flex: 1;
-  }
-  .page-toolbar .el-button {
-    flex: none;
   }
 }
 </style>
