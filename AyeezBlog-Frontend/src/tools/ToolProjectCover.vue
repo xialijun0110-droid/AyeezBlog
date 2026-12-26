@@ -17,9 +17,8 @@ const clip = name => `url(#${id}-${name})`
         <path fill="currentColor" d="M3 12Q80 -3 229 3C237 4 242 7 235 8Q103 6 8 16Q-3 17 3 12Z" />
       </svg></span>
     </div>
-    <img v-if="detail" :src="kind === 'ai-skills' ? skillsArt : labArt" alt="" loading="lazy">
     <!-- 按原图的 960 × 640 坐标分层，复用同一张插画。纸张底端藏在抽屉前沿后面。 -->
-    <svg v-else class="illustration" viewBox="0 0 960 640" focusable="false">
+    <svg class="illustration" viewBox="0 0 960 640" focusable="false">
       <defs>
         <image :id="id" :href="kind === 'ai-skills' ? skillsArt : labArt" width="960" height="640" />
       </defs>
@@ -89,11 +88,16 @@ span { position:relative; }
 .slogan svg { position:absolute; width:83%; left:0; bottom:-.27em; }
 .illustration { width:min(51cqw,106cqh); height:88cqh; overflow:visible; pointer-events:none; }
 .ai-skills .illustration { width:min(83cqw,132cqh); height:90cqh; }
-.expanded img { object-fit:contain; width:min(38cqw,104cqh); height:80cqh; }
-.expanded .slogan { font-size:min(5cqw,15cqh); }
+.expanded .illustration { width:min(38cqw,104cqh); height:80cqh; }
+.expanded .slogan {
+  font-size:min(5cqw,15cqh);
+  /* 窄屏给左侧轮播按钮留出间距，不改变按钮和插画的位置。 */
+  position:relative;
+  left:clamp(0px, 60px - 15.5cqw, 5cqw);
+}
 .scan { opacity:0; }
 @media screen and (prefers-reduced-motion:no-preference) {
-  html:not([data-motion="off"],[data-motion="reduced"]) .works-grid .illustration {
+  html:not([data-motion="off"],[data-motion="reduced"]) :is(.works-grid, .tool-poster.expanded) .illustration {
     --open:var(--poster-active, 0);
     transform:translate(calc(var(--tool-x, 0) * 8px), calc(var(--tool-y, 0) * 5px));
     transition:transform .32s var(--motion-out), scale .22s var(--motion-out);
@@ -127,9 +131,17 @@ span { position:relative; }
       animation:sweep 1.16s ease-in-out infinite paused;
     }
   }
-  html:not([data-motion="off"],[data-motion="reduced"]) .works-grid .tile:active .illustration { scale:.97; transition-duration:.09s; }
+  html:not([data-motion="off"],[data-motion="reduced"]) :is(.works-grid .tile, .tool-poster.expanded):active .illustration {
+    scale:.97;
+    transition-duration:.09s;
+  }
+  .gallery:has(:focus-visible) .expanded .illustration { --poster-active:1; }
   @media (hover:hover) and (pointer:fine) {
-    html:not([data-motion="off"],[data-motion="reduced"]) .works-grid .tile:is(:hover,:has(:focus-visible)) .playing .illustration {
+    html:not([data-motion="off"],[data-motion="reduced"]) :is(
+      .works-grid .tile:is(:hover,:has(:focus-visible)) .playing,
+      .tool-poster.expanded:hover
+    ) .illustration {
+      --poster-active:1;
       & .signal { animation:beat 1.16s ease-in-out infinite; }
       & .scan { animation-play-state:running; }
       & .spark { animation:twinkle .5s .08s ease-out; }

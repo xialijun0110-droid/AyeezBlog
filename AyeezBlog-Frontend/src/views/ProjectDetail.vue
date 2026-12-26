@@ -116,7 +116,7 @@ onBeforeUnmount(() => { alive = false; clearTimeout(copyTimer) })
       </header>
       <input v-if="shareUrl" aria-label="手动复制链接" :value="shareUrl" readonly @focus="$event.target.select()">
       <div v-if="images.length" class="gallery tile" @keydown.left="go(slide - 1)" @keydown.right="go(slide + 1)">
-        <ToolProjectCover v-if="tool && slide === 0" :kind="tool.kind" detail />
+        <ToolProjectCover v-if="tool && slide === 0" :kind="tool.kind" detail v-on="posterEvents" />
         <img v-else-if="!failed" :key="slide" :class="{ screen: tool }" :src="images[slide]" :alt="card.name + ' 展示图 ' + (slide+1)" @error="failed=true">
         <p v-else>图片加载失败　<button @click="failed=false">重试</button></p>
         <template v-if="images.length > 1">

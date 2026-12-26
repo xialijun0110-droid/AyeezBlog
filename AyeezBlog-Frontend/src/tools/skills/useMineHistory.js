@@ -8,19 +8,25 @@ export function useMineHistory(route, library, history = window.history) {
     if (route.params.section === 'mine' && state?.current === route.fullPath) return state
   }
 
-  // 先恢复目标记录，避免后退时被刚离开的分类覆盖。兼容原来只记住「我创建的」的记录。
-  watch(() => route.fullPath, () => {
+  // 保存技能后相邻两条记录都可能是 /mine。后退时路径不变，但路由参数对象会更新。
+  const navigation = [() => route.fullPath, () => route.params]
+  // 先恢复目标记录的所有分类，避免后退时被刚离开的页码覆盖。
+  watch(navigation, () => {
     const state = currentEntry()
     if (!state) return
     const tab = state.skillTab ?? (state.createdSkills ? mineTabs[1] : null)
     if (!mineTabs.includes(tab)) return
     library.mineTab = tab
-    if (Number.isSafeInteger(state.skillPage) && state.skillPage > 0) library.pages[tab] = state.skillPage
+    for (const key of mineTabs) {
+      const page = state.skillPages?.[key] ?? (key === tab ? state.skillPage : undefined)
+      if (Number.isSafeInteger(page) && page > 0) library.pages[key] = page
+    }
   }, { immediate: true })
 
-  watch([() => route.fullPath, () => library.mineTab, () => library.pages[library.mineTab] || 1], ([, tab, page]) => {
+  const pages = () => Object.fromEntries(mineTabs.map(key => [key, library.pages[key] || 1]))
+  watch([...navigation, () => library.mineTab, pages], ([, , tab, skillPages]) => {
     const state = currentEntry()
-    if (!state || (state.skillTab === tab && state.skillPage === page)) return
-    history.replaceState({ ...state, skillTab: tab, skillPage: page }, '')
+    if (!state || (state.skillTab === tab && mineTabs.every(key => state.skillPages?.[key] === skillPages[key]))) return
+    history.replaceState({ ...state, skillTab: tab, skillPage: skillPages[tab], skillPages }, '')
   }, { immediate: true })
 }

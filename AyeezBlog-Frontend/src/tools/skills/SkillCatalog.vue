@@ -35,6 +35,18 @@ const empty = computed(() => ({ 我创建的: '还没有创建技能', 最近查
 const detail = id => base + '/skill/' + id + '/' + source.value
 const starred = id => library.favorites.includes(id)
 
+function reserveHeight(height) {
+  reservedHeight.value = height > 0 ? 'min(' + Math.ceil(height) + 'px, 100svh)' : ''
+}
+
+// 详情页刷新会丢失列表缓存。短末页只补足恢复历史滚动位置所缺的高度。
+onActivated(() => {
+  const top = window.history.state?.scroll?.top
+  if (!props.personal || !found.value.length || !(top > 0)) return
+  const missing = top + window.innerHeight - document.documentElement.scrollHeight
+  if (missing > 0) reserveHeight(resultsArea.value.getBoundingClientRect().height + missing)
+})
+
 // 换到空分类或短末页时，保留原来露出的列表高度，防止浏览器把分类栏推到屏幕下方。
 watch([pageKey, () => library.category, () => pagination.value.page], () => {
   if (!resultsArea.value?.isConnected) return
@@ -44,8 +56,7 @@ watch([pageKey, () => library.category, () => pagination.value.page], () => {
     scroll.start()
   }
   const { top, height } = resultsArea.value.getBoundingClientRect()
-  const visible = Math.min(height, window.innerHeight - Math.max(0, top))
-  reservedHeight.value = visible > 0 ? 'min(' + visible + 'px, 100svh)' : ''
+  reserveHeight(Math.min(height, window.innerHeight - Math.max(0, top)))
 })
 
 async function changePage(next) {
