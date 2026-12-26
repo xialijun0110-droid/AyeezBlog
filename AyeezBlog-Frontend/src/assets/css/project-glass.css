@@ -1,4 +1,4 @@
-/* 作品、站内工具和文章共用玻璃光边，布局、封面和内容密度由各页面决定。 */
+/* 作品、站内工具和生活卡片共用玻璃光边，布局、封面和内容密度由各页面决定。 */
 @media screen {
   .project-glass, .article-glass {
     --glass-light:color-mix(in srgb, #fff, #ffffff47 var(--theme-dark));
@@ -24,6 +24,11 @@
     inset:0;
     pointer-events:none;
     border-radius:inherit;
+  }
+  /* 照片和海报保留原色，只在外框和封面边缘反光。 */
+  .glass-poster {
+    --glow-strength:0%;
+    --card-filter:blur(16px);
   }
   /* 文章连续排列，减弱着色和投影，避免相邻卡片的阴影叠在一起。 */
   .article-glass {
@@ -55,6 +60,42 @@
   .project-glass .direct:is(:hover,:focus-visible)::before,
   .project-glass .main-link:is(:hover,:focus-visible) .glass-arrow,
   a:is(.project-glass, .article-glass):is(:hover,:focus-visible) .glass-arrow { background:var(--base); }
+  .project-glass .art::after {
+    background:radial-gradient(105% 60% at 20% -25%, #fffc, transparent),
+      linear-gradient(118deg, #ffffff40, transparent 25% 80%, #ffffff26);
+    box-shadow:inset 0 2px 2px #ffffffab, inset 0 -2px 4px #402a151c, 0 0 0 1px var(--glass-light);
+  }
+}
+/* 高光跟随卡片内的指针位置。无链接的海报只保留静态玻璃。 */
+@media screen and (prefers-reduced-motion:no-preference) {
+  html:not([data-motion="off"],[data-motion="reduced"]) :is(
+    .works-grid .project-glass:has(.art.ai-skills, .art.fault-lab, .resume-poster),
+    a.project-glass.glass-poster,
+    .talks .project-glass
+  ) {
+    &:focus-visible, &:has(:focus-visible) { --poster-active:1; }
+    @media (hover:hover) and (pointer:fine) {
+      &:hover { --poster-active:1; }
+    }
+    @media not (prefers-reduced-transparency:reduce) {
+      &::before {
+        content:'';
+        position:absolute;
+        inset:0;
+        z-index:1;
+        border-radius:inherit;
+        pointer-events:none;
+        background:radial-gradient(ellipse 24% 19%, #ffffff26, transparent) no-repeat;
+        background-size:200% 200%;
+        background-position:calc(50% - var(--tool-x, 0) * 100%) calc(50% - var(--tool-y, 0) * 100%);
+        opacity:var(--poster-active, 0);
+        transition:opacity .28s var(--motion-out), background-position .18s var(--motion-out);
+      }
+    }
+    @media (prefers-contrast:more), (forced-colors:active) {
+      &::before { content:none; }
+    }
+  }
 }
 @media screen and (prefers-reduced-transparency:reduce), screen and (prefers-contrast:more), screen and (forced-colors:active) {
   .project-glass, .article-glass, :is(.project-glass, .article-glass) .glass-arrow, .project-glass .direct::before {

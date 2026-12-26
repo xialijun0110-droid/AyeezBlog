@@ -1,124 +1,107 @@
 <template>
   <div class="talks">
-    <div class="talks-inner page-width">
-      <div class="talks-header">
-        <h1 class="talks-title-gradient">{{ $route.meta.title }}</h1>
-        <p class="talks-subtitle">记录生活与开发中的片刻。
-          <router-link v-if="$site.menu.includes('albums')" to="/albums">打开相册 ↗</router-link></p>
-      </div>
-
-      <div class="talks-layout">
-        <main class="talks-main">
-          <div v-if="journalLoading && reserved.journals !== null" class="journals motion-loading" role="status"
-            :style="{ minHeight: reserved.journals }">正在读取随笔…</div>
-          <p v-else-if="journalError" role="alert">随笔加载失败。<button @click="loadJournal">重试</button></p>
-          <section v-else-if="journals.length" ref="journalSection" class="journals">
+    <div class="talks-layout">
+      <div class="talks-main">
+        <div v-if="journalLoading && reserved.journals !== null" class="journals motion-loading" role="status"
+          :style="{ minHeight: reserved.journals }">正在读取随笔…</div>
+        <p v-else-if="journalError" role="alert">随笔加载失败。<button @click="loadJournal">重试</button></p>
+        <section v-else-if="journals.length" ref="journalSection" class="journals">
+          <div class="journal-heading">
             <h2>生活随笔</h2>
-            <PostRows :posts="journals.slice(0,5)" />
             <router-link :to="{path:'/archive',query:{topic:$site.showcase.journalTopic}}">查看全部随笔 ↗</router-link>
-          </section>
-          <div v-if="loading" class="state motion-loading" role="status">加载中…</div>
-          <div v-else-if="error" class="state state--error">说说加载失败。<button @click="load">重试</button></div>
-          <div v-else-if="!items.length && !journals.length && !journalLoading && !journalError" class="state">还没有说说。</div>
+          </div>
+          <PostRows :posts="journals.slice(0,5)" />
+        </section>
+        <div v-if="loading" class="state motion-loading" role="status">加载中…</div>
+        <div v-else-if="error" class="state state--error" role="alert">说说加载失败。<button @click="load">重试</button></div>
+        <div v-else-if="!items.length && !journals.length && !journalLoading && !journalError" class="state" role="status">还没有说说。</div>
 
-          <div v-else-if="items.length" class="talk-list">
-            <article v-for="t in items" :key="t.id" class="talk-card" @click="goDetail(t.id)">
-              <div class="moment">
-                <img class="avatar" :src="authorAvatar" alt="" />
-                <div class="moment-main">
-                  <div class="moment-head">
-                    <div class="nick">{{ authorName }}</div>
-                    <div class="meta">
-                      <span class="time">{{ formatTime(t.createdAt) }}</span>
-                      <router-link
-                        class="id"
-                        :to="{ name: 'TalkDetail', params: { id: t.id } }"
-                        @click.stop
-                      >#{{ t.id }}</router-link>
-                    </div>
-                  </div>
-
-                  <div class="content">{{ t.content || '' }}</div>
-
-                  <div
-                    v-if="parseImages(t.images).length"
-                    class="images"
-                    :class="imageLayoutClass(parseImages(t.images).length)"
-                  >
-                    <img
-                      v-for="(url, idx) in parseImages(t.images).slice(0, 9)"
-                      :key="url + idx"
-                      :src="url"
-                      alt=""
-                      class="img"
-                      loading="lazy"
-                      @click.stop="openPreview(url)"
-                    />
+        <div v-else-if="items.length" class="talk-list">
+          <h2>说说</h2>
+          <article v-for="t in items" :key="t.id" class="talk-card project-glass"
+            data-no-trail v-on="posterEvents" @click="goDetail(t.id)">
+            <div class="moment">
+              <img class="avatar" :src="authorAvatar" alt="" />
+              <div class="moment-main">
+                <div class="moment-head">
+                  <div class="nick">{{ authorName }}</div>
+                  <div class="meta">
+                    <span class="time">{{ formatTime(t.createdAt) }}</span>
+                    <router-link
+                      class="id"
+                      :to="{ name: 'TalkDetail', params: { id: t.id } }"
+                      @click.stop
+                    >#{{ t.id }}</router-link>
                   </div>
                 </div>
+
+                <div class="content">{{ t.content || '' }}</div>
+
+                <div
+                  v-if="parseImages(t.images).length"
+                  class="images"
+                  :class="imageLayoutClass(parseImages(t.images).length)"
+                >
+                  <img
+                    v-for="(url, idx) in parseImages(t.images).slice(0, 9)"
+                    :key="url + idx"
+                    :src="url"
+                    alt=""
+                    class="img"
+                    loading="lazy"
+                    @click.stop="openPreview(url)"
+                  />
+                </div>
               </div>
-            </article>
-          </div>
-        </main>
+            </div>
+          </article>
+        </div>
+      </div>
 
-        <aside ref="sidebar" class="talks-side" :style="sidebarLoading && !sidebarCompact ? { minHeight: reserved.sidebar } : null">
-          <div class="side-mobile-head">
-            <button class="side-toggle-btn" type="button" :aria-expanded="!sidebarCompact" @click="toggleSidebarCompact">
-              {{ sidebarCompact ? '展开状态栏（待办）' : '缩略状态栏（待办）' }}
-            </button>
-          </div>
+      <aside ref="sidebar" class="talks-side" :style="sidebarLoading && !sidebarCompact ? { minHeight: reserved.sidebar } : null">
+        <button class="side-toggle-btn" type="button" :aria-expanded="!sidebarCompact" @click="toggleSidebarCompact">
+          {{ sidebarCompact ? '展开状态栏（待办）' : '缩略状态栏（待办）' }}
+        </button>
 
-          <p v-if="sidebarLoading && !sidebarCompact" class="motion-loading" role="status">正在读取状态…</p>
-          <p v-else-if="sidebarError && !sidebarCompact" role="alert">状态加载失败。<button @click="loadSidebar">重试</button></p>
-          <template v-else-if="!sidebarCompact && !sidebarLoading">
-          <section class="side-card">
-            <div class="side-title">我的状态</div>
+        <p v-if="sidebarLoading && !sidebarCompact" class="motion-loading" role="status">正在读取状态…</p>
+        <p v-else-if="sidebarError && !sidebarCompact" role="alert">状态加载失败。<button @click="loadSidebar">重试</button></p>
+        <div v-else-if="!sidebarCompact" class="side-panel" data-no-trail>
+          <section v-if="myStatus || myMood || myDoing" class="project-glass" v-on="posterEvents">
             <div class="status-row">
-              <span class="dot" :class="statusDotClass"></span>
-              <span class="status-text">{{ myStatus }}</span>
+              <h2>我的状态</h2>
+              <span v-if="myStatus" class="status-text"><i class="dot" :class="statusDotClass"></i>{{ myStatus }}</span>
             </div>
-            <div class="side-kv">
-              <div class="kv">
-                <div class="k">心情</div>
-                <div class="v">{{ myMood }}</div>
-              </div>
-              <div class="kv">
-                <div class="k">在做</div>
-                <div class="v">{{ myDoing }}</div>
-              </div>
-            </div>
+            <dl v-if="myMood || myDoing">
+              <template v-if="myMood"><dt>心情</dt><dd>{{ myMood }}</dd></template>
+              <template v-if="myDoing"><dt>在做</dt><dd>{{ myDoing }}</dd></template>
+            </dl>
           </section>
-
-          <section class="side-card">
-            <div class="side-title">待办（{{ todos.length }}）</div>
-            <div v-if="!todos.length" class="side-muted">暂无待办</div>
+          <section class="project-glass" v-on="posterEvents">
+            <h2>待办<span>（{{ todos.length }}）</span></h2>
+            <p v-if="!todos.length">暂无待办</p>
             <ul v-else class="todo-list">
-              <li v-for="(t, i) in todos" :key="i" class="todo-item">
-                <span class="todo-text">{{ t }}</span>
-              </li>
+              <li v-for="(t, i) in todos" :key="i">{{ t }}</li>
             </ul>
           </section>
-
-          <section v-if="sideNotes.length" class="side-card">
-            <div class="side-title">碎碎念</div>
-            <ul class="side-list">
+          <section v-if="sideNotes.length" class="project-glass" v-on="posterEvents">
+            <h2>碎碎念</h2>
+            <ul>
               <li v-for="(x, i) in sideNotes" :key="i">{{ x }}</li>
             </ul>
           </section>
-          </template>
-        </aside>
-      </div>
+        </div>
+      </aside>
+    </div>
 
-      <div v-if="previewOpen" class="img-preview" data-lenis-prevent @click.self="closePreview" role="dialog" aria-modal="true">
-        <button class="preview-close" type="button" @click="closePreview" aria-label="关闭">×</button>
-        <img class="preview-img" :src="previewUrl" alt="" />
-      </div>
+    <div v-if="previewOpen" class="img-preview" data-lenis-prevent @click.self="closePreview" role="dialog" aria-modal="true">
+      <button class="preview-close" type="button" @click="closePreview" aria-label="关闭">×</button>
+      <img class="preview-img" :src="previewUrl" alt="" />
+    </div>
 
-      <div v-if="!loading && total > pageSize" class="pager">
-        <button class="pager-btn" :disabled="page <= 1" @click="changePage(page - 1)">上一页</button>
-        <span class="pager-text">{{ page }} / {{ totalPages }}</span>
-        <button class="pager-btn" :disabled="page >= totalPages" @click="changePage(page + 1)">下一页</button>
-      </div>
+    <div v-if="!loading && total > pageSize" class="pager">
+      <button class="pager-btn" :disabled="page <= 1" @click="changePage(page - 1)">上一页</button>
+      <span class="pager-text">{{ page }} / {{ totalPages }}</span>
+      <button class="pager-btn" :disabled="page >= totalPages" @click="changePage(page + 1)">下一页</button>
     </div>
   </div>
 </template>
@@ -128,10 +111,15 @@ import { scrollPageTo } from '@/plugins/smoothScroll'
 import { readPublications } from '@/usePublications'
 import PostRows from '@/components/PostRows.vue'
 import { fetchTalks, fetchTalkSidebar } from '@/api'
+import { usePosterMotion } from '@/usePosterMotion'
+import '@/assets/css/project-glass.css'
 
 export default {
   name: 'Talks',
   components: { PostRows },
+  setup() {
+    return { posterEvents: usePosterMotion() }
+  },
   data() {
     const saved = history.state?.talksLayout
     return {
@@ -333,207 +321,73 @@ export default {
 </script>
 
 <style scoped>
-.talks-main { min-width:0; }
-.journals { display:flow-root; margin:0 0 26px; }
-.journals h2 { font:600 20px var(--serif); }
-.journals > a { display:inline-block; margin-top:12px; color:var(--quiet); font-size:14px; }
-.talks {
-  width: 100%;
-  box-sizing: border-box;
-  color: var(--ink);
-  background: var(--paper);
-  display: flex;
-  justify-content: center;
-  min-height: calc(100vh - 68px);
-  padding-block: 20px;
-}
-
-.talks-inner .talks-header,
-.talks-inner .talks-header .talks-subtitle {
-  text-align: left;
-}
-.talks-inner .talks-header .talks-title-gradient {
-  font-family: inherit;
-}
-.talks-subtitle a {
-  white-space: nowrap;
-}
-.state {
-  margin-top: 18px;
-  color: var(--quiet);
-}
-
-.state--error {
-  color: var(--danger);
-}
-
 .talks-layout {
-  margin-top: 10px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) clamp(244px, 22vw, 300px);
+  gap: clamp(24px, 4vw, 60px);
   align-items: start;
 }
 
-.talks-main {
-  min-width: 0;
-}
-
-.talks-side {
-  /* 和说说卡片一样：正常在页面流里滚动 */
-  position: static;
-  width: 100%;
-  align-self: start;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-height: none;
-  overflow: visible;
-}
-
-.side-mobile-head {
-  display: none;
-}
-
-.side-toggle-btn {
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 1px solid var(--rule);
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.side-card {
-  background: var(--base);
-  border: 1px solid var(--rule);
-  border-radius: 12px;
-  padding: 14px 14px;
-  box-shadow: none;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-}
-
-.side-title {
-  font-size: 14px;
-  font-weight: 800;
-  color: var(--ink);
-  margin-bottom: 10px;
-}
-
-.status-row {
+.talks-main { min-width: 0; }
+h2 { margin: 0; font-size: 19px; font-weight: 600; }
+.journals { margin-bottom: 28px; }
+.journal-heading, .status-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
+  justify-content: space-between;
+  gap: 12px;
 }
+.journal-heading a { color: var(--quiet); font-size: 13px; text-decoration: none; }
+.journal-heading a:is(:hover, :focus-visible) { color: var(--note); }
+.state { margin-top: 18px; color: var(--quiet); }
+.state--error { color: var(--danger); }
 
-.dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  border: 1px solid var(--rule);
-}
-
-.dot--online {
-  background: rgba(34, 197, 94, 0.95);
-}
-
-.dot--busy {
-  background: rgba(245, 158, 11, 0.95);
-}
-
-.dot--offline {
-  background: rgba(148, 163, 184, 0.95);
-}
-
-.status-text {
-  font-size: 13px;
+.talks-side {
+  min-width: 0;
+  font-size: 14px;
   color: var(--quiet);
+  overflow-wrap: anywhere;
 }
-
-.side-kv {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
+.side-toggle-btn { display: none; }
+.project-glass {
+  --glow-strength: 0%;
+  --card-filter: blur(12px);
+  --glass-depth: 0 9px 22px -14px;
+  border-radius: 20px;
 }
-
-.kv .k {
-  font-size: 12px;
-  color: var(--quiet);
-}
-
-.kv .v {
-  margin-top: 3px;
-  font-size: 13px;
-  color: var(--quiet);
-  word-break: break-word;
-}
-
-.side-list {
-  margin: 0;
-  padding-left: 16px;
-  color: var(--quiet);
-  font-size: 13px;
-  line-height: 1.65;
-}
-
-.side-list li + li {
-  margin-top: 6px;
-}
-
-.side-muted {
-  color: var(--quiet);
-  font-size: 13px;
-}
-
-.todo-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.todo-item {
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--rule);
-  background: var(--wash);
-}
-
-.todo-text {
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--quiet);
-  word-break: break-word;
-}
+.side-panel { display: grid; gap: 16px; }
+.side-panel section { padding: 16px 20px; }
+.side-panel h2 { color: var(--ink); font-size: 15px; }
+.status-row h2 { flex: none; }
+.side-panel h2 span, .status-text { font-size: 13px; font-weight: 400; color: var(--quiet); }
+.status-text { display: flex; align-items: center; gap: 6px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.dot--online { background: #22c55e; }
+.dot--busy { background: #f59e0b; }
+.dot--offline { background: #94a3b8; }
+.side-panel :is(p, dl, ul) { margin: 10px 0 0; }
+.side-panel dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; }
+.side-panel dd { margin: 0; color: var(--ink); }
+.side-panel ul { padding-left: 1.1em; }
+.side-panel li + li { margin-top: 6px; }
+.todo-list { list-style: circle; }
 
 .talk-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 
 .talk-card {
-  background: var(--base);
-  border: 1px solid var(--rule);
-  border-radius: 12px;
-  padding: 14px 14px;
+  padding: 18px;
   cursor: pointer;
-  box-shadow: none;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  transition: transform 0.15s ease, border 0.15s ease, box-shadow 0.15s ease;
 }
 
-.talk-card:hover {
-  transform: translateY(-1px);
-  border: 1px solid var(--rule);
-  box-shadow: none;
+@media (min-width: 981px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"], [data-motion="reduced"]) .talk-card {
+    transition: transform .18s var(--motion-out);
+    &:hover { transform: translateY(-1px); }
+  }
 }
 
 .moment {
@@ -561,7 +415,8 @@ export default {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 2px 10px;
 }
 
 .nick {
@@ -576,11 +431,11 @@ export default {
 
 .meta {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   font-size: 12px;
   color: var(--quiet);
   white-space: nowrap;
-  flex: 0 0 auto;
 }
 
 .meta .id {
@@ -665,23 +520,7 @@ export default {
 }
 
 @media (max-width: 520px) {
-  .talks-title-gradient {
-    font-size: 34px;
-    letter-spacing: 4px;
-  }
-
-  /* 手机端：更贴近朋友圈的紧凑布局 */
-  .talks {
-    padding: 12px 0;
-  }
-
-  .talk-card {
-    padding: 10px 0;
-    border-radius: 0;
-    border: none;
-    background: transparent;
-    box-shadow: none;
-  }
+  .talk-card { padding: 14px; }
 
   .avatar {
     width: 34px;
@@ -727,55 +566,17 @@ export default {
     gap: 10px;
   }
 
-  .talks-side {
-    position: static;
-    top: auto;
-    left: auto;
-    order: -1;
-    max-height: none;
-    overflow: visible;
-    gap: 8px;
-  }
-
-  .talk-card {
-    border: none;
-    background: transparent;
-    box-shadow: none;
-    position: relative;
-  }
-
-  .talk-list .talk-card::after {
-    content: '';
-    position: absolute;
-    left: 8px;
-    right: 8px;
-    bottom: 0;
-    height: 1px;
-    background: var(--wash);
-  }
-
-  .talk-list .talk-card:last-child::after {
-    display: none;
-  }
-
-  .talk-card:hover {
-    transform: none;
-    border: none;
-    box-shadow: none;
-  }
-
-  .side-mobile-head {
+  .talks-side { order: -1; }
+  .side-toggle-btn {
     display: block;
+    min-height: 44px;
+    padding: 0;
+    border: none;
+    background: none;
+    font-size: 13px;
   }
-
-  .side-card {
-    padding: 10px 10px;
-    border-radius: 10px;
-  }
-
-  .side-title {
-    margin-bottom: 8px;
-  }
+  .side-panel { margin: 4px 0 12px; }
+  .side-panel section { padding: 16px; }
 }
 
 .img-preview {

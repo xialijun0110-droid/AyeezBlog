@@ -142,37 +142,6 @@ function link(item) {
     border-radius:inherit;
   }
   .featured .direct::before { inset:6px 0; }
-  .features .art::after {
-    background:radial-gradient(105% 60% at 20% -25%, #fffc, transparent),
-      linear-gradient(118deg, #ffffff40, transparent 25% 80%, #ffffff26);
-    box-shadow:inset 0 2px 2px #ffffffab, inset 0 -2px 4px #402a151c, 0 0 0 1px var(--glass-light);
-  }
-}
-@media screen and (prefers-reduced-motion:no-preference) {
-  html:not([data-motion="off"],[data-motion="reduced"]) .works-grid .tile:has(.art.ai-skills, .art.fault-lab, .resume-poster) {
-    &:has(:focus-visible) { --poster-active:1; }
-    @media (hover:hover) and (pointer:fine) {
-      &:hover { --poster-active:1; }
-    }
-    @media not (prefers-reduced-transparency:reduce) {
-      &::before {
-        content:'';
-        position:absolute;
-        inset:0;
-        z-index:1;
-        border-radius:inherit;
-        pointer-events:none;
-        background:radial-gradient(ellipse 24% 19%, #ffffff26, transparent) no-repeat;
-        background-size:200% 200%;
-        background-position:calc(50% - var(--tool-x, 0) * 100%) calc(50% - var(--tool-y, 0) * 100%);
-        opacity:var(--poster-active, 0);
-        transition:opacity .28s var(--motion-out), background-position .18s var(--motion-out);
-      }
-    }
-    @media (prefers-contrast:more), (forced-colors:active) {
-      &::before { content:none; }
-    }
-  }
 }
 /* 打印共用同一份项目内容，隐藏装饰和快捷操作，保留项目链接与完整技术栈。 */
 @media print {

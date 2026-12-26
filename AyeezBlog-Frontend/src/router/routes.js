@@ -127,15 +127,19 @@ export const routes = [
     }
   },
   {
-    path: '/albums',
-    name: 'Albums',
-    component: Albums,
-    meta: {
-      title: '相册',
-      description: '本站 的摄影与生活相册。',
-      robots: 'noindex, follow',
-      allowAds: false
-    }
+    path: '/life',
+    component: () => import('@/views/Life.vue'),
+    redirect: { name: 'Talks' },
+    meta: { life: true, robots: 'noindex, follow', allowAds: false },
+    // 保留说说、相册的原地址和路由守卫，详情页仍使用独立布局。
+    children: [
+      { path: '/talks', name: 'Talks', component: Talks,
+        meta: { title: '生活', description: '本站 的日常随记与状态动态。' } },
+      { path: '/albums', name: 'Albums', component: Albums,
+        meta: { title: '相册', description: '本站 的摄影与生活相册。' } },
+      { path: 'anime', name: 'LifeAnime', component: () => import('@/views/Anime.vue'),
+        meta: { title: '追番' } },
+    ]
   },
   {
     path: '/albums/:id',
@@ -143,17 +147,6 @@ export const routes = [
     component: AlbumDetail,
     meta: {
       title: '相册详情',
-      robots: 'noindex, follow',
-      allowAds: false
-    }
-  },
-  {
-    path: '/talks',
-    name: 'Talks',
-    component: Talks,
-    meta: {
-      title: '生活',
-      description: '本站 的日常随记与状态动态。',
       robots: 'noindex, follow',
       allowAds: false
     }

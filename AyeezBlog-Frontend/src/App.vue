@@ -17,6 +17,8 @@ import PageBack from './components/PageBack.vue'
 import Footer from './components/Footer.vue'
 
 const route = useRoute()
+// 生活子页共用一层导航，切换内容时不重复触发整页转场。
+const mainTab = computed(() => route.meta.life ? 'Talks' : route.name)
 const mergeGuest = useGuestMerge(member)
 const main = ref(null)
 const authorPage = computed(() => isAuthorPage(route.name))
@@ -26,7 +28,7 @@ const secondaryPages = ['explore', 'Links', 'Comments', 'Logs', 'Privacy', 'supp
 const showPageBack = computed(() => {
   // 桌面主导航栏目不再重复显示返回，小屏个人信息页由 AuthorNav 提供返回。
   if (authorPage.value) return !compact.value && !['projects', 'About'].includes(route.name)
-  return secondaryPages.includes(route.name) || (compact.value && ['Archive', 'Talks'].includes(route.name))
+  return secondaryPages.includes(route.name) || (compact.value && ['Archive', 'Talks'].includes(mainTab.value))
 })
 // 页头和简历页独立挂载，只共享当前可用的导入、新建操作。
 provide(resumeActionsKey, shallowRef(null))
@@ -41,10 +43,11 @@ function sessionChanged() {
 }
 
 // 更多菜单按站点配置排序，登录入口固定在菜单首位。
-const moreTabs = ['explore', 'Links', 'Comments', 'Albums', 'Logs']
+const moreTabs = ['explore', 'Links', 'Comments', 'Logs']
 // 三个简历标签共用导航，只切换下方内容。编辑器和分享页仍按路径独立挂载。
 const isResumeTab = name => resumeTabs.some(([tab]) => tab === name)
 const pageKey = computed(() => {
+  if (route.meta.life) return 'life-tabs'
   if (isResumeTab(route.name)) return 'resume-tabs'
   if (route.meta.projectTool) return route.name
   // 连续查看模板或切换专栏时保留已加载的目录。
@@ -79,7 +82,7 @@ function leaveTab(el, done) {
 }
 
 // 详情页和更多菜单沿用各自的入场动画。
-watch(() => route.name, (name, previous, onCleanup) => {
+watch(mainTab, (name, previous, onCleanup) => {
   if (isPrimary(name) && isPrimary(previous)) return
   if (!previous || isResumeTab(name) || !main.value?.animate || !motionEnabled()) return
   const fade = fadePages.includes(name) || authorPage.value || (isAuthorPage(previous) && isPrimary(name))
@@ -106,7 +109,7 @@ watch(() => route.name, (name, previous, onCleanup) => {
       <AuthorNav v-if="authorPage" />
     </Header>
     <main ref="main" class="app-main"
-      :class="{ 'tab-stack': isPrimary(route.name), 'tab-layout': tabs.includes(route.name) || moreTabs.includes(route.name) }"
+      :class="{ 'tab-stack': isPrimary(mainTab), 'tab-layout': tabs.includes(mainTab) || moreTabs.includes(mainTab) }"
       :aria-label="route.meta.resumeTool ? route.meta.title : undefined">
       <div v-if="showPageBack" class="page-width page-tools">
         <PageBack v-if="authorPage && site.menu.includes('about')" fallback="/about" fallback-label="返回关于我" />
@@ -122,7 +125,7 @@ watch(() => route.name, (name, previous, onCleanup) => {
         </KeepAlive>
         <component v-if="detailPage" :is="Component" :key="pageKey" />
       </router-view>
-      <router-view v-else-if="isPrimary(route.name)" v-slot="{ Component }">
+      <router-view v-else-if="isPrimary(mainTab)" v-slot="{ Component }">
         <Transition :css="false" @leave="leaveTab">
           <div :key="pageKey" class="tab-page"><component :is="Component" /></div>
         </Transition>

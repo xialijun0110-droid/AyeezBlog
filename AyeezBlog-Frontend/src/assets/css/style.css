@@ -133,7 +133,7 @@ button:disabled {
 }
 .app-root
   .app-main
-  :is(.section-card, .archive-toolbar, .timeline-card, .comment-card, .talk-card, .moment-card, .link-card) {
+  :is(.section-card, .archive-toolbar, .timeline-card, .comment-card, .moment-card, .link-card) {
   background: var(--base);
   border: 1px solid var(--rule);
   border-radius: 14px;

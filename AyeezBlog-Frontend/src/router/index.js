@@ -17,7 +17,7 @@ const router = createRouter({
 
 // 只预取页面模块，数据仍由组件挂载时读取。加载过的组件会被路由替换为对象。
 export function preloadPage(target) {
-  preloadComponent(target.matched.at(-1)?.components?.default);
+  for (const record of target.matched) preloadComponent(record.components?.default);
 }
 
 const favicon = document.head.querySelector('link[rel="icon"]');

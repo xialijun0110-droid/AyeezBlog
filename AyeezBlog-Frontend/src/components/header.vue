@@ -38,7 +38,11 @@ const primary = computed(() => primaryKeys.filter(key => {
   if (key === 'resume' && !compact.value) return false
   return site.menu.includes(key)
 }))
-const more = computed(() => site.menu.filter(key => key !== 'explore' && !primaryKeys.includes(key) && labels[key]))
+const more = computed(() => site.menu.filter(key => {
+  // 未开启生活时，保留相册原有的独立入口。
+  if (key === 'albums' && site.menu.includes('talks')) return false
+  return key !== 'explore' && !primaryKeys.includes(key) && labels[key]
+}))
 const menu = ref(null)
 const identityEnabled = ref(false)
 // 刷新沿用本标签页上次的头像占位，只记布局，不用它判断登录状态。
@@ -76,7 +80,7 @@ function primaryTarget(key) {
 const currentSection = computed(() => {
   if (['PostDetail', 'Columns'].includes(route.name)) return 'archive'
   if (route.meta.projectTool || ['ProjectDetail', 'opensource'].includes(route.name)) return 'projects'
-  if (['TalkDetail', 'Albums', 'AlbumDetail'].includes(route.name)) return 'talks'
+  if (route.meta.life || ['TalkDetail', 'AlbumDetail'].includes(route.name)) return 'talks'
   if (isResumeIntro.value) return compact.value ? 'resume' : 'projects'
   if (route.name === 'resume' || (route.name === 'Journey' && !compact.value)) return 'about'
 })
