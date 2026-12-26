@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, onMounted, onBeforeUnmount, reactive, shallowRef, toRefs, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
+import { scrollPageToElement } from '@/plugins/smoothScroll'
 import Icon from '@/components/ReadingIcon.vue'
 import MemberToast from '@/center/MemberToast.vue'
 import ResumeCover from './ResumeCover.vue'
@@ -127,7 +128,7 @@ watch([submitted,loadingResults],([pending,loading])=>{
     notice.value=count ? `搜索成功，找到 ${count} 款模板` : '没有匹配的模板，试试其他关键词'
   }
   if(term.value && list.value && list.value.getBoundingClientRect().bottom>=window.innerHeight)
-    list.value.scrollIntoView({block:'start'})
+    scrollPageToElement(list.value)
 },{flush:'post'})
 </script>
 <template>

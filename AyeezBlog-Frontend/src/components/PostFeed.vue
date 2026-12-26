@@ -18,10 +18,11 @@
       <router-link v-if="selected.topic === site.showcase.projectTopic" to="/open-source">查看 GitHub 项目 ↗</router-link>
     </p>
     <div v-else class="posts" :aria-busy="isLoading">
-      <router-link v-for="post in posts" :key="post.id" class="post" data-no-trail
+      <router-link v-for="(post, index) in posts" :key="post.id" class="post" data-no-trail
         :to="{ name: 'PostDetail', params: { id: post.id } }">
         <div class="cover">
           <PostCover v-if="post.cover || post.fallbackCover" :src="post.cover || post.fallbackCover"
+            :native-lazy="index < nearbyCoverCount && post.cover?.startsWith('/api/media/images/')"
             @error="useFallback(post)" />
           <div v-else class="typographic" aria-hidden="true">
             <img :src="$site.logo || '/mark.svg'" alt="" width="36" height="36" />
@@ -68,6 +69,8 @@ const filters = [
 const saved = history.state?.homeFeed
 const selected = shallowRef(filters.find(item => item.label === saved?.label) || filters[0])
 const feed = ref(null)
+// 仅让浏览器低优先级预取约半屏的本地封面，避免首次滑进列表时集中挂载和请求图片。
+const nearbyCoverCount = 4
 const reservedHeight = ref('')
 const posts = ref([])
 const allCount = ref(saved?.total ?? null)
@@ -203,8 +206,8 @@ button span { margin-left:5px; font-size:12px; }
 }
 .post:not(:focus-visible), .summary svg { outline:1px solid var(--rule); }
 .post + .post { margin-top:12px; }
-.cover { flex:none; width:128px; aspect-ratio:1.6; border-radius:12px; background:var(--wash); overflow:hidden; }
-.cover img { width:100%; height:100%; object-fit:cover; }
+.cover { flex:none; width:128px; aspect-ratio:1.6; border-radius:12px; background:var(--wash); overflow:clip; }
+.cover img { display:block; width:100%; height:100%; object-fit:cover; }
 .typographic { height:100%; display:grid; place-items:center; background:var(--tint); }
 .typographic img { width:34px; height:34px; }
 .summary { min-width:0; flex:1; gap:22px; }

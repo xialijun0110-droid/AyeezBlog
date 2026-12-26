@@ -147,8 +147,18 @@ a {
   pointer-events: none;
   max-width: calc(100vw - 24px);
 }
+/* 主题色已由全局色板逐帧过渡，避免控件再次追色，保留下拉箭头的旋转。 */
+html[data-theme-changing] :is(.studio-menu nav a, .el-button, .el-input__wrapper,
+    .el-select__wrapper, .el-textarea__inner, .el-table--enable-row-transition .el-table__cell,
+    .identity input, .identity select) {
+  transition-property: none !important;
+}
+html[data-theme-changing] :is(.el-select__caret, .el-input__prefix, .el-input__suffix, .el-input__icon) {
+  transition-property: transform;
+}
 @media (prefers-reduced-motion: reduce) {
   .el-input__wrapper, .el-select__wrapper, .el-textarea__inner,
+  .el-select__caret, .el-tabs__active-bar, .el-tabs__nav,
   .identity :is(input:not([type=checkbox], .el-input__inner), select):enabled {
     transition: none;
   }
@@ -223,7 +233,8 @@ html { scroll-padding-top: 76px; }
   height: 3px;
 }
 .el-tabs__item.is-active {
-  font-weight: 650;
+  /* 与前台导航一样，用阴影加强选中态，避免切换字重改变文字及下划线位置。 */
+  text-shadow: 0 0 .45px currentColor;
 }
 .el-date-table td.current:not(.disabled) .el-date-table-cell__text {
   color: var(--base);

@@ -4,9 +4,11 @@ import ProjectCards from '@/components/ProjectCards.vue'
 import PostFeed from '@/components/PostFeed.vue'
 import Icon from '@/components/ReadingIcon.vue'
 import AuthorNow from '@/components/AuthorNow.vue'
+import WestLakeDesk from '@/components/WestLakeDesk.vue'
 import { site, sectionEnabled } from '@/studio'
 import { shortBio, publicContact } from '@/utils/authorProfile'
 import { featuredProjects } from '@/utils/projectShowcase'
+import { decodeLocalCard, mediaCardUrl } from '@/utils/publications'
 import { categories } from '@/utils/journey'
 import { useRecentJourney } from '@/useRecentJourney'
 import { useCompactNav } from '@/useCompactNav'
@@ -15,6 +17,17 @@ const PortfolioWall = defineAsyncComponent(() => import('@/components/PortfolioW
 const showWall = ref(false)
 const compact = useCompactNav()
 const enabled = key => site.menu.includes(key)
+// 兼容旧版站点响应。后台主动清空图片或说明时，保留空值。
+const lifeBanner = computed(() => site.showcase.lifeBanner ?? {
+  title: '代码之外', description: '在代码之外，也在认真生活。',
+  image: '/api/media/images/89e6333f-82bf-4cc9-bc75-8b37d3975f53',
+})
+const lifeCover = computed(() => mediaCardUrl(lifeBanner.value.image))
+const lifeLinks = computed(() => [
+  { menu: 'talks', to: '/talks', label: '生活随笔' },
+  { menu: 'albums', to: '/albums', label: '摄影相册' },
+  { menu: 'about', to: '/life/anime', label: '追番' },
+].filter(link => enabled(link.menu)))
 const works = computed(() => featuredProjects(site.showcase.cards))
 const introduction = computed(() => shortBio(site.bio))
 const contact = computed(() => publicContact(site.profile))
@@ -44,10 +57,7 @@ onMounted(loadJourney)
           </a>
         </nav>
       </div>
-      <div class="desk-art">
-        <img class="desk" src="@/assets/imgs/west-lake-desk.webp" width="1536" height="1024" fetchpriority="high"
-          alt="西湖边的书桌，窗外是落日、拱桥和远山">
-      </div>
+      <WestLakeDesk class="desk-art" />
     </section>
 
     <AuthorNow v-if="enabled('about')" compact />
@@ -80,12 +90,18 @@ onMounted(loadJourney)
       <div v-else-if="journeyFailed" role="status">暂时无法读取经历。<button type="button" @click="loadJourney">重新加载</button></div>
     </section>
     <PostFeed class="part" />
-    <section v-if="enabled('talks') || enabled('albums')" class="part life">
-      <header>
-        <h2>代码之外</h2>
-        <router-link v-if="enabled('talks')" to="/talks">生活随笔 <Icon name="right" /></router-link>
-        <router-link v-if="enabled('albums')" to="/albums">摄影相册 <Icon name="right" /></router-link>
-      </header>
+    <section v-if="lifeLinks.length" class="life" aria-labelledby="life-heading">
+      <img v-if="lifeCover" :key="lifeCover" :src="lifeCover" alt="" width="960" height="402" loading="lazy" decoding="async"
+        fetchpriority="low" @load="decodeLocalCard($event.target)" @error="$event.target.hidden = true" />
+      <div class="life-copy">
+        <h2 id="life-heading">{{ lifeBanner.title }}</h2>
+        <p v-if="lifeBanner.description">{{ lifeBanner.description }}</p>
+        <nav aria-label="探索生活">
+          <router-link v-for="link in lifeLinks" :key="link.to" :to="link.to">
+            {{ link.label }} <span aria-hidden="true">↗</span>
+          </router-link>
+        </nav>
+      </div>
     </section>
     <details v-if="sectionEnabled('wall')" class="portfolio" @toggle="showWall = $event.target.open">
       <summary>常用技术与读者留言 <Icon name="right" /></summary>
@@ -99,7 +115,6 @@ onMounted(loadJourney)
 .copy h1, .copy p, .work-history p { margin:0; }
 .home a { text-decoration:none; }
 .intro {
-  /* 转场期间主内容会形成独立的混合层，插画始终使用同一底色。 */
   background:var(--paper);
   display:grid;
   grid-template-columns:1fr 46%;
@@ -117,19 +132,13 @@ onMounted(loadJourney)
 }
 .start { padding:0 21px; background:var(--ink); color:var(--paper); border-radius:10px; }
 .start:is(:hover,:focus-visible) { color:var(--spot-ink, #191918); background:var(--spot); }
-/* 混合模式无法插值。两层复用同一张图，随页面底色交叉淡化。 */
-.desk-art { position:relative; }
-.desk { display:block; width:100%; height:auto; mix-blend-mode:multiply; opacity:calc(100% - var(--theme-dark)); }
-.desk-art::after {
-  content:''; position:absolute; inset:0; pointer-events:none;
-  background:url('@/assets/imgs/west-lake-desk.webp') center / 100% 100% no-repeat;
-  mix-blend-mode:screen; filter:invert(1) hue-rotate(180deg) brightness(1.65); opacity:var(--theme-dark);
-}
 .part { border-top:1px solid var(--rule); padding:32px 0 42px; }
 .part header { display:flex; align-items:center; gap:22px; margin-bottom:18px; }
 .part h2 { margin:0 auto 0 0; line-height:1.35; font-weight:650; font-size:clamp(22px,2.2vw,28px); letter-spacing:-.03em; }
 .part header a, summary { font-size:14px; gap:3px; font-weight:450; color:var(--quiet); }
 .part header a:hover, summary:hover { color:var(--ink); }
+/* 首页作品下方是纯色底，保留卡片渐变和光边，省去滚动时的背景采样。 */
+.picks .works-grid { --card-filter:none; }
 .work-history ol { margin:0; list-style:none; padding:0; }
 .work-history li { display:grid; grid-template-columns:100px 100px minmax(0,1fr); align-items:baseline; padding-block:6px; }
 .work-history li + li { border-top:1px solid var(--thin); }
@@ -141,7 +150,36 @@ onMounted(loadJourney)
 .work-history li a:hover { color:var(--note); }
 .work-history button { color:var(--ink); background:none; border:0; text-decoration:underline; text-underline-offset:4px; }
 .work-history p { white-space:pre-line; color:var(--quiet); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
-.life { padding-bottom:0; }
+.life {
+  position:relative; isolation:isolate; overflow:clip; border-radius:clamp(16px,1.8vw,26px);
+  display:flex; align-items:flex-end; width:100%; aspect-ratio:2.4; min-height:280px; margin-bottom:20px;
+  background:#172c35; color:#fff;
+}
+/* 原图带白色外边，略微出血。窄屏以雪峰和右侧徒步者之间的位置为中心。 */
+.life img {
+  position:absolute; z-index:-2; left:-1%; top:-1.5%; width:104%; height:104.5%;
+  object-fit:cover; object-position:74% 30%; transform-origin:70% 25%;
+}
+.life-copy {
+  position:relative; min-width:0; max-width:44rem; padding:clamp(20px,3.6vw,56px);
+  padding-bottom:clamp(14px,2.8vw,44px); text-shadow:0 1px 3px #0005;
+}
+/* 遮罩跟随文案高度，长标题也能在浅色照片上看清。 */
+.life-copy::before {
+  content:''; position:absolute; z-index:-1; inset:-90px -140px 0 0;
+  background:linear-gradient(transparent,rgba(4,13,17,.57) 100px,rgba(4,13,17,.74));
+  mask-image:linear-gradient(to left,transparent,#000 160px);
+  pointer-events:none;
+}
+.life h2 { margin:0; font-size:clamp(28px,3vw,44px); line-height:1.25; letter-spacing:-.03em; }
+.life p { margin:10px 0 14px; font-size:clamp(14px,1.2vw,17px); color:rgba(255,255,255,.9); }
+.life nav { display:flex; flex-wrap:wrap; column-gap:clamp(12px,2.2vw,32px); }
+.life a { display:inline-flex; align-items:center; gap:4px; min-height:44px; font-weight:550; }
+.life a:is(:hover,:focus-visible) { color:#ffe279; outline-color:currentColor; }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=off],[data-motion=reduced]) .life img { transition:transform .8s ease-out; }
+  html:not([data-motion=off],[data-motion=reduced]) .life:hover img { transform:scale(1.03); }
+}
 summary { justify-content:flex-start; cursor:pointer; gap:10px; }
 summary::-webkit-details-marker { display:none; }
 details[open] summary svg { transform:rotate(90deg); }
@@ -162,7 +200,9 @@ details[open] summary svg { transform:rotate(90deg); }
   .part { padding:22px 0 26px; }
   .part header { gap:14px; margin-bottom:12px; }
   .part header a { font-size:13px; }
-  .life { padding-bottom:0; }
+  .life { aspect-ratio:auto; }
+  .life nav { font-size:14px; column-gap:clamp(12px,4vw,24px); }
+  .life p { margin:7px 0 10px; }
 }
 @media (max-width:410px), (min-width:741px) and (max-width:920px) {
   .copy nav:has(.email) { column-gap:clamp(8px,3vw,14px); }

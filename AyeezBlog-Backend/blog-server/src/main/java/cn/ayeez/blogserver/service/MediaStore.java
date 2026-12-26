@@ -173,16 +173,23 @@ public class MediaStore {
     public record Page(List<Entry> items,long total,long count,long bytes,long synced,boolean configured,
                        boolean cloud,String bucket) {}
 
-    public Page list(int page, String folder, String text) {
+    public Page list(int page, String folder, String text, boolean publicOnly) {
+        // 选图器在分页前排除头像、收款码等受限图片，页数与列表使用同一组条件。
         String where = " from blog_media where (?='' or folder=?) and (locate(?,label)>0 or locate(?,id)>0)";
         String q = text.strip();
-        long total = db.queryForObject("select count(*)" + where, Long.class,folder,folder,q,q);
+        List<Object> params = new ArrayList<>(List.of(folder, folder, q, q));
+        if (publicOnly) {
+            where += " and local_data is not null and folder in (" + String.join(",", Collections.nCopies(PUBLIC.size(), "?")) + ")";
+            params.addAll(PUBLIC);
+        }
+        long total = db.queryForObject("select count(*)" + where, Long.class, params.toArray());
+        params.add(12L * Math.max(0, (long) page - 1));
         var rows = db.query("select id,folder,label,mime,size_bytes,sha256,object_key is not null,updated_at"
                         + where + " order by created_at desc,id limit 12 offset ?",
                 (rs,n) -> new Entry(rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4),
                         rs.getLong(5),rs.getString(6),rs.getBoolean(7),
                         PUBLIC.contains(rs.getString(2)) ? PREFIX + rs.getString(1) : null,rs.getString(8)),
-                folder,folder,q,q,12L * Math.max(0, (long) page - 1));
+                params.toArray());
         var stats = db.queryForObject("select count(*),coalesce(sum(size_bytes),0),count(object_key) from blog_media",
                 (rs,n) -> new long[]{rs.getLong(1),rs.getLong(2),rs.getLong(3)});
         return new Page(rows,total,stats[0],stats[1],stats[2],kodo.configured(),cloud(),kodo.bucket);

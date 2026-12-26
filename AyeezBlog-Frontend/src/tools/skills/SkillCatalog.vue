@@ -2,7 +2,7 @@
 import { computed, ref, toRef, watch, nextTick, onActivated, onDeactivated } from 'vue'
 import { useRouter } from 'vue-router'
 import { studio } from '@/studio'
-import { getLenis } from '@/plugins/smoothScroll'
+import { getLenis, scrollPageToElement } from '@/plugins/smoothScroll'
 import ToolIcon from '../ToolIcon.vue'
 import SkillBadge from './SkillBadge.vue'
 import SkillMenu from './SkillMenu.vue'
@@ -50,11 +50,7 @@ onActivated(() => {
 // 换到空分类或短末页时，保留原来露出的列表高度，防止浏览器把分类栏推到屏幕下方。
 watch([pageKey, () => library.category, () => pagination.value.page], () => {
   if (!resultsArea.value?.isConnected) return
-  const scroll = getLenis()
-  if (scroll?.isSmooth) {
-    scroll.stop()
-    scroll.start()
-  }
+  getLenis({ create: false })?.stopInertia()
   const { top, height } = resultsArea.value.getBoundingClientRect()
   reserveHeight(Math.min(height, window.innerHeight - Math.max(0, top)))
 })
@@ -66,7 +62,7 @@ async function changePage(next) {
   await nextTick()
   if (!filters.value || pagination.value.page !== next) return
   // 翻页与定位在同一帧完成，避免滚动动画带走下一次点击的按钮。
-  const scroll = getLenis()
+  const scroll = getLenis({ create: false })
   scroll?.resize()
   const header = document.querySelector('.blog-header')?.offsetHeight || 0
   const offset = filters.value.getBoundingClientRect().top - header - 14
@@ -86,7 +82,7 @@ function doSearch() {
   typedInPlaza = false
   if (found.value.length) record(query.value, props.personal)
   if (found.value.length === 1) router.push(detail(found.value[0].id))
-  else filters.value.scrollIntoView({ block: 'start' })
+  else scrollPageToElement(filters.value)
 }
 function quick(value) {
   typedInPlaza = false

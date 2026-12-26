@@ -1,5 +1,7 @@
 package cn.ayeez.blogserver.service;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -118,18 +120,48 @@ public class StudioSettings {
 
     private final JdbcTemplate db;
     private final ObjectMapper json;
+    private final boolean mediaEnabled;
 
     public StudioSettings(JdbcTemplate db, ObjectMapper json) {
+        this(db, json, false);
+    }
+
+    @Autowired
+    public StudioSettings(JdbcTemplate db, ObjectMapper json, @Value("${blog.media.enabled:false}") boolean mediaEnabled) {
         this.db = db;
         this.json = json;
+        this.mediaEnabled = mediaEnabled;
     }
 
     public Showcase showcase() {
-        ObjectNode data = read(Showcase.KEY, ObjectNode.class, null);
+        return showcase(false);
+    }
+
+    private Showcase showcase(boolean lock) {
+        ObjectNode data = read(Showcase.KEY, ObjectNode.class, null, lock);
         if (data == null) return Showcase.defaults();
         boolean legacy = data.remove("resumeCardInitialized") == null;
-        Showcase config = json.treeToValue(data, Showcase.class);
+        Showcase config = json.treeToValue(data, Showcase.class).withBannerIfAbsent(Showcase.LifeBanner.DEFAULT);
         return legacy ? config.withDefaultResume() : config;
+    }
+
+    @Transactional
+    public Showcase saveShowcase(Showcase input) {
+        // 旧管理端未提交横幅时保留已保存的配置，不覆盖其他窗口刚选的图片。
+        var previous = showcase(true).lifeBanner();
+        var next = input.withBannerIfAbsent(previous);
+        String image = next.lifeBanner().image();
+        if (!image.isEmpty() && !image.equals(previous.image())) {
+            if (!mediaEnabled) throw new IllegalArgumentException("本站尚未启用文件中心");
+            // 锁定新选图片直至配置入库，避免删除预检与保存之间产生失效引用。
+            var folders = db.queryForList("SELECT folder FROM blog_media WHERE id=? AND local_data IS NOT NULL FOR SHARE",
+                    String.class, image.substring(MediaStore.PREFIX.length()));
+            if (folders.isEmpty() || !MediaStore.PUBLIC.contains(folders.getFirst())) {
+                throw new IllegalArgumentException("图片不存在或不可公开，请从文件中心重新选择");
+            }
+        }
+        save(Showcase.KEY, next);
+        return next;
     }
 
     public Journey journey() {

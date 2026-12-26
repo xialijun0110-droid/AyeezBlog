@@ -47,7 +47,7 @@ public class MediaDeletion {
     private List<String> references(UUID id, Target row) {
         String pattern = id.toString();
         if (row.key != null) pattern += "|" + row.key.substring(row.key.lastIndexOf('/') + 1, row.key.lastIndexOf('.'));
-        return db.queryForList("""
+        var refs = db.queryForList("""
                 with target as (select ? as needle)
                 select concat('文章《',left(title,40),'》') collate utf8mb4_unicode_ci as source from blog_post, target
                     where concat_ws(' ',cover,content,description) regexp needle
@@ -63,6 +63,15 @@ public class MediaDeletion {
                     where cast(payload as char character set utf8mb4) regexp needle
                 limit 6
                 """, String.class, pattern);
+        // 旧站首次保存前，默认雪山图只存在于展示配置的回退值里，无法由 JSON 引用扫描发现。
+        if (refs.isEmpty() && Showcase.LifeBanner.DEFAULT.image().equals(MediaStore.PREFIX + id)
+                && !Boolean.TRUE.equals(db.queryForObject("""
+                    select exists(select 1 from blog_setting where setting_key=?
+                        and json_type(payload->'$.lifeBanner')='OBJECT')
+                    """, Boolean.class, Showcase.KEY))) {
+            return List.of("首页「代码之外」默认图片");
+        }
+        return refs;
     }
 
     public Preview preview(UUID id, String sha) {

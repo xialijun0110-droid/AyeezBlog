@@ -53,7 +53,9 @@
 .skill-tool .quick button:hover { color: var(--note); text-decoration: underline; text-underline-offset: 5px; }
 .skill-tool .mascot { position: relative; width: 35%; margin-right: 2%; max-width: 390px; align-self: center; border-radius: 16px; display: flex; justify-content: center; }
 .skill-tool .mascot img { display: block; max-height: 244px; width: 100%; object-fit: contain; transition: transform .32s ease; }
-.skill-tool .mascot:hover img { transform: translateY(-3px) rotate(1deg); }
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=off],[data-motion=reduced]) .skill-tool .mascot:hover img { transform: translateY(-3px) rotate(1deg); }
+}
 html.dark .skill-tool .mascot img { filter: drop-shadow(0 0 1px #ffda7188); }
 .skill-tool .mascot:not(:hover,:focus-visible) .bubble { display: none; }
 .skill-tool .bubble { position: absolute; font-size: 13px; bottom: 86%; right: 70%; font-weight: 500; box-shadow: 0 4px 16px #0001; background: var(--ink); color: var(--paper); padding: 9px 15px; white-space: nowrap; border-radius: 14px 14px 3px 14px; animation: skill-pop .18s ease; }
@@ -81,7 +83,7 @@ html.dark .skill-tool .mascot img { filter: drop-shadow(0 0 1px #ffda7188); }
 .skill-tool .search-notice { font-size: 14px; color: var(--quiet); margin: -3px 0 14px; }
 .skill-tool .cards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
 .skill-tool .card, .skill-tool .surface { border-radius: 16px; border: 1px solid var(--line); min-width: 0; background: var(--panel); color: var(--alt); }
-.skill-tool .card { position: relative; display: flex; flex-direction: column; transition: transform .2s,border-color .2s,box-shadow .2s; padding: 21px 21px 17px; background: linear-gradient(115deg,color-mix(in srgb,var(--alt) 1.6%,transparent),transparent 60%),var(--panel); }
+.skill-tool .card { position: relative; display: flex; flex-direction: column; transition: border-color .2s,box-shadow .2s; padding: 21px 21px 17px; background: linear-gradient(115deg,color-mix(in srgb,var(--alt) 1.6%,transparent),transparent 60%),var(--panel); }
 .skill-tool .card-top { gap: 12px; min-width: 0; }
 .skill-tool .card h3 { font-size: clamp(16px,1.3vw,19px); letter-spacing: -.016em; }
 .skill-tool .card h3 a:after { content: ''; position: absolute; inset: 0; border-radius: 16px; }
@@ -113,7 +115,7 @@ html.dark .skill-tool .star.marked, html.dark .skill-tool .chosen .icon { color:
 .skill-tool .copy:hover { color: var(--note); }
 
 @media (hover:hover) {
-  .skill-tool .card:hover { transform: translateY(-2px); border-color: var(--hair); box-shadow: 0 8px 19px #0000000a; }
+  .skill-tool .card:hover { border-color: var(--hair); box-shadow: 0 8px 19px #0000000a; }
 }
 .skill-tool .cards.list { grid-template-columns: 1fr; gap: 12px; }
 .skill-tool .list .card { display: grid; grid-template-columns: 27% 1fr auto; align-items: center; gap: 20px; padding: 20px 22px; }

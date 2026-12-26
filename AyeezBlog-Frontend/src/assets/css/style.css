@@ -24,6 +24,8 @@
 :root, html.dark { background: var(--paper); }
 /* 长短页面切换时为非覆盖式滚动条保留宽度，避免导航整体横移。 */
 html:has(.blog-header) { scrollbar-gutter: stable; }
+/* 原生滚动时也要阻止弹窗和内层列表滚到边界后带动页面。 */
+[data-lenis-prevent] { overscroll-behavior: contain; }
 /* 锁定随预览一起释放，浏览器后退或直接切页也不会留下滚动锁。 */
 html:has(.img-preview[aria-modal="true"], .album-detail-page .viewer[open]) { overflow: hidden; }
 *,

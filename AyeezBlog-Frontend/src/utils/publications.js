@@ -34,6 +34,17 @@ export function mediaCardUrl(src) {
   return /^\/api\/media\/images\/[\w-]+$/.test(src) ? src + '?size=card' : src
 }
 
+// 只预解码已由浏览器懒加载完成的本地卡片，不改变请求距离或重复下载原图。
+export function decodeLocalCard(img) {
+  if (!img.decode || navigator.connection?.saveData) return
+  const src = img.getAttribute('src')
+  if (!/^\/api\/media\/images\/[\w-]+\?size=card$/.test(src)) return
+  img.decode().catch(error => {
+    // 快速切换筛选时旧图可能已被替换。预解码失败仍由 img 原生显示和 error 兜底。
+    if (img.isConnected && img.getAttribute('src') === src) console.warn('封面预解码失败', error)
+  })
+}
+
 export function coverAlbum(posts) {
   const photos = posts.filter(p => p.cover).map(p => ({
     id: p.id, postId: p.id, caption: p.title, imageUrl: p.cover,

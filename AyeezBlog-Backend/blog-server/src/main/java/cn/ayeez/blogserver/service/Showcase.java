@@ -13,7 +13,8 @@ import java.util.UUID;
 /** 独立于模型、账号和个人资料的展示设置。顺序即展示顺序。 */
 public record Showcase(List<String> sections, String writingTopic, String journalTopic, String projectTopic,
                        List<Filter> filters, String projectHeading, List<Card> cards, List<Library> libraries,
-                       String supportText, String supportLabel, String supportUrl, String supportImage, List<Column> columns) {
+                       String supportText, String supportLabel, String supportUrl, String supportImage, List<Column> columns,
+                       LifeBanner lifeBanner) {
     public static final String KEY = "showcase";
     private static final int MAX_CARDS = 24;
     private static final String RESUME_PATH = "/tools/resume";
@@ -26,6 +27,25 @@ public record Showcase(List<String> sections, String writingTopic, String journa
 
     public static final class Invalid extends IllegalArgumentException {
         private Invalid(String reason) { super(reason); }
+    }
+
+    public record LifeBanner(String title, String description, String image) {
+        static final LifeBanner DEFAULT = new LifeBanner("代码之外", "在代码之外，也在认真生活。",
+                MediaStore.PREFIX + "89e6333f-82bf-4cc9-bc75-8b37d3975f53");
+
+        public LifeBanner {
+            title = required(title, 24, "首页生活横幅标题");
+            description = text(description, 80);
+            image = text(image, 500);
+            if (!image.isEmpty() && !MediaStore.managed(image)) throw new Invalid("请从文件中心选择首页生活横幅图片");
+        }
+    }
+
+    // 缺少整组字段表示旧版配置；明确提交空图片时保留纯色背景。
+    Showcase withBannerIfAbsent(LifeBanner fallback) {
+        if (lifeBanner != null) return this;
+        return new Showcase(sections, writingTopic, journalTopic, projectTopic, filters, projectHeading,
+                cards, libraries, supportText, supportLabel, supportUrl, supportImage, columns, fallback);
     }
 
     public record Filter(String label, String topic) {
@@ -199,7 +219,8 @@ public record Showcase(List<String> sections, String writingTopic, String journa
     public Showcase published() {
         return new Showcase(sections, writingTopic, journalTopic, projectTopic, filters, projectHeading,
                 visibleCards().stream().map(Card::preview).toList(),
-                libraries.stream().filter(Library::visible).toList(), supportText, supportLabel, supportUrl, supportImage, List.of());
+                libraries.stream().filter(Library::visible).toList(), supportText, supportLabel, supportUrl, supportImage,
+                List.of(), lifeBanner);
     }
 
     private static Card resumeCard() {
@@ -227,7 +248,7 @@ public record Showcase(List<String> sections, String writingTopic, String journa
         var items = new ArrayList<>(cards);
         items.addFirst(resumeCard());
         return new Showcase(sections, writingTopic, journalTopic, projectTopic, filters, projectHeading,
-                items, libraries, supportText, supportLabel, supportUrl, supportImage, columns);
+                items, libraries, supportText, supportLabel, supportUrl, supportImage, columns, lifeBanner);
     }
 
     public static Showcase defaults() {
@@ -244,6 +265,6 @@ public record Showcase(List<String> sections, String writingTopic, String journa
                 new Library("Spring Boot", "spring-projects/spring-boot", "文章、检索和站点管理接口", true),
                 new Library("markdown-it", "markdown-it/markdown-it", "文章排版和代码块渲染", true),
                 new Library("Lenis", "darkroomengineering/lenis", "页面平滑滚动", true)),
-                "如果这里的文章帮到了你，欢迎把它分享给有同样问题的朋友。", "", "", "", List.of());
+                "如果这里的文章帮到了你，欢迎把它分享给有同样问题的朋友。", "", "", "", List.of(), LifeBanner.DEFAULT);
     }
 }

@@ -7,21 +7,31 @@ const props = defineProps({ appearance: Object, subtitle: String, title: String,
 const label = computed(() => brandLabel(props.appearance?.name))
 const canvas = ref(null)
 const panel = ref(null)
-let galaxy
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+let galaxy, shake
+function motionEnabled() {
+  return !reducedMotion.matches &&
+    !['off', 'reduced'].includes(document.documentElement.dataset.motion)
+}
 onMounted(() => { if (canvas.value) galaxy = mountGalaxy(canvas.value) })
-onBeforeUnmount(() => galaxy?.destroy())
+onBeforeUnmount(() => {
+  shake?.cancel()
+  galaxy?.destroy()
+})
 watch(() => props.failure, failed => {
-  if (failed && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    panel.value?.animate([0, -6, 5, -3, 2, 0].map(x => ({
-      transform: 'translateX(' + x + 'px)',
-      borderColor: x ? 'var(--danger)' : 'var(--field-line)',
-    })), 310)
-  }
+  if (!failed || !motionEnabled()) return shake?.cancel()
+  // 连续校验失败只播放一次，独立的 translate 不覆盖表单切换的旋转。
+  if (shake?.playState === 'running') return
+  shake = panel.value?.animate?.([0, -6, 5, -3, 2, 0].map(x => ({
+    translate: x + 'px',
+    borderColor: x ? 'var(--danger)' : 'var(--field-line)',
+  })), 310)
 })
 function celebrate() {
+  shake?.cancel()
   if (!props.appearance) return galaxy?.celebrate()
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !['off', 'reduced'].includes(document.documentElement.dataset.motion)) {
-    panel.value?.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.96)' }], {
+  if (motionEnabled()) {
+    panel.value?.animate?.([{ opacity: 1 }, { opacity: 0, transform: 'scale(.96)' }], {
       duration: 380, delay: 240, easing: 'ease-in',
     })
   }
@@ -95,13 +105,17 @@ header span {
   padding: 4px 14px;
 }
 h1 { font: 700 clamp(32px, 4vw, 42px)/1.25 var(--serif); margin: 14px 0 0; letter-spacing: .01em; }
-.turn-enter-active, .turn-leave-active {
-  transition: transform .21s ease-out, opacity .2s;
-  backface-visibility: hidden;
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"], [data-motion="reduced"]) {
+    & .turn-enter-active, & .turn-leave-active {
+      transition: transform .21s ease-out, opacity .2s;
+      backface-visibility: hidden;
+    }
+    & .turn-leave-active { transition-timing-function: ease-in; }
+    & .turn-leave-to { transform: rotateY(-89deg); opacity: .2; }
+    & .turn-enter-from { transform: rotateY(89deg); opacity: .2; }
+  }
 }
-.turn-leave-active { transition-timing-function: ease-in; }
-.turn-leave-to { transform: rotateY(-89deg); opacity: .2; }
-.turn-enter-from { transform: rotateY(89deg); opacity: .2; }
 @media (max-width: 600px) {
   .xia-auth { --header-height: 55px; padding-inline: 5%; padding-bottom: 21svh; }
   .auth-panel { padding: 22px 6% 18px; border-radius: 20px; }
@@ -157,8 +171,12 @@ h1 { font: 700 clamp(32px, 4vw, 42px)/1.25 var(--serif); margin: 14px 0 0; lette
   font-size: 18px;
 }
 .xia-auth .cta::after { content: '→'; line-height: 1; font-size: 23px; transition: transform .2s; }
-.xia-auth .cta:hover:enabled::after { transform: translateX(4px); }
-.xia-auth .cta:hover:enabled { transform: translateY(-1px); }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"], [data-motion="reduced"]) .xia-auth .cta:hover:enabled::after {
+    transform: translateX(4px);
+  }
+}
+html[data-theme-changing] .xia-auth :is(.cta, .provider) { transition-property: transform; }
 .xia-auth .provider {
   border: 1px solid var(--field-line);
   background: transparent;

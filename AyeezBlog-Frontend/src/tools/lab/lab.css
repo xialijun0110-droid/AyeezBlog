@@ -52,7 +52,6 @@
 .lab-tool kbd { display: grid; place-items: center; min-width: 24px; height: 24px; border: 1px solid var(--thin); background: var(--paper); border-radius: 6px; font: 13px var(--mono); color: var(--quiet); }
 .lab-tool .mascot { position: relative; width: 34%; margin-right: 2.5%; max-width: 359px; align-self: center; border-radius: 16px; display: flex; justify-content: center; }
 .lab-tool .mascot img { display: block; max-height: 244px; width: 100%; object-fit: contain; transition: transform 0.32s ease; }
-.lab-tool .mascot:hover img { transform: translateY(-3px) rotate(1deg); }
 html.dark .lab-tool .mascot img { filter: drop-shadow(0 0 1px #ffda7188); }
 .lab-tool .bubble { position: absolute; font-size: 13px; bottom: 86%; right: 70%; font-weight: 500; box-shadow: 0 4px 16px #0001; background: var(--ink); color: var(--paper); padding: 9px 15px; white-space: nowrap; border-radius: 14px 14px 3px 14px; animation: lab-pop 0.18s ease; }
 @keyframes lab-pop {
@@ -88,7 +87,7 @@ html.dark .lab-tool .mascot img { filter: drop-shadow(0 0 1px #ffda7188); }
 /* 实验卡片、学习路线与个人进度 */
 .lab-tool .catalog { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 1.25vw, 21px); margin-top: 25px; }
 .lab-tool .experiment, .lab-tool .surface { min-width: 0; background: var(--panel); border: 1px solid var(--line); color: var(--alt); border-radius: 16px; }
-.lab-tool .experiment { position: relative; overflow: hidden; display: flex; flex-direction: column; transition: transform 0.24s, border-color 0.2s, box-shadow 0.25s; }
+.lab-tool .experiment { position: relative; overflow: hidden; display: flex; flex-direction: column; transition: border-color 0.2s, box-shadow 0.25s; }
 .lab-tool .vue { --card-color: color-mix(in srgb, #bee8d9, #9bcebc var(--theme-dark)); --level: var(--green); }
 .lab-tool .java { --card-color: color-mix(in srgb, #ffe18b, #ebc668 var(--theme-dark)); --level: var(--note); }
 .lab-tool .redis { --card-color: color-mix(in srgb, #ffc2a8, #eeaa92 var(--theme-dark)); --level: var(--red); }
@@ -115,10 +114,15 @@ html.dark .lab-tool .mascot img { filter: drop-shadow(0 0 1px #ffda7188); }
 .lab-tool .done, .lab-tool .green, .lab-tool .success, .lab-tool .passed { color: var(--green); gap: 5px; }
 .lab-tool .red { color: var(--red); }
 @media (hover: hover) {
-  .lab-tool .experiment:hover { transform: translateY(-3px); border-color: var(--hair); box-shadow: 0 9px 22px #0000000d; }
-  .lab-tool .experiment:hover .cover img { transform: scale(1.055) rotate(-1deg); }
-  .lab-tool .experiment:hover .go .icon, .lab-tool .saved a:hover .icon { transform: translate(2px, -2px); }
+  .lab-tool .experiment:hover { border-color: var(--hair); box-shadow: 0 9px 22px #0000000d; }
   .lab-tool .route-row:hover .go, .lab-tool .saved a:hover { color: var(--note); }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion=off],[data-motion=reduced]) .lab-tool {
+    & .mascot:hover img { transform: translateY(-3px) rotate(1deg); }
+    & .experiment:hover .cover img { transform: scale(1.055) rotate(-1deg); }
+    & .experiment:hover .go .icon, & .saved a:hover .icon { transform: translate(2px, -2px); }
+  }
 }
 .lab-tool .empty { display: grid; place-items: center; gap: 14px; padding: 60px 12px; text-align: center; color: var(--quiet); }
 .lab-tool .road { margin-top: 28px; }

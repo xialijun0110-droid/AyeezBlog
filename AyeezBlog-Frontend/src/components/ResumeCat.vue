@@ -23,6 +23,8 @@ function hush() {
 }
 
 function rest() {
+  if (!pointer) return
+  window.removeEventListener('scroll', rest)
   cancelAnimationFrame(frame)
   frame = null
   pointer = null
@@ -56,35 +58,36 @@ function follow() {
 
 function move(event) {
   if (event.pointerType !== 'mouse' || !loaded.value || !mouse.matches) return
+  // 只有眼睛正在跟随鼠标时，下一次滚动才需要复位。
+  if (!pointer) window.addEventListener('scroll', rest, { passive: true })
   pointer = { x: event.clientX, y: event.clientY }
   frame ??= requestAnimationFrame(follow)
 }
 
 function listen(visible) {
-  if (visible) window.addEventListener('pointermove', move, { passive: true })
-  else {
+  if (visible && cat.value) {
+    window.addEventListener('pointermove', move, { passive: true })
+    window.addEventListener('blur', rest)
+    document.documentElement.addEventListener('pointerleave', rest)
+  } else {
     window.removeEventListener('pointermove', move)
+    window.removeEventListener('blur', rest)
+    document.documentElement.removeEventListener('pointerleave', rest)
     rest()
   }
 }
 
 onMounted(() => {
   if (window.IntersectionObserver) {
-    observer = new IntersectionObserver(([entry]) => listen(entry.isIntersecting))
+    observer = new IntersectionObserver(entries => listen(entries.at(-1).isIntersecting))
     observer.observe(cat.value)
   } else listen(true)
   mouse.addEventListener('change', rest)
-  document.documentElement.addEventListener('pointerleave', rest)
-  window.addEventListener('blur', rest)
-  window.addEventListener('scroll', rest, { passive: true })
 })
 onBeforeUnmount(() => {
   observer?.disconnect()
   mouse.removeEventListener('change', rest)
   listen(false)
-  document.documentElement.removeEventListener('pointerleave', rest)
-  window.removeEventListener('blur', rest)
-  window.removeEventListener('scroll', rest)
 })
 </script>
 
@@ -177,7 +180,7 @@ img, .eyes { display:block; width:100%; height:auto; }
   .cat-poster:has(:focus-visible) .portrait { --poster-active:1; }
   @media (hover:hover) and (pointer:fine) {
     html:not([data-motion="off"],[data-motion="reduced"]) :is(
-      .works-grid .tile:is(:hover,:has(:focus-visible)) .playing,
+      .works-grid .tile:is(:hover,:has(:focus-visible)) .art[data-playing],
       .cat-poster:is(:hover,:has(:focus-visible))
     ) .portrait.ready {
       --poster-active:1;

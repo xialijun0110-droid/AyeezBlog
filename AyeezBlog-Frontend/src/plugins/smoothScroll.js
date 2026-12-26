@@ -2,6 +2,8 @@ import { nextTick } from 'vue';
 import Lenis from 'lenis';
 import { motionEnabled } from '../utils/motion.js';
 
+const wheelDuration = 0.2;
+
 export const scrollOptions = {
   duration: 0.72,
   easing: (t) => 1 - Math.pow(1 - t, 5),
@@ -14,7 +16,38 @@ export const scrollOptions = {
 export class SmoothScroll extends Lenis {
   frame = null;
 
+  constructor(options) {
+    super(options);
+    // 触控板等像素输入已有系统惯性。让 Lenis 走原生分支，保留它对滚动锁和嵌套区域的判断。
+    if (this.options.smoothWheel) {
+      this.on('virtual-scroll', ({ event }) => {
+        // 被动监听期间浏览器可能已经接管第一格滚轮，不能再叠加一次位移。
+        if (event.type === 'wheel') this.options.smoothWheel = event.cancelable && event.deltaMode !== 0;
+      });
+    }
+  }
+
+  stopInertia() {
+    if (!this.isSmooth) return;
+    this.stop();
+    this.start();
+  }
+
   scrollTo(target, options) {
+    const wheel = options?.programmatic === false && typeof target === 'number';
+    const delta = wheel ? target - this.targetScroll : 0;
+    // 原生输入在页边界可能不触发 scroll，不能继续使用被中断的动画目标。
+    if (!this.isSmooth && this.targetScroll !== this.animatedScroll) {
+      this.targetScroll = this.animatedScroll;
+    }
+    if (wheel) {
+      // Lenis 把增量叠在旧目标上。换向时丢掉剩余惯性，同方向仍保留每一格滚轮的距离。
+      const pending = this.targetScroll - this.animatedScroll;
+      target = (pending * delta < 0 ? this.animatedScroll : this.targetScroll) + delta;
+      options = { ...options, duration: wheelDuration };
+    }
+    // Lenis 会忽略与滚轮目标相同的跳转，即时定位前先以当前位置结束惯性。
+    if (options?.immediate && !this.isLocked) this.stopInertia();
     super.scrollTo(target, options);
     if (!this.isSmooth || this.frame !== null) return;
     // 空闲时间不计入新动画，否则停留一会儿再滚动会直接跳到终点。
@@ -36,12 +69,14 @@ export class SmoothScroll extends Lenis {
 }
 
 let lenisInstance = null;
+let pendingWheel;
 let navigation = 0;
 let cancelRestore;
 
 // 列表可能在接口返回后才撑开。只在首帧无法到达原位置时等待，用户接管后不再抢滚动。
 function waitForPageHeight(top) {
-  const canReach = () => document.documentElement.scrollHeight - window.innerHeight >= top;
+  // 页面高度取整，缩放后的历史滚动位置却可能带小数，页底允许 1px 的舍入差。
+  const canReach = () => document.documentElement.scrollHeight - window.innerHeight >= top - 1;
   if (!(top > 0) || !document.body || canReach() || typeof ResizeObserver === 'undefined') return;
   const input = new AbortController();
   const observer = new ResizeObserver(() => {
@@ -69,12 +104,23 @@ function waitForPageHeight(top) {
 // 目录跳转与滚轮共用滚动实例，避免上次滚动的惯性把页面带离目标位置。
 export function scrollPageTo(top) {
   cancelRestore?.();
-  if (lenisInstance) lenisInstance.scrollTo(top);
+  const scroller = getLenis();
+  if (scroller) scroller.scrollTo(top);
   else window.scrollTo({ top, behavior: motionEnabled() ? 'smooth' : 'instant' });
 }
 
-export function getLenis() {
-  return lenisInstance;
+// 搜索提交后列表高度可能刚改变。交给 Lenis 按元素的滚动边距定位，避免下一帧被旧惯性拉走。
+export function scrollPageToElement(element) {
+  if (lenisInstance?.isStopped || lenisInstance?.isLocked) return;
+  ++navigation;
+  cancelRestore?.();
+  if (!lenisInstance) return element.scrollIntoView({ block: 'start' });
+  lenisInstance.resize();
+  lenisInstance.scrollTo(element, { immediate: true });
+}
+
+export function getLenis({ create = true } = {}) {
+  return create && pendingWheel ? initSmoothScroll() : lenisInstance;
 }
 
 /**
@@ -90,11 +136,7 @@ export function resolveScrollBehaviorWithLenis(savedPosition) {
     return position;
   }
 
-  // 惯性目标恰好也为页首时，Lenis 会忽略同目标跳转。先停止旧页滚动。
-  if (lenisInstance.isSmooth) {
-    lenisInstance.stop();
-    lenisInstance.start();
-  }
+  lenisInstance.stopInertia();
   return new Promise((resolve) => {
     nextTick(() => {
       requestAnimationFrame(() => {
@@ -112,7 +154,25 @@ export function resolveScrollBehaviorWithLenis(savedPosition) {
   });
 }
 
+// Lenis 创建时会注册阻塞式 wheel 和 touch 监听。像素输入和触摸直接走原生滚动，
+// 直到出现行/页滚轮，或页面主动请求滚动实例。
+export function prepareSmoothScroll() {
+  if (lenisInstance || pendingWheel || !motionEnabled()) return;
+  pendingWheel = new AbortController();
+  window.addEventListener('wheel', event => {
+    if (event.deltaMode !== 0 && event.deltaY && !event.ctrlKey && !event.defaultPrevented) {
+      initSmoothScroll();
+    }
+  }, { capture: true, passive: true, signal: pendingWheel.signal });
+}
+
+function cancelPendingWheel() {
+  pendingWheel?.abort();
+  pendingWheel = undefined;
+}
+
 export function initSmoothScroll() {
+  cancelPendingWheel();
   if (lenisInstance) {
     return lenisInstance;
   }
@@ -124,6 +184,7 @@ export function initSmoothScroll() {
 }
 
 export function destroySmoothScroll() {
+  cancelPendingWheel();
   lenisInstance?.destroy();
   lenisInstance = null;
 }

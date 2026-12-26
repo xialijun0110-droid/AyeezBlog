@@ -1,5 +1,7 @@
 <script setup>
 import MediaUpload from '@/components/MediaUpload.vue'
+import LifeImagePicker from '@/components/LifeImagePicker.vue'
+import { mediaCardUrl } from '@/utils/mediaCardUrl'
 import resumeLogo from '@resume/../assets/imgs/resume-logo.png'
 import { computed, onMounted, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
@@ -10,7 +12,7 @@ import { lists, moveRow, retrospectiveLimit, validateShowcase } from '@/utils/sh
 import { readPageState, savePageState } from '@/utils/navigation'
 
 const tabs = {
-  filters: ['首页与主题', '/'], cards: ['项目展示', '/projects'], libraries: ['开源清单', '/open-source'],
+  filters: ['首页与主题', '/'], life: ['代码之外', '/'], cards: ['项目展示', '/projects'], libraries: ['开源清单', '/open-source'],
   columns: ['技术专栏', '/columns'], support: ['支持作者', '/support-me'], reading: ['阅读与相册', '/albums'],
 }
 const icons = { rocket:'火箭', compass:'指南针', bezier:'钢笔', image:'照片', 'coffee-cup':'咖啡',
@@ -32,6 +34,8 @@ const tab = ref(currentTab())
 watch(() => route.query.tab, () => { tab.value = currentTab() })
 const endpoint = '/admin/studio/showcase'
 const form = ref(null)
+const bannerError = ref(false)
+watch(() => form.value?.lifeBanner?.image, () => { bannerError.value = false })
 const original = ref('')
 const busy = ref(false)
 const issue = ref('')
@@ -221,6 +225,7 @@ onBeforeRouteLeave((to, from) => {
 })
 onMounted(load)
 watch(tab, value => {
+  savePageState(route, { tab: value })
   if (value === 'filters') loadTopics()
   if (value === 'columns') loadArticles()
   if (value === 'support') loadCodes()
@@ -255,6 +260,41 @@ watch(tab, value => {
         </div>
         <p>首页「全部」和「推荐」固定显示。下方单独设置其余筛选按钮及顺序。</p>
         <p><router-link to="/category">分类管理</router-link> · <router-link to="/tag">标签管理</router-link> · <router-link to="/article">文章与推荐</router-link></p>
+      </template>
+      <template v-if="tab === 'life'">
+        <template v-if="form.lifeBanner">
+          <h2>首页横幅</h2>
+          <p>显示在近期文章下方。更换图片只影响这块横幅，建议选择宽幅照片。</p>
+          <div class="life-editor">
+            <div>
+              <el-form-item label="横幅标题" required>
+                <el-input v-model="form.lifeBanner.title" maxlength="24" show-word-limit />
+              </el-form-item>
+              <el-form-item label="横幅说明（可选）">
+                <el-input v-model="form.lifeBanner.description" type="textarea" :autosize="{ minRows: 3, maxRows: 6 }"
+                  maxlength="80" show-word-limit placeholder="留空则不显示说明" />
+              </el-form-item>
+              <div class="life-actions">
+                <LifeImagePicker v-model="form.lifeBanner.image" />
+                <el-button v-if="form.lifeBanner.image" text @click="form.lifeBanner.image = ''">移除背景图</el-button>
+              </div>
+              <p v-if="bannerError" role="alert">
+                图片无法加载，请重新选择或移除背景图。
+                <el-button text @click="bannerError = false">重试</el-button>
+              </p>
+              <p v-else-if="!form.lifeBanner.image">未选择图片，首页将使用纯色背景。</p>
+            </div>
+            <div class="life-preview" role="group" aria-label="首页横幅预览">
+              <img v-if="form.lifeBanner.image && !bannerError" :key="form.lifeBanner.image"
+                :src="mediaCardUrl(form.lifeBanner.image)" alt="" @error="bannerError = true" />
+              <div class="life-copy">
+                <strong>{{ form.lifeBanner.title.trim() }}</strong>
+                <span v-if="form.lifeBanner.description.trim()">{{ form.lifeBanner.description.trim() }}</span>
+              </div>
+            </div>
+          </div>
+        </template>
+        <p v-else role="alert">当前后端尚未提供首页横幅设置，请更新后端后刷新。</p>
       </template>
       <template v-if="tab === 'cards'">
         <el-form-item label="项目分组标题"><el-input v-model="form.projectHeading" maxlength="40" /></el-form-item>
@@ -434,6 +474,24 @@ footer .el-button{margin:0}
 .channels article{margin:0;padding:18px}
 .preview{height:220px;display:grid;place-items:center;border-radius:8px;background:var(--wash);color:var(--quiet)}
 .preview img{height:200px;width:100%;object-fit:contain}
+.life-editor{display:grid;grid-template-columns:minmax(260px,2fr) minmax(0,3fr);gap:24px;align-items:center}
+.life-editor :deep(.el-textarea__inner){padding-bottom:24px}
+.life-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.life-actions .el-button{margin:0}
+.life-preview{
+  position:relative;isolation:isolate;overflow:clip;display:flex;flex-direction:column;justify-content:flex-end;
+  min-height:224px;border-radius:16px;background:#172c35;color:#fff;overflow-wrap:anywhere
+}
+.life-preview img{position:absolute;z-index:-2;left:-1%;top:-1.5%;width:104%;height:104.5%;object-fit:cover;object-position:74% 30%}
+.life-copy{position:relative;display:grid;gap:8px;align-self:flex-start;padding:24px;text-shadow:0 1px 3px #0005}
+.life-copy::before{
+  content:'';position:absolute;z-index:-1;inset:-50px -70px 0 0;
+  background:linear-gradient(transparent,rgba(4,13,17,.57) 60px,rgba(4,13,17,.74));
+  mask-image:linear-gradient(to left,transparent,#000 80px)
+}
+.life-preview strong{font-size:24px;line-height:1.3}
+.life-preview span{font-size:14px;line-height:1.6}
+@media(max-width:900px){.life-editor{grid-template-columns:minmax(0,1fr);gap:18px}}
 .actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px}
 .picker{position:absolute;clip-path:inset(50%);width:1px;height:1px}
 .actions label{cursor:pointer;border:1px solid var(--rule);border-radius:20px;padding:7px 14px;font-size:14px}

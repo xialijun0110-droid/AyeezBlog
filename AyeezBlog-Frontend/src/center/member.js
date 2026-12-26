@@ -3,7 +3,7 @@ import { api } from '../../../AyeezBlog-AuthUI/authRequest.js'
 import { loadSite } from '@/studio'
 import { createAppearance } from './appearance'
 import './member.css'
-import { initSmoothScroll, destroySmoothScroll } from '@/plugins/smoothScroll'
+import { prepareSmoothScroll, destroySmoothScroll } from '@/plugins/smoothScroll'
 
 export const center = (key, data) => api('center/' + key, data)
 export const member = ref(null)
@@ -217,7 +217,7 @@ watch(settings, (p) => {
   for (const [k, v] of Object.entries(styles)) root.style.setProperty(k, v || '')
   for (const k of ['layout', 'motion', 'code']) root.dataset[k] = p[k] || ''
   if (p.motion === 'off' || p.motion === 'reduced') destroySmoothScroll()
-  else if (p.motion === 'full') initSmoothScroll()
+  else if (p.motion === 'full') prepareSmoothScroll()
 })
 
 export function useAction() {

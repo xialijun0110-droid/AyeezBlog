@@ -23,8 +23,8 @@ public class MediaController {
 
     @GetMapping
     public Result<?> list(@RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="") String folder,
-                          @RequestParam(defaultValue="") String q) {
-        return Result.success(store.list(page, folder, q));
+                          @RequestParam(defaultValue="") String q, @RequestParam(defaultValue="false") boolean publicOnly) {
+        return Result.success(store.list(page, folder, q, publicOnly));
     }
 
     @GetMapping("/{id}/references")

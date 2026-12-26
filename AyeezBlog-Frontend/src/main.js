@@ -3,7 +3,7 @@ import { siteReady } from './startup'
 import { site } from './studio'
 import App from './App.vue'
 import router from './router'
-import { initSmoothScroll, destroySmoothScroll } from './plugins/smoothScroll'
+import { prepareSmoothScroll, destroySmoothScroll } from './plugins/smoothScroll'
 import 'lenis/dist/lenis.css'
 
 // Twikoo 由各页面通过 @/utils/twikoo 动态加载并 init（避免 UMD 在 Vite 下挂不到 window）
@@ -29,7 +29,7 @@ siteReady.then(async () => {
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
   function syncScroll() {
     if (motion.matches) destroySmoothScroll()
-    else initSmoothScroll()
+    else prepareSmoothScroll()
   }
   syncScroll()
   motion.addEventListener('change', syncScroll)

@@ -1,8 +1,9 @@
 <script setup>
-import { useId } from 'vue'
+import { defineAsyncComponent, useId } from 'vue'
 import skillsArt from '@/assets/imgs/ai-skills-drawer.webp'
 import labArt from '@/assets/imgs/fault-lab-debug.webp'
 
+const SitePingCover = defineAsyncComponent(() => import('./siteping/SitePingCover.vue'))
 defineProps({ kind: String, detail: Boolean })
 const id = useId()
 const source = '#' + id
@@ -10,7 +11,8 @@ const clip = name => `url(#${id}-${name})`
 </script>
 
 <template>
-  <div class="tool-poster" :class="[kind, { expanded: detail }]" aria-hidden="true" data-no-trail>
+  <SitePingCover v-if="kind === 'siteping'" :detail="detail" />
+  <div v-else class="tool-poster" :class="[kind, { expanded: detail }]" aria-hidden="true" data-no-trail>
     <div v-if="detail || kind === 'fault-lab'" class="slogan">
       {{ kind === 'ai-skills' ? '整理技能，' : '找出问题，' }}<br>
       <span>{{ kind === 'ai-skills' ? '随时复用。' : '亲手修好。' }}<svg viewBox="0 0 240 17">
@@ -138,7 +140,7 @@ span { position:relative; }
   .gallery:has(:focus-visible) .expanded .illustration { --poster-active:1; }
   @media (hover:hover) and (pointer:fine) {
     html:not([data-motion="off"],[data-motion="reduced"]) :is(
-      .works-grid .tile:is(:hover,:has(:focus-visible)) .playing,
+      .works-grid .tile:is(:hover,:has(:focus-visible)) .art[data-playing],
       .tool-poster.expanded:hover
     ) .illustration {
       --poster-active:1;

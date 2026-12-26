@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "siteping:codex": "node scripts/siteping-codex.mjs",
     "build": "vite build",
     "test": "node --test",
     "preview": "vite preview --port 4173"

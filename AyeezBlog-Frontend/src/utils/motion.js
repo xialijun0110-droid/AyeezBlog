@@ -1,5 +1,8 @@
+// 导航、追光和插画共用实时媒体查询，避免在每帧为每个组件新建监听对象。
+let reducedMotion
 export function motionEnabled() {
-  return !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+  reducedMotion ??= window.matchMedia('(prefers-reduced-motion: reduce)')
+  return !reducedMotion.matches &&
     !['off', 'reduced'].includes(document.documentElement.dataset?.motion)
 }
 

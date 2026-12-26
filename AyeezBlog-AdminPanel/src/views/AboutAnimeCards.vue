@@ -33,7 +33,7 @@
           handle=".drag-handle"
           ghost-class="anime-card-ghost"
           chosen-class="anime-card-chosen"
-          :animation="200"
+          :animation="reducedMotion ? 0 : 200"
           :disabled="busy"
         >
           <template #item="{ element, index }">
@@ -66,6 +66,7 @@
 </template>
 
 <script>
+import { onBeforeUnmount, ref } from 'vue'
 import draggable from 'vuedraggable'
 import { returnToParent } from '@/utils/navigation'
 import { mediaCardUrl } from '@/utils/mediaCardUrl'
@@ -74,7 +75,14 @@ import { useAnimeOrder } from './animeOrder'
 export default {
   name: 'AboutAnimeCards',
   components: { draggable },
-  setup: useAnimeOrder,
+  setup() {
+    const media = matchMedia('(prefers-reduced-motion: reduce)')
+    const reducedMotion = ref(media.matches)
+    const syncMotion = () => { reducedMotion.value = media.matches }
+    media.addEventListener('change', syncMotion)
+    onBeforeUnmount(() => media.removeEventListener('change', syncMotion))
+    return { ...useAnimeOrder(), reducedMotion }
+  },
   methods: {
     mediaCardUrl,
     goTable() {
@@ -151,13 +159,6 @@ export default {
   background: rgba(0, 0, 0, 0.35);
   overflow: hidden;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
-  transition: transform 0.15s ease, border 0.15s ease, box-shadow 0.15s ease;
-}
-
-.anime-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(0, 184, 40, 0.75);
-  box-shadow: 0 16px 36px rgba(0, 184, 40, 0.12);
 }
 
 .drag-handle {
@@ -197,19 +198,28 @@ export default {
   object-fit: cover;
   display: block;
   filter: grayscale(25%);
-  transition: filter 0.2s ease, transform 0.2s ease;
   vertical-align: middle;
   pointer-events: none;
 }
 
-.anime-card:hover .anime-card-img {
-  filter: grayscale(0%);
-  transform: scale(1.02);
+/* 外层位移交给拖拽排序，悬停只在卡片内部反馈。 */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .anime-card { transition: border-color .15s ease, box-shadow .15s ease; }
+  .anime-card-img { transition: filter .2s ease, transform .2s ease; }
+  .anime-card:not(.anime-card-chosen):hover {
+    border-color: rgba(0, 184, 40, 0.75);
+    box-shadow: 0 16px 36px rgba(0, 184, 40, 0.12);
+  }
+  .anime-card:not(.anime-card-chosen):hover .anime-card-img {
+    filter: grayscale(0%);
+    transform: scale(1.02);
+  }
 }
 
 :deep(.anime-card-ghost) {
   opacity: 0.45;
-  border: 2px dashed rgba(0, 184, 40, 0.85);
+  outline: 2px dashed rgba(0, 184, 40, 0.85);
+  outline-offset: -2px;
 }
 
 :deep(.anime-card-chosen) {

@@ -47,6 +47,8 @@ export const routes = [
     meta: { title: 'AI Skill 知识库', description: '按任务检索 AI 技能，查看示例并编辑、导出 SKILL.md。', projectTool: true, allowAds: false } },
   { path: '/tools/fault-lab/:section?/:id?', name: 'FaultLab', component: () => import('@/tools/ToolWorkspace.vue'), props: { tool: 'fault-lab' },
     meta: { title: '程序员故障实验室', description: '在浏览器中模拟 Vue、Java 和 Redis 故障，查看日志、诊断并验证修复。', projectTool: true, allowAds: false } },
+  { path: '/tools/siteping', name: 'SitePing', component: () => import('@/tools/siteping/SitePing.vue'),
+    meta: { title: 'SitePing 网页标注', description: '标注网页截图，生成修改任务，在浏览器内模拟审批与验收。', projectTool: true, allowAds: false } },
   { path: '/columns/:slug?', name: 'Columns', component: () => import('@/views/Columns.vue'), meta: { title: '技术专栏' } },
   { path: '/project', redirect: '/projects' },
   { path: '/works', redirect: '/projects' },

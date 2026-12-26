@@ -85,18 +85,20 @@ const currentSection = computed(() => {
   if (route.name === 'resume' || (route.name === 'Journey' && !compact.value)) return 'about'
 })
 
+// 支持滚动时间轴时，页头背景跟随浏览器的滚动位置，无需等待主线程回写状态。
+const scrollLinked = CSS.supports('(animation-timeline: scroll(root)) and (animation-range: 0px 32px)')
 const pageStart = ref(null)
-const floating = ref(false)
+const header = ref(null)
 let edgeObserver
 onMounted(() => {
-  // 仅跨过页首时切换外观，避免逐帧测量导航或改变正文占位。
+  if (scrollLinked) return
   edgeObserver = new IntersectionObserver(entries => {
-    floating.value = !entries.at(-1).isIntersecting
+    header.value?.toggleAttribute('data-floating', !entries.at(-1).isIntersecting)
   })
   edgeObserver.observe(pageStart.value)
 })
 onBeforeUnmount(() => {
-  edgeObserver.disconnect()
+  edgeObserver?.disconnect()
   cancelPrefetch()
 })
 
@@ -141,8 +143,8 @@ onBeforeUnmount(() => document.removeEventListener('click', close))
 </script>
 
 <template>
-  <span ref="pageStart" class="page-start" aria-hidden="true"></span>
-  <header data-no-trail :class="standalone ? 'resume-header' : ['blog-header', { floating }]" @keydown.esc="closeFromKeyboard">
+  <span v-if="!scrollLinked" ref="pageStart" class="page-start" aria-hidden="true"></span>
+  <header ref="header" data-no-trail :class="standalone ? 'resume-header' : ['blog-header', { 'scroll-linked': scrollLinked }]" @keydown.esc="closeFromKeyboard">
     <div class="bar page-width" :class="{ 'support-bar': route.name === 'support', 'account-bar': route.name === 'Account' }">
       <ResumeNav v-if="standalone" />
       <router-link v-else to="/" class="brand" :aria-label="site.name + ' 首页'">
@@ -204,18 +206,28 @@ onBeforeUnmount(() => document.removeEventListener('click', close))
   pointer-events: none;
 }
 .blog-header {
-  border-bottom: 1px solid var(--thin);
-  background: var(--paper);
+  border-bottom: 1px solid transparent;
   z-index: 50;
   position: sticky;
   top: 0;
+  pointer-events: none;
+}
+.blog-header::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -1px;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--paper);
+  border-bottom: 1px solid var(--thin);
 }
 .blog-header .bar {
   min-height: 74px;
   position: relative;
   isolation: isolate;
+  pointer-events: auto;
 }
-/* 玻璃独占背景层，菜单可以越过圆角，也能透出下方的页面。 */
+/* 玻璃层保持固定大小，只淡入淡出，避免首滑时逐帧缩放模糊区域。 */
 .blog-header .bar::before {
   content: '';
   position: absolute;
@@ -225,30 +237,38 @@ onBeforeUnmount(() => document.removeEventListener('click', close))
   border-radius: 28px;
   --glass-opacity: calc(74% + .06 * var(--theme-dark));
   opacity: 0;
-  transform: scale(1.02, 1.2);
 }
 @media (min-width: 1240px) {
   .blog-header .bar::before { inset-inline: -18px; }
 }
-.blog-header.floating {
-  background: transparent;
-  border-color: transparent;
-  pointer-events: none;
+/* 跨过页首时只有两层背景改变透明度，避免所有链接重新计算颜色并逐帧绘制文字。 */
+.blog-header[data-floating]::before {
+  opacity: 0;
 }
-.blog-header.floating .bar {
-  pointer-events: auto;
-}
-.blog-header.floating .bar::before {
+.blog-header[data-floating] .bar::before {
   opacity: 1;
-  transform: none;
 }
-.blog-header.floating nav > a:not(:hover, :focus-visible, .active, .router-link-exact-active) {
+.blog-header nav > a:not(:hover, :focus-visible, .active, .router-link-exact-active) {
   color: color-mix(in srgb, var(--ink) 84%, var(--base));
 }
+/* 减弱动效时沿用 16px 处直接切换，正常动效围绕这个位置交叉淡化。 */
+@keyframes paper-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes glass-in { from { opacity: 0; } to { opacity: 1; } }
+.blog-header.scroll-linked::before,
+.blog-header.scroll-linked .bar::before {
+  animation-name: paper-out;
+  animation-timing-function: step-end;
+  animation-fill-mode: both;
+  animation-timeline: scroll(root);
+  animation-range: 0px 16px;
+}
+.blog-header.scroll-linked .bar::before { animation-name: glass-in; }
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-motion="off"], [data-motion="reduced"]) .blog-header {
-    transition: background-color .16s, border-color .16s;
-    & .bar::before { transition: transform .22s var(--motion-out), opacity .16s; }
+  html:not([data-motion="off"], [data-motion="reduced"]) .blog-header:not(.scroll-linked) {
+    &::before, & .bar::before { transition: opacity .16s; }
+  }
+  html:not([data-motion="off"], [data-motion="reduced"]) .blog-header.scroll-linked {
+    &::before, & .bar::before { animation-timing-function: linear; animation-range: 0px 32px; }
   }
 }
 .bar,

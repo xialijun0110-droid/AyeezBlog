@@ -24,11 +24,12 @@ function link(item) {
 <template>
   <div class="features" :class="{ compact, 'resume-cards': resume }" :aria-label="label">
     <div v-for="(item,index) in cards" :key="index + item.path" class="tile project-glass" :class="{ featured: item.action }"
-      v-on="item.kind === 'ai-skills' || item.kind === 'fault-lab' || (!item.kind && item.icon === 'resume') ? posterEvents : {}"
+      v-on="item.kind === 'ai-skills' || item.kind === 'fault-lab' || item.kind === 'siteping' || (!item.kind && item.icon === 'resume') ? posterEvents : {}"
       :data-no-trail="compact || (staticTools && isFeaturedTool(item)) ? '' : null">
       <component :is="hasPage(item) || item.path.startsWith('/') ? 'router-link' : 'a'" class="main-link"
         v-bind="hasPage(item) ? {to:'/projects/'+item.projectKey} : link(item)">
-      <ProjectArt :cover="item.cover" :kind="item.path === '/' ? 'notebook' : item.kind" :icon="item.icon" :topics="topics" :covers="covers" />
+      <ProjectArt :cover="item.cover" :kind="item.path === '/' ? 'notebook' : item.kind" :icon="item.icon" :topics="topics" :covers="covers"
+        :static-tool="staticTools && isFeaturedTool(item)" />
       <div class="caption">
         <strong :role="resume ? 'heading' : undefined" :aria-level="resume ? 3 : undefined">{{ item.name }}</strong>
         <p v-if="item.description">{{ item.description }}</p>
@@ -113,6 +114,7 @@ function link(item) {
   }
   .features .tile:has(.art.ai-skills) { --glow:#6edabe; }
   .features .tile:has(.art.fault-lab) { --glow:#ff9964; }
+  .features .tile:has(.art.siteping) { --glow:#67a9ff; }
   .features .art { margin:6px 6px 0; border-radius:19px; background-color:var(--wash); overflow:hidden; }
   .main-link { border-radius:inherit; }
   .features a:is(:hover,:focus-visible) { color:var(--note); }

@@ -1,4 +1,4 @@
-// 作品页、首页和个人简历共用的内置项目。
+// 内置作品。只在作品页展示的项目不补入首页和个人简历的精选列表。
 const projects = [
   {
     projectKey: 'ai-skills', kind: 'ai-skills', path: '/tools/ai-skills',
@@ -33,6 +33,23 @@ const projects = [
       architecture: '每个实验在浏览器内生成一组模拟请求。正常、故障和修复三次回放共用请求序列。时间轴、链路、曲线和日志使用同一时钟，拖动进度时同步更新。模拟不连接真实数据库或缓存。',
       changes: '首版提供 Vue、Java、Redis 三个场景，支持参数调节、日志定位、倍速回放、诊断提示和修复复盘。'
     }
+  },
+  {
+    projectKey: 'siteping', kind: 'siteping', path: '/tools/siteping', portfolioOnly: true,
+    name: 'SitePing', action: '开始标注',
+    description: '圈出网页截图里要改的地方，写下要求，生成可复制的 Codex 修改任务。',
+    tags: ['网页标注', '任务生成', '模拟验收'],
+    techStack: ['Vue 3', 'Vite', 'Canvas', 'Pointer Events'],
+    detail: {
+      status: '本站项目',
+      screenshots: [
+        new URL('../assets/imgs/siteping-overview.jpg', import.meta.url).href,
+        new URL('../assets/imgs/siteping-review.jpg', import.meta.url).href
+      ],
+      overview: '遇到按钮位置不对、手机上文字挤在一起时，截下页面，在图上框出问题。给每条标注写上修改要求，选好影响范围，就能复制任务，并附上带编号的标注图。\n\n也可以先在山行志或豆屿咖啡试试点选元素。访客可模拟发送、审批和验收，不会调用 Codex 或修改真实网站。',
+      architecture: '示例页根据元素位置绘制标记。外部网站使用本地截图，框选范围按图片比例记录，生成任务时再换算为原图像素坐标。标注图由浏览器生成，页面地址仅作记录。',
+      changes: '支持点选、拖动或两次点按框选，导出带编号的截图，编辑和复制任务，在示例中对比修改前后的效果。'
+    }
   }
 ]
 
@@ -48,8 +65,9 @@ export function isBuiltInTool(card) {
   return projects.some(project => matchesTool(card, project))
 }
 
-export function withToolProjects(cards, limit = cards.length) {
+export function withToolProjects(cards, limit = Infinity) {
   // 精选名额之外也保留后台已配置的工具，避免截断后又补入默认版本。
   const visible = cards.filter((card, index) => index < limit || isBuiltInTool(card))
-  return visible.concat(projects.filter(project => !visible.some(card => matchesTool(card, project))))
+  return visible.concat(projects.filter(project =>
+    (!project.portfolioOnly || limit === Infinity) && !visible.some(card => matchesTool(card, project))))
 }

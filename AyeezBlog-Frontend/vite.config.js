@@ -4,6 +4,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { articleYaml } from '../AyeezBlog-AuthUI/build/articleYaml.mjs'
+import { sitepingLocal } from './scripts/siteping-vite.mjs'
 
 // 本地访问 Twikoo 云函数：浏览器直连会 CORS，走同源代理转发
 const twikooProxy = process.env.BLOG_COMMENTS ? {
@@ -37,7 +38,7 @@ const pdfResources = {
 }
 
 export default defineConfig(({ mode, command }) => ({
-  plugins: [vue(), articleYaml, pdfResources],
+  plugins: [vue(), articleYaml, pdfResources, sitepingLocal],
   define: {
     'import.meta.env.PDF_RESOURCE_PATH': JSON.stringify(command === 'serve' ? 'node_modules/pdfjs-dist/' : pdfPath)
   },

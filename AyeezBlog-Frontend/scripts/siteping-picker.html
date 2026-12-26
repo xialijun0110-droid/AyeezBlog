@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SitePing · 选择项目目录</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --paper: #fff; --ink: #1b1f25; --soft: #626978; --line: #e2e5ea;
+      --hover: #f2f5fa; --focus: #275ddd; --danger: #b42e26;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #1c1e22; --ink: #f3f5f8; --soft: #b4bbc8; --line: #383c45;
+        --hover: #292e39; --focus: #91b2ff; --danger: #ffaaa5;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 19px; min-height: 100dvh; display: grid; gap: 12px;
+      grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto minmax(96px,1fr) auto;
+      height: 100dvh; color: var(--ink); background: var(--paper);
+      font: 14px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    }
+    h1, p { margin: 0; overflow-wrap: anywhere; }
+    h1 { font-weight: 600; font-size: 17px; }
+    #picker-prompt, #picker-status { color: var(--soft); font-size: 13px; margin-top: 5px; }
+    form, .actions { display: flex; align-items: center; gap: 8px; }
+    button, input {
+      min-height: 36px; padding: 6px 11px; color: inherit; background: transparent;
+      font: inherit; border-radius: 8px; border: 1px solid var(--line);
+    }
+    input { flex: 1; min-width: 0; }
+    button { cursor: pointer; white-space: nowrap; }
+    button:disabled { opacity: .48; cursor: not-allowed; }
+    button:enabled:hover { background: var(--hover); }
+    :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+    #picker-folders { overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 10px; padding: 4px; }
+    #picker-folders button {
+      display: flex; align-items: center; width: 100%; min-height: 39px; text-align: left;
+      border: 0; gap: 11px; white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    #picker-folders button::before {
+      content: ""; width: 18px; height: 15px; flex: none; background: var(--focus); opacity: .8;
+      border-radius: 2px; clip-path: polygon(0 0,40% 0,55% 19%,100% 19%,100% 100%,0 100%);
+    }
+    #picker-folders button::after {
+      content: ""; width: 6px; height: 6px; flex: none; margin-left: auto;
+      border: solid var(--soft); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg);
+    }
+    #picker-folders p { color: var(--soft); padding: 22px 6px; text-align: center; }
+    #picker-current { font: 13px/1.5 "SFMono-Regular", Consolas, monospace; white-space: pre-wrap; }
+    #picker-error { color: var(--danger); font-size: 13px; }
+    .actions { justify-content: flex-end; margin-top: 12px; }
+    #picker-choose { background: #275ddd; color: white; border-color: transparent; font-weight: 550; }
+    #picker-choose:enabled:hover { background: #174bc9; }
+    @media (pointer: coarse) {
+      button, input, #picker-folders button { min-height: 44px; }
+      input { font-size: 16px; }
+    }
+    @media (max-width: 400px), (max-height: 430px) {
+      body { padding: 12px; gap: 8px; }
+      button, input { padding-inline: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>选择项目目录</h1>
+    <p id="picker-prompt"></p>
+  </header>
+  <form id="picker-form">
+    <button type="button" id="picker-up" disabled>上级</button>
+    <input id="picker-path" aria-label="项目目录路径" placeholder="粘贴路径或输入 ~/…" autocomplete="off"
+      spellcheck="false" autocapitalize="off" enterkeyhint="go" disabled>
+    <button id="picker-go" disabled>前往</button>
+  </form>
+  <div id="picker-folders" role="group" aria-label="子目录"></div>
+  <footer>
+    <p id="picker-current" aria-label="当前目录" dir="ltr"></p>
+    <p id="picker-status" role="status"></p>
+    <p id="picker-error" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="picker-cancel">取消</button>
+      <button type="button" id="picker-choose" aria-describedby="picker-current picker-prompt" disabled>选择此目录</button>
+    </div>
+  </footer>
+  <script nonce="__NONCE__">
+    const el = id => document.getElementById('picker-' + id)
+    const path = el('path'), folders = el('folders'), choose = el('choose'), cancel = el('cancel')
+    const notify = state => parent.postMessage('siteping-picker-' + state, document.referrer)
+    let current = '', allowed = false, atHome = true, busy = '', cancelling = false
+
+    function refresh() {
+      const changed = path.value !== current
+      path.disabled = el('go').disabled = !!busy
+      el('up').disabled = !!busy || atHome
+      folders.inert = !!busy
+      cancel.disabled = cancelling || (!!busy && busy !== 'list')
+      choose.disabled = !!busy || changed || !allowed
+      el('status').textContent = busy === 'list' ? '正在读取目录…'
+        : busy === 'choose' ? '正在确认目录…'
+        : busy || el('error').textContent ? ''
+        : changed ? '路径已编辑，请先按回车或点「前往」。'
+        : !allowed ? '请进入一个可用的项目目录。' : ''
+    }
+
+    function show(result) {
+      current = path.value = result.path
+      allowed = result.canChoose === true
+      atHome = !allowed
+      el('prompt').textContent = result.prompt
+      el('current').textContent = current
+      folders.replaceChildren()
+      for (const name of result.folders) {
+        const item = document.createElement('button')
+        // 列表只占一个 Tab 停靠点，方向键在目录之间移动。
+        item.tabIndex = folders.childElementCount ? -1 : 0
+        item.textContent = name
+        item.onclick = () => request('list', (current === '/' ? '' : current) + '/' + name)
+        folders.append(item)
+      }
+      if (!result.folders.length) {
+        const empty = document.createElement('p')
+        empty.textContent = '没有子目录'
+        folders.append(empty)
+      }
+      folders.scrollTop = 0
+    }
+
+    async function request(action, destination = '') {
+      if (busy) {
+        // 连接器串行处理请求，读目录过程中按 Esc，等读取结束再取消。
+        if (action === 'cancel' && busy === 'list') cancelling = cancel.disabled = true
+        return
+      }
+      if (action === 'choose' && (!allowed || current !== path.value)) return
+      busy = action
+      el('error').textContent = ''
+      refresh()
+      try {
+        // 确认只使用服务端最近列出的目录，父页面不会收到路径或文件夹列表。
+        const response = await fetch(location.pathname, {
+          method: 'POST', credentials: 'omit', redirect: 'error', referrerPolicy: 'origin',
+          headers: { 'Content-Type': 'application/json', 'X-SitePing-Picker': '__NONCE__' },
+          body: JSON.stringify(action === 'list' ? { action, path: destination } : { action }),
+        })
+        const data = await response.json()
+        if (!response.ok) {
+          el('error').textContent = data.error || '无法完成操作，请重试。'
+        } else if (action === 'list') {
+          show(data)
+        } else if (data.done === true) {
+          notify(action === 'cancel' ? 'cancel' : 'done')
+          return
+        } else {
+          el('error').textContent = '未能确认选择结果，请重试。'
+        }
+      } catch {
+        el('error').textContent = '本机连接已中断，请关闭后重试。'
+      }
+      if (el('error').textContent) allowed = false
+      busy = ''
+      if (cancelling) {
+        cancelling = false
+        return request('cancel')
+      }
+      refresh()
+      if (!matchMedia('(pointer: coarse)').matches) path.focus()
+    }
+
+    path.oninput = refresh
+    el('form').onsubmit = event => {
+      event.preventDefault()
+      request('list', path.value)
+    }
+    el('up').onclick = () => request('list', current.slice(0, current.lastIndexOf('/')) || '/')
+    choose.onclick = () => request('choose')
+    cancel.onclick = () => request('cancel')
+    document.addEventListener('keydown', event => {
+      if (event.isComposing) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        cancel.click()
+      }
+      if (!busy && ['ArrowDown', 'ArrowUp'].includes(event.key) && event.target.parentElement === folders) {
+        event.preventDefault()
+        const next = event.key === 'ArrowDown' ? event.target.nextElementSibling : event.target.previousElementSibling
+        if (next) {
+          event.target.tabIndex = -1
+          next.tabIndex = 0
+          next.focus()
+        }
+      }
+    })
+    notify('ready')
+    request('list')
+  </script>
+</body>
+</html>

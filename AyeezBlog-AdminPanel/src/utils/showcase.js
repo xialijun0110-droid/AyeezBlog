@@ -24,8 +24,12 @@ export function isPublicLink(value) {
   }
 }
 
+export function isLocalImage(value) {
+  return /^\/api\/media\/images\/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value)
+}
+
 export function isCover(value) {
-  return /^\/api\/media\/images\/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value) || isPublicLink(value)
+  return isLocalImage(value) || isPublicLink(value)
 }
 
 export function validateShowcase(form) {
@@ -37,6 +41,12 @@ export function validateShowcase(form) {
     if (!item.label.trim() || !item.topic?.trim()) return ['filters', '请补全第 ' + (i+1) + ' 项的名称和主题']
     if (seen.has(item.label.trim())) return ['filters', '筛选名称重复，请修改第 ' + (i+1) + ' 项']
     seen.add(item.label.trim())
+  }
+  if (form.lifeBanner) {
+    const { title, description, image } = form.lifeBanner
+    if (!title?.trim() || title.trim().length > 24) return ['life', '请填写 1 至 24 字的横幅标题']
+    if (description?.trim().length > 80) return ['life', '横幅说明最多 80 字']
+    if (image && !isLocalImage(image)) return ['life', '请从文件中心选择公开图片']
   }
   if (!form.projectHeading.trim()) return ['cards', '请填写项目分组标题']
   for (const [i, item] of form.cards.entries()) {

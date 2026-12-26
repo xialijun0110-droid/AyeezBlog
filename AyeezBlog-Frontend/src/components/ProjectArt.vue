@@ -5,15 +5,20 @@ import ResumeProjectCover from './ResumeProjectCover.vue'
 import ToolProjectCover from '@/tools/ToolProjectCover.vue'
 import paper from '@/assets/imgs/project-paper.webp'
 
-const props = defineProps({ cover: String, kind: String, topics: Array, covers: Array, icon: String })
+const props = defineProps({ cover: String, kind: String, topics: Array, covers: Array, icon: String, staticTool: Boolean })
 const failedCover = ref(false)
 watch(() => props.cover, () => { failedCover.value = false })
 const art = ref(null)
-const playing = ref(false)
 let observer
 onMounted(() => {
-  if (!window.IntersectionObserver) { playing.value = true; return }
-  observer = new IntersectionObserver(([entry]) => { playing.value = entry.isIntersecting })
+  // 静态工具封面只在悬停和键盘聚焦时播放，滚出视口无需重算整张 SVG 的样式。
+  if (props.staticTool || !window.IntersectionObserver) {
+    art.value.setAttribute('data-playing', '')
+    return
+  }
+  observer = new IntersectionObserver(entries => {
+    art.value?.toggleAttribute('data-playing', entries.at(-1).isIntersecting)
+  })
   observer.observe(art.value)
 })
 onBeforeUnmount(() => observer?.disconnect())
@@ -27,9 +32,9 @@ const threads = computed(() => Array.from({ length: 42 }, (_, i) => {
 </script>
 
 <template>
-  <div ref="art" aria-hidden="true" class="art" :class="[cover && !failedCover ? 'custom' : kind, { playing }]">
+  <div ref="art" aria-hidden="true" class="art" :class="cover && !failedCover ? 'custom' : kind">
     <PostCover v-if="cover && !failedCover" class="custom-cover" :src="cover" @error="failedCover = true" />
-    <ToolProjectCover v-else-if="kind === 'ai-skills' || kind === 'fault-lab'" :kind="kind" />
+    <ToolProjectCover v-else-if="kind === 'ai-skills' || kind === 'fault-lab' || kind === 'siteping'" :kind="kind" />
     <img v-else-if="kind === 'notebook'" class="notebook-image" src="@/assets/imgs/notebook.webp" alt="" loading="lazy">
     <ResumeProjectCover v-else-if="!kind && icon === 'resume'" />
     <template v-else-if="kind === 'paper'">
@@ -67,19 +72,18 @@ const threads = computed(() => Array.from({ length: 42 }, (_, i) => {
 .compact .art { height:clamp(126px,12vw,162px); overflow:hidden; }
 .compact .paper img { width:min(62%,230px); }
 .custom-cover { position: absolute; width: 100%; height: 100%; object-fit: cover; animation: drift 14s ease-in-out alternate infinite; transition: scale .5s; }
-a:is(:hover,:focus-visible) .custom-cover { scale: 1.04; }
-.art:not(.playing) * { animation-play-state: paused !important; }
+.art:not([data-playing]) * { animation-play-state: paused !important; }
 .art > svg { width: 92%; height: 92%; position: absolute; }
+.paper { container-type:size; }
 .paper img {
   position: absolute; width: min(65%, 420px); top: calc(8% + 12% * var(--layer));
   transform: rotate(calc(12deg - 5deg * var(--layer))) scaleY(.86);
   filter: brightness(calc(1 - .18 * var(--layer))) drop-shadow(0 12px 9px #0005);
-  transition: top .5s ease, filter .2s ease;
+  transition: transform .5s ease, filter .2s ease;
   animation: float 6s ease-in-out infinite;
   animation-delay: calc(-.85s * var(--layer));
 }
 html.dark .paper img { filter: brightness(calc(1 - .31 * var(--layer))) drop-shadow(0 14px 9px #000b); }
-a:is(:hover,:focus-visible) .paper img { top: calc(4% + 16% * var(--layer)); }
 .nodes { background: radial-gradient(circle, var(--hair) .75px, transparent 1px) center / 15px 15px; mask-image: linear-gradient(transparent, black 20% 80%, transparent); }
 .nodes rect { fill: var(--panel); stroke: var(--hair); }
 .pulse { stroke-dasharray: 5 110; animation: flow 3.8s linear infinite; }
@@ -95,7 +99,16 @@ a:is(:hover,:focus-visible) .paper img { top: calc(4% + 16% * var(--layer)); }
   animation: drift 10s ease-in-out alternate infinite; animation-delay: calc(var(--pos) * 2s - 5s);
 }
 a:is(:hover,:focus-visible) .film img { filter: grayscale(0); }
-a:is(:hover,:focus-visible) .film div { transform: rotateY(0) scaleY(1.12); }
+@media (prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine) {
+  html:not([data-motion=off],[data-motion=reduced]) a:is(:hover,:focus-visible) {
+    & .custom-cover { scale:1.04; }
+    /* 保持纸张展开距离，位移不参与布局，也不覆盖独立的上下浮动。 */
+    & .paper img {
+      transform: translateY(calc((var(--layer) - 1) * 4cqh)) rotate(calc(12deg - 5deg * var(--layer))) scaleY(.86);
+    }
+    & .film div { transform: rotateY(0) scaleY(1.12); }
+  }
+}
 .fallback { height: 58%; position: absolute; animation: float 5s ease-in-out infinite; }
 @keyframes float { 50% { translate: 0 -7px; } }
 @keyframes flow { to { stroke-dashoffset: -115; } }

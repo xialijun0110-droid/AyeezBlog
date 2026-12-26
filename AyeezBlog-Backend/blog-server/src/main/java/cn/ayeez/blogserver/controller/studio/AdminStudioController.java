@@ -73,8 +73,7 @@ public class AdminStudioController {
 
     @PutMapping("/showcase")
     public Result<?> saveShowcase(@RequestBody Showcase value) {
-        settings.save(Showcase.KEY, value);
-        return Result.success(value);
+        return Result.success(settings.saveShowcase(value));
     }
 
     @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)

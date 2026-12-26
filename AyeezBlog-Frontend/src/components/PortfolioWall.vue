@@ -56,8 +56,8 @@ function motionChanged(event) {
 }
 onMounted(() => {
   loadNotes()
-  observer = new IntersectionObserver(([entry]) => {
-    hidden.value = !entry.isIntersecting
+  observer = new IntersectionObserver(entries => {
+    hidden.value = !entries.at(-1).isIntersecting
   })
   observer.observe(wall.value)
   reduced.addEventListener('change', motionChanged)

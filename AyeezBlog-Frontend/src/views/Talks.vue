@@ -383,13 +383,6 @@ h2 { margin: 0; font-size: 19px; font-weight: 600; }
   cursor: pointer;
 }
 
-@media (min-width: 981px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  html:not([data-motion="off"], [data-motion="reduced"]) .talk-card {
-    transition: transform .18s var(--motion-out);
-    &:hover { transform: translateY(-1px); }
-  }
-}
-
 .moment {
   display: flex;
   gap: 12px;

@@ -150,15 +150,22 @@ const sparkline = computed(() => {
 .tile h2 { font-size:16px; font-weight:500; }
 .tile strong { font-size:32px; font-weight:500; line-height:1.2; font-variant-numeric:tabular-nums; }
 .tile svg, .heat { margin-top:auto; height:60px; width:100%; }
-polyline { fill:none; stroke:var(--mint); stroke-width:1.6; stroke-dasharray:1; animation: trace 1.2s ease-out; }
-.tile:hover polyline { animation-name: retrace; }
+polyline { fill:none; stroke:var(--mint); stroke-width:1.6; }
 @keyframes trace { from { stroke-dashoffset:1; } }
-@keyframes retrace { from { stroke-dashoffset:1; } }
 .heat { display:grid; grid-template-rows:repeat(7,1fr); grid-auto-flow:column; gap:3px; }
-.heat i { border-radius:1px; background:var(--track); transition:filter .4s, transform .4s; }
-.heat i:hover { transform:scale(1.5); filter:brightness(1.5); transition:none; }
+.heat i { border-radius:1px; background:var(--track); }
 .bar { display:flex; height:18px; border-radius:4px; background:var(--track); overflow:hidden; margin:auto 0 8px; }
-.bar span { transform-origin:left; animation:expand .85s ease-out; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=off],[data-motion=reduced]) {
+    & polyline { stroke-dasharray:1; animation:trace 1.2s ease-out; transition:stroke-width .18s; }
+    & .bar span { transform-origin:left; animation:expand .85s ease-out; }
+    @media (hover:hover) and (pointer:fine) {
+      & .tile:hover polyline { stroke-width:2.1; }
+      & .heat i { transition:filter .16s, transform .16s; }
+      & .heat i:hover { transform:scale(1.5); filter:brightness(1.5); }
+    }
+  }
+}
 @keyframes expand { from { transform:scaleX(0); } }
 .legend { flex-wrap:wrap; font-size:13px; gap:6px 18px; margin-bottom:10px; }
 .legend span { display:flex; align-items:center; gap:7px; min-width:0; }

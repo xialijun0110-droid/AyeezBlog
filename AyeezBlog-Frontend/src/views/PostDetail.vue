@@ -229,7 +229,7 @@ import { markRaw } from 'vue';
 import DOMPurify from 'dompurify';
 import fm from 'front-matter';
 import 'highlight.js/styles/github-dark.css';
-import { SmoothScroll, getLenis, initSmoothScroll, destroySmoothScroll, scrollOptions, scrollPageTo } from '@/plugins/smoothScroll';
+import { SmoothScroll, getLenis, prepareSmoothScroll, destroySmoothScroll, scrollOptions, scrollPageTo } from '@/plugins/smoothScroll';
 import { motionEnabled } from '@/utils/motion';
 import { updatePageSeo, extractPlainTextExcerpt, buildCanonicalUrl } from '@/utils/seo';
 import { ensureAdsenseLoaded } from '@/utils/adsense';
@@ -713,7 +713,7 @@ export default {
       this.$nextTick(() => this.$refs.enterReader?.focus({ preventScroll: true }));
       // 移动端：恢复全站 Lenis
       if (this.__destroyedSmoothScrollByReader) {
-        initSmoothScroll();
+        prepareSmoothScroll();
         this.__destroyedSmoothScrollByReader = false;
       }
 
@@ -967,7 +967,7 @@ export default {
 
       // 兜底：如果在阅读模式中离开页面，尽量恢复全站 Lenis
       if (this.__destroyedSmoothScrollByReader) {
-        initSmoothScroll();
+        prepareSmoothScroll();
         this.__destroyedSmoothScrollByReader = false;
       }
 

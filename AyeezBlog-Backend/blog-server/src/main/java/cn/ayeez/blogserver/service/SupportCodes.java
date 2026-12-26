@@ -69,7 +69,7 @@ public class SupportCodes {
         } catch (DuplicateKeyException e) {
             throw new IllegalArgumentException("收款码已更新，请刷新后重新编辑");
         }
-        if (showcase != null) settings.save(Showcase.KEY, showcase);
+        if (showcase != null) settings.saveShowcase(showcase);
         return value;
     }
 
