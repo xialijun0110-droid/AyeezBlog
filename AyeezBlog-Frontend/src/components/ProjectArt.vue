@@ -4,6 +4,7 @@ import PostCover from './PostCover.vue'
 import ResumeProjectCover from './ResumeProjectCover.vue'
 import ToolProjectCover from '@/tools/ToolProjectCover.vue'
 import paper from '@/assets/imgs/project-paper.webp'
+import { motionEnabled } from '@/utils/motion'
 
 const props = defineProps({ cover: String, kind: String, topics: Array, covers: Array, icon: String, staticTool: Boolean })
 const failedCover = ref(false)
@@ -11,9 +12,17 @@ watch(() => props.cover, () => { failedCover.value = false })
 const art = ref(null)
 let observer
 onMounted(() => {
-  // 静态工具封面只在悬停和键盘聚焦时播放，滚出视口无需重算整张 SVG 的样式。
+  // 桌面工具只响应悬停和键盘聚焦。触屏没有悬停，封面进入视口时演示一次，不接管点击。
   if (props.staticTool || !window.IntersectionObserver) {
     art.value.setAttribute('data-playing', '')
+    if (window.IntersectionObserver && !props.cover && matchMedia('(hover: none)').matches && motionEnabled()) {
+      observer = new IntersectionObserver(entries => {
+        if (entries.at(-1).intersectionRatio < .55) return
+        observer.disconnect()
+        if (motionEnabled()) art.value?.setAttribute('data-preview', '')
+      }, { threshold: .55 })
+      observer.observe(art.value)
+    }
     return
   }
   observer = new IntersectionObserver(entries => {

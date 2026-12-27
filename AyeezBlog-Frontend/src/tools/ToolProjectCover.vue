@@ -14,8 +14,8 @@ const clip = name => `url(#${id}-${name})`
   <SitePingCover v-if="kind === 'siteping'" :detail="detail" />
   <div v-else class="tool-poster" :class="[kind, { expanded: detail }]" aria-hidden="true" data-no-trail>
     <div v-if="detail || kind === 'fault-lab'" class="slogan">
-      {{ kind === 'ai-skills' ? '整理技能，' : '找出问题，' }}<br>
-      <span>{{ kind === 'ai-skills' ? '随时复用。' : '亲手修好。' }}<svg viewBox="0 0 240 17">
+      {{ kind === 'ai-skills' ? $t('整理技能，') : $t('找出问题，') }}<br>
+      <span>{{ kind === 'ai-skills' ? $t('随时复用。') : $t('亲手修好。') }}<svg viewBox="0 0 240 17">
         <path fill="currentColor" d="M3 12Q80 -3 229 3C237 4 242 7 235 8Q103 6 8 16Q-3 17 3 12Z" />
       </svg></span>
     </div>
@@ -45,16 +45,16 @@ const clip = name => `url(#${id}-${name})`
           </g>
           <g class="sheet code">
             <path d="M364 364L323 100Q319 68 351 67L391 65Q394 32 416 31L493 28Q514 27 522 59L561 57Q594 56 589 92Q571 203 521 367Z" />
-            <path d="M417 143L369 175L416 217M481 116L441 238M505 142L548 175L497 217" fill="none" stroke-width="19" stroke-linecap="round" />
+            <path class="brackets" pathLength="1" d="M417 143L369 175L416 217M481 116L441 238M505 142L548 175L497 217" fill="none" stroke-width="19" stroke-linecap="round" />
           </g>
         </g>
-        <use :href="source" :clip-path="clip('drawer')" />
+        <use class="drawer" :href="source" :clip-path="clip('drawer')" />
         <use class="spark" :href="source" :clip-path="clip('spark')" />
       </template>
       <template v-else>
         <defs>
           <clipPath :id="id + '-monitor'">
-            <path d="M0 0H625L637 125L674 183Q573 178 514 257L488 349Q491 476 652 491L696 480V640H0Z" />
+            <path d="M0 0H625L637 125L674 183Q573 178 514 257L488 349Q491 476 652 491L696 480V640H0V428H158L190 248V120H0Z" />
           </clipPath>
           <clipPath :id="id + '-lens'">
             <path d="M494 349C490 260 551 183 642 180C732 175 798 256 798 346L897 599L828 639L697 481Q590 534 522 440Q494 402 494 349Z" />
@@ -62,6 +62,9 @@ const clip = name => `url(#${id}-${name})`
           </clipPath>
           <clipPath :id="id + '-bolt'"><path d="M630 0H847V180H684L634 103Z" /></clipPath>
         </defs>
+        <!-- 扳手柄伸到显示器后面，转动时保持外壳边缘不动。 -->
+        <path class="wrench" fill="#fff0d1" stroke="#241b15" stroke-width="12" stroke-linejoin="round"
+          d="M190 429L101 308Q48 304 41 255Q37 225 66 199L91 244L133 227L108 167Q152 164 172 201Q193 240 155 278L226 417Z" />
         <use :href="source" :clip-path="clip('monitor')" />
         <!-- 补全镜片后被遮住的屏幕，波形在镜片下方通过。 -->
         <path fill="#ffb900" stroke="#241b15" stroke-width="7" d="M606 141Q673 136 678 211L693 488L535 495" />
@@ -97,6 +100,8 @@ span { position:relative; }
   position:relative;
   left:clamp(0px, 60px - 15.5cqw, 5cqw);
 }
+.slogan:lang(en) { font-size:min(5.45cqw,16cqh); white-space:nowrap; }
+.expanded .slogan:lang(en) { font-size:min(4.1cqw,14cqh); }
 .scan { opacity:0; }
 @media screen and (prefers-reduced-motion:no-preference) {
   html:not([data-motion="off"],[data-motion="reduced"]) :is(.works-grid, .tool-poster.expanded) .illustration {
@@ -127,11 +132,7 @@ span { position:relative; }
       transform:scaleY(calc(1 + var(--open) * .15));
       transition:transform .35s var(--motion-pop);
     }
-    & .scan {
-      opacity:var(--open);
-      transition:opacity .22s;
-      animation:sweep 1.16s ease-in-out infinite paused;
-    }
+    & .wrench { transform-origin:175px 375px; }
   }
   html:not([data-motion="off"],[data-motion="reduced"]) :is(.works-grid .tile, .tool-poster.expanded):active .illustration {
     scale:.97;
@@ -139,24 +140,44 @@ span { position:relative; }
   }
   .gallery:has(:focus-visible) .expanded .illustration { --poster-active:1; }
   @media (hover:hover) and (pointer:fine) {
-    html:not([data-motion="off"],[data-motion="reduced"]) :is(
-      .works-grid .tile:is(:hover,:has(:focus-visible)) .art[data-playing],
-      .tool-poster.expanded:hover
-    ) .illustration {
-      --poster-active:1;
-      & .signal { animation:beat 1.16s ease-in-out infinite; }
-      & .scan { animation-play-state:running; }
-      & .spark { animation:twinkle .5s .08s ease-out; }
-      & .bolt { animation:twinkle .36s ease-out; }
-    }
+    .tool-poster.expanded:hover .illustration { --poster-active:1; }
   }
+  html:not([data-motion="off"],[data-motion="reduced"]) .works-grid .art[data-preview] .sheet {
+    animation:lift .74s var(--motion-out);
+    &.right { animation-delay:.05s; }
+    &.code { animation-delay:.1s; }
+  }
+  html:not([data-motion="off"],[data-motion="reduced"]) :is(
+    .works-grid .tile:is(:hover,:has(:focus-visible)) .art[data-playing],
+    .works-grid .art[data-preview], .tool-poster.expanded:hover, .gallery:has(:focus-visible) .expanded
+  ) .illustration {
+    & .drawer { animation:pull .64s var(--motion-out); }
+    & .brackets { stroke-dasharray:1; animation:draw .48s .1s ease-out backwards; }
+    & .spark { animation:twinkle .5s .08s ease-out; }
+    & .signal { animation:beat .86s ease-in-out 2; }
+    & .scan { animation:sweep .86s ease-in-out 2; }
+    & .wrench { animation:repair .86s var(--motion-out); }
+    & .bolt { animation:twinkle .36s ease-out; }
+  }
+}
+@keyframes lift { 45% { translate:0 -34px; } }
+@keyframes pull { 40% { translate:0 15px; } }
+@keyframes draw { from { stroke-dashoffset:1; } }
+@keyframes repair {
+  30% { transform:rotate(-12deg); }
+  55% { transform:rotate(3deg); }
+  75% { transform:rotate(-6deg); }
 }
 @keyframes beat {
   28% { scale:1 .85; }
   48% { scale:1 1.08; }
   65% { scale:1 .96; }
 }
-@keyframes sweep { from { stroke-dashoffset:.2; } to { stroke-dashoffset:-1; } }
+@keyframes sweep {
+  from { stroke-dashoffset:.2; }
+  25%,75% { opacity:1; }
+  to { stroke-dashoffset:-1; }
+}
 @keyframes twinkle {
   45% { transform:translateY(-10px); filter:brightness(1.4) drop-shadow(0 0 12px #fff4ad); }
 }

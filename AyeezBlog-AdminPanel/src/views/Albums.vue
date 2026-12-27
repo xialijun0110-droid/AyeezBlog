@@ -1,7 +1,7 @@
 <template>
   <div class="albums-manage-page page-card">
     <p>「文章封面」自动汇集公开文章封面。前往 <router-link to="/article">文章管理</router-link> 更换图片，或在 <router-link to="/showcase?tab=reading">前台内容</router-link> 调整显示。</p>
-    <el-tabs v-model="activeTab">
+    <el-tabs v-model="activeTab" v-fade-on-change:tabs="activeTab">
       <el-tab-pane label="相册管理" name="album">
         <div class="page-toolbar">
           <el-button type="primary" :loading="loadingAlbums" @click="loadAlbums">刷新</el-button>
@@ -134,7 +134,7 @@
 import { ElImage, ElInputNumber, ElOption, ElSelect, ElTabPane, ElTable, ElTableColumn, ElTabs } from 'element-plus'
 import MediaUpload from '@/components/MediaUpload.vue'
 import { mediaCardUrl } from '@/utils/mediaCardUrl'
-import { readPageState, savePageState } from '@/utils/navigation'
+import { readPageState, savePageState, vFadeOnChange } from '@/utils/navigation'
 import {
   addAlbum,
   addAlbumPhoto,
@@ -148,6 +148,7 @@ import {
 } from '@/api'
 
 export default {
+  directives: { fadeOnChange: vFadeOnChange },
   components: { ElImage, ElInputNumber, ElOption, ElSelect, ElTabPane, ElTable, ElTableColumn, ElTabs, MediaUpload },
   data() {
     const saved = readPageState()
@@ -411,10 +412,6 @@ export default {
 </script>
 
 <style scoped>
-.albums-manage-page {
-  padding: 16px;
-}
-
 .toolbar-select {
   width: 240px;
 }

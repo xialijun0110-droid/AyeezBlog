@@ -17,10 +17,18 @@
   letter-spacing: 0.09em;
 }
 .portfolio .xa-logos {
-  display: grid;
-  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   border-top: 1px solid var(--thin);
   position: relative;
+  container-type: inline-size;
+}
+.portfolio .xa-static {
+  padding: 20px 16px;
+}
+@container (max-width: 319px) {
+  .portfolio .xa-static { padding-inline: 6px; }
+}
+.portfolio .xa-static .skills {
+  justify-content: center;
 }
 .portfolio .xa-hint {
   position: absolute;
@@ -34,32 +42,6 @@
   margin: 4px 0 0 19px;
   width: 33px;
   display: block;
-}
-.portfolio .xa-cell {
-  height: 68px;
-  position: relative;
-  overflow: hidden;
-}
-.portfolio .xa-cell + .xa-cell {
-  border-left: 1px dashed var(--rule);
-}
-.portfolio .xa-logo {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: clamp(15px, 2.32cqw, 21px);
-  letter-spacing: -0.05em;
-  color: var(--ink);
-  font-weight: 650;
-  opacity: 0.85;
-}
-.portfolio .xa-logo svg {
-  width: 1.32em;
-  height: 1.32em;
-  flex: none;
 }
 .portfolio .xa-hatch {
   height: 15px;
@@ -75,32 +57,28 @@
 .portfolio .xa-comments-title {
   position: relative;
 }
-.portfolio .xa-comments-title button {
-  width: 32px;
-  height: 30px;
-  position: absolute;
-  right: 6px;
-  top: 4px;
-  border-radius: 8px;
-  color: var(--quiet);
-}
-.portfolio .xa-comments-title button:hover {
-  background: var(--paper);
-  color: var(--ink);
-}
-.portfolio .xa-comments-title svg {
-  height: 15px;
-  width: 15px;
-}
 .portfolio .xa-comments {
   border-top: 1px solid var(--thin);
   padding: 8px;
 }
 .portfolio .xa-feature {
+  --feature-gap: 8px;
+  overflow: clip;
+  margin: 0 0 8px;
+}
+.portfolio .xa-feature-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  gap: var(--feature-gap);
+}
+.portfolio .xa-feature-track.scrolling {
+  animation: guestbook-feature-scroll 64s linear infinite;
+}
+.portfolio .xa-feature-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin: 0 0 8px;
+  gap: var(--feature-gap);
 }
 .portfolio .xa-comment {
   padding: 13px 15px 12px;
@@ -193,26 +171,14 @@
   }
 }
 @container (max-width:615px) {
-  .portfolio .xa-logos {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .portfolio .xa-feature-track.scrolling {
+    animation-duration: 30s;
   }
-  .portfolio .xa-cell:only-of-type {
-    grid-column: 1/-1;
-  }
-  .portfolio .xa-logo {
-    font-size: 17px;
-  }
-  .portfolio .xa-cell {
-    height: 50px;
-  }
-  .portfolio .xa-cell:nth-child(3) {
-    border-left: 0;
-  }
-  .portfolio .xa-cell:nth-child(n + 3) {
-    border-top: 1px dashed var(--rule);
-  }
-  .portfolio .xa-feature {
+  .portfolio .xa-feature-pair {
     grid-template-columns: 1fr;
+  }
+  .portfolio .xa-feature-pair:nth-child(2) .xa-comment:last-child {
+    order: -1;
   }
   .portfolio .xa-comment {
     padding: 12px 13px;
@@ -229,14 +195,10 @@
 .portfolio a {
   text-decoration: none;
 }
-.portfolio .xa-logo span,
 .portfolio .xa-person span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.portfolio .xa-logo {
-  padding: 0 8px;
 }
 .portfolio .xa-wall button {
   background: transparent;
@@ -254,13 +216,6 @@
 .portfolio .xa-wall > p button {
   display: inline;
   text-decoration: underline;
-}
-.portfolio .xa-comments-title small {
-  margin-left: 9px;
-  padding: 1px 5px;
-  border: 1px solid var(--rule);
-  border-radius: 5px;
-  letter-spacing: 0;
 }
 .portfolio .xa-quote {
   overflow: hidden;
@@ -284,40 +239,47 @@
   animation-direction: reverse;
   animation-delay: -4.8s;
 }
-.portfolio .paused .xa-belt {
+.portfolio .paused :is(.xa-feature-track, .xa-belt) {
   animation-play-state: paused;
 }
+/* 减弱动效时每行独立横向浏览，保留页面纵向滚动和原生键盘操作。 */
+.portfolio .xa-manual .xa-lane {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  mask-image: none;
+  outline-offset: -3px;
+}
+.portfolio .xa-manual .xa-belt {
+  width: 100%;
+  animation: none;
+  will-change: auto;
+}
+.portfolio .xa-manual .xa-comment {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
+.portfolio .xa-manual .xa-comment:last-child {
+  border-right: 0;
+}
 @media (hover: hover) {
+  .portfolio .xa-feature:is(:hover, :focus-within) .xa-feature-track,
   .portfolio .xa-lane:is(:hover, :focus-within) .xa-belt {
     animation-play-state: paused;
   }
+}
+/* 向右移动两组，位移包含组间距，循环首尾刚好重合。 */
+@keyframes guestbook-feature-scroll {
+  from { transform: translateX(calc(-200% - 2 * var(--feature-gap))); }
+  to { transform: translateX(0); }
 }
 @keyframes guestbook-scroll {
   to {
     transform: translateX(-50%);
   }
 }
-.portfolio .rotate-enter-active,
-.portfolio .rotate-leave-active {
-  transition: opacity .26s var(--delay), transform .32s var(--motion-out) var(--delay);
-}
-.portfolio .rotate-enter-from,
-.portfolio .rotate-leave-to {
-  opacity: 0;
-  transform: translateY(35%);
-}
-.portfolio .rotate-leave-to {
-  transform: translateY(-35%);
-}
 @container (max-width:615px) {
   .portfolio .xa-belt {
     --size: 232px;
     --duration: 7.73333s;
-  }
-  .portfolio .xa-comments-title button {
-    width: 44px;
-    height: 40px;
-    right: 0;
-    top: 0;
   }
 }

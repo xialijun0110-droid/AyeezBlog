@@ -1,7 +1,8 @@
 <script setup>
+import { t } from '@/i18n/index.js'
 import AccountMenu from '../center/AccountMenu.vue'
 import { loadAuthOptions, member } from '../center/member'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { preloadPage } from '../router'
 import { site, sectionEnabled } from '../studio'
@@ -12,14 +13,17 @@ import ResumeNav from '../resume/ResumeNav.vue'
 import GlassNav from './GlassNav.vue'
 import resumeLogo from '@/assets/imgs/resume-logo.png'
 import Icon from './ReadingIcon.vue'
+import LanguageSwitch from './LanguageSwitch.vue'
 import ThemeSwitch from './ThemeSwitch.vue'
 import ImageTrail from './ImageTrail.vue'
 
 const labels = {
+  home: '首页',
   explore: '搜索与问答',
   projects: '作品',
   journey: '经历',
-  'open-source': '开源',
+  'open-source': '我的开源',
+  picks: '开源推荐',
   'support-me': '支持作者',
   resume: '简历制作',
   about: '关于我',
@@ -32,8 +36,18 @@ const labels = {
 }
 // 经历和简历制作只在小屏提供快捷入口，桌面端也不将它们放入「更多」。
 const compact = useCompactNav()
-const primaryKeys = ['journey', 'projects', 'archive', 'talks', 'resume', 'about']
-const primary = computed(() => primaryKeys.filter(key => {
+// 手机快捷入口和桌面导航使用短标签，页面标题保留完整名称。
+const shortLabels = {
+  home: 'Home', journey: 'Journey', projects: 'Projects', archive: 'Tech',
+  picks: 'Picks', talks: 'Life', resume: 'Résumé', about: 'About',
+}
+const navLabel = key => t(labels[key], shortLabels[key])
+// 两个开源入口共用开关。小屏将它们排在一起，桌面仍从「更多」进入个人仓库。
+const primaryKeys = computed(() => [
+  'journey', 'projects', 'archive', 'picks', ...(compact.value ? ['open-source'] : []), 'talks', 'resume', 'about',
+])
+const primary = computed(() => primaryKeys.value.filter(key => {
+  if (key === 'picks') return site.menu.includes('open-source')
   if (key === 'journey') return compact.value && site.menu.includes('about')
   if (key === 'resume' && !compact.value) return false
   return site.menu.includes(key)
@@ -41,7 +55,7 @@ const primary = computed(() => primaryKeys.filter(key => {
 const more = computed(() => site.menu.filter(key => {
   // 未开启生活时，保留相册原有的独立入口。
   if (key === 'albums' && site.menu.includes('talks')) return false
-  return key !== 'explore' && !primaryKeys.includes(key) && labels[key]
+  return key !== 'explore' && !primaryKeys.value.includes(key) && labels[key]
 }))
 const menu = ref(null)
 const identityEnabled = ref(false)
@@ -75,11 +89,29 @@ const router = useRouter()
 
 // 博客菜单先展示产品介绍，原 /resume 仍是「关于我」里的站长个人简历。
 function primaryTarget(key) {
+  if (key === 'home') return '/'
+  if (key === 'picks') return { name: 'OpenSourcePicks' }
   return key === 'resume' ? { name: 'ResumeIntro' } : '/' + key
 }
+
+// 懒加载期间移出导航，仍停在刚点击的栏目。旧导航结束时不能清掉后一次点击。
+const pendingTab = shallowRef(null)
+async function switchTab(event, navigate) {
+  const task = navigate(event)
+  if (!event.defaultPrevented) return // 新标签页等原生操作不改变当前高亮
+  const tab = { link: event.currentTarget }
+  pendingTab.value = tab
+  try {
+    await task
+  } finally {
+    if (pendingTab.value === tab) pendingTab.value = null
+  }
+}
+
 const currentSection = computed(() => {
   if (['PostDetail', 'Columns'].includes(route.name)) return 'archive'
-  if (route.meta.projectTool || ['ProjectDetail', 'opensource'].includes(route.name)) return 'projects'
+  if (route.name === 'opensource') return compact.value ? 'open-source' : 'projects'
+  if (route.meta.projectTool || route.name === 'ProjectDetail') return 'projects'
   if (route.meta.life || ['TalkDetail', 'AlbumDetail'].includes(route.name)) return 'talks'
   if (isResumeIntro.value) return compact.value ? 'resume' : 'projects'
   if (route.name === 'resume' || (route.name === 'Journey' && !compact.value)) return 'about'
@@ -116,7 +148,7 @@ function prefetchPage(event) {
 }
 function loadPage(link) {
   const target = router.resolve(link.pathname)
-  if (!link.closest('.extra') && !['Journey', 'Talks', 'opensource', 'Archive', 'projects', 'ResumeIntro', 'About', 'support'].includes(target.name)) return
+  if (!link.closest('.extra') && !['Home', 'Journey', 'Talks', 'opensource', 'Archive', 'OpenSourcePicks', 'projects', 'ResumeIntro', 'About', 'support'].includes(target.name)) return
   preloadPage(target)
 }
 
@@ -134,6 +166,8 @@ function leaveMenu(event) {
 watch(
   () => route.fullPath,
   () => {
+    // 返回、搜索等其他入口也可能抢先完成导航。
+    pendingTab.value = null
     cancelPrefetch()
     close()
   }
@@ -147,10 +181,10 @@ onBeforeUnmount(() => document.removeEventListener('click', close))
   <header ref="header" data-no-trail :class="standalone ? 'resume-header' : ['blog-header', { 'scroll-linked': scrollLinked }]" @keydown.esc="closeFromKeyboard">
     <div class="bar page-width" :class="{ 'support-bar': route.name === 'support', 'account-bar': route.name === 'Account' }">
       <ResumeNav v-if="standalone" />
-      <router-link v-else to="/" class="brand" :aria-label="site.name + ' 首页'">
+      <router-link v-else to="/" class="brand" :aria-label="site.displayName + $t(' 首页')">
         <img :src="isResumeIntro ? resumeLogo : site.logo || '/mark.svg'"
           :class="{ 'resume-logo': isResumeIntro }" alt="" width="36" height="36" />
-        <span v-if="brandLabel(site.name)">{{ site.name }}</span>
+        <span v-if="brandLabel(site.name)">{{ site.displayName }}</span>
       </router-link>
       <!-- 首页由页脚提供拖尾，其余页面共用这里的图层，只有支持页显示导航栏开关。 -->
       <ImageTrail v-if="route.name && route.name !== 'Home' && sectionEnabled('trail')"
@@ -161,33 +195,38 @@ onBeforeUnmount(() => document.removeEventListener('click', close))
         </svg>
         Magic Click!
       </span>
-      <GlassNav :disabled="standalone" :aria-label="standalone ? '外观与账号' : '主导航'"
+      <GlassNav :disabled="standalone" :pending-link="pendingTab?.link" :aria-label="standalone ? $t('外观与账号') : $t('主导航')"
         @pointerover="prefetchPage" @pointerleave="cancelPrefetch" @focusin="prefetchPage">
         <template v-if="!standalone">
-          <router-link to="/">首页</router-link>
-          <router-link v-for="key in primary" :key="key" :to="primaryTarget(key)"
-            :class="{ active: key === currentSection, shortcut: key === 'resume' || key === 'journey' }">
-            {{ labels[key] }}
+          <router-link v-for="key in ['home', ...primary]" :key="key" :to="primaryTarget(key)"
+            custom v-slot="{ href, navigate, isActive, isExactActive }">
+            <a :href="href" :aria-current="isExactActive ? 'page' : undefined" @click="switchTab($event, navigate)"
+              :data-alt-label="$locale === 'en' ? labels[key] : shortLabels[key]"
+              :class="{ 'router-link-active': isActive, 'router-link-exact-active': isExactActive,
+                active: key === currentSection, shortcut: key === 'resume' || key === 'journey', journey: key === 'journey' }">
+              <span data-nav-label>{{ navLabel(key) }}</span>
+            </a>
           </router-link>
           <router-link v-if="site.menu.includes('explore')" to="/explore" class="search-link"
-            title="搜索与问答" aria-label="搜索与问答"><Icon name="search" /></router-link>
+            :title="$t('搜索与问答')" :aria-label="$t('搜索与问答')"><Icon name="search" /></router-link>
           <details ref="menu" @focusout="leaveMenu" :class="{ 'compact-only': !hasMore }">
-            <summary aria-label="更多导航" title="更多导航">•••</summary>
+            <summary :aria-label="$t('更多导航')" :title="$t('更多导航')">•••</summary>
             <div class="extra" data-lenis-prevent>
-              <router-link class="compact-link" to="/" @click="close()">首页</router-link>
+              <router-link class="compact-link" to="/" @click="close()">{{ $t('首页') }}</router-link>
               <router-link v-for="key in primary" :key="key" class="compact-link"
-                :class="{ active: key === currentSection, duplicate: key === 'resume' || key === 'journey' }"
-                :to="primaryTarget(key)" @click="close()">{{ key === 'about' ? '关于' : labels[key] }}</router-link>
-              <router-link v-if="site.menu.includes('explore')" class="compact-link compact-search" to="/explore" @click="close()">搜索与问答</router-link>
-              <router-link v-if="identityEnabled && !member" to="/account" @click="close()">登录与账号</router-link>
+                :class="{ active: key === currentSection, duplicate: key === 'resume' || key === 'journey', journey: key === 'journey' }"
+                :to="primaryTarget(key)" @click="close()">{{ key === 'about' ? $t('关于') : navLabel(key) }}</router-link>
+              <router-link v-if="site.menu.includes('explore')" class="compact-link compact-search" to="/explore" @click="close()">{{ $t('搜索与问答') }}</router-link>
+              <router-link v-if="identityEnabled && !member" to="/account" @click="close()">{{ $t('登录与账号') }}</router-link>
               <router-link v-for="key in more" :key="key" :to="'/' + key" @click="close()">{{
-                labels[key]
+                navLabel(key)
               }}</router-link>
             </div>
           </details>
         </template>
         <router-link v-else-if="identityEnabled && !member && isResumeReturn(route.path)"
-          :to="{ name: 'Account', query: { continue: route.path } }">登录</router-link>
+          :to="{ name: 'Account', query: { continue: route.path } }">{{ $t('登录') }}</router-link>
+        <LanguageSwitch />
         <ThemeSwitch />
         <span v-if="!standalone && !compact && reserveAvatar && !member" class="avatar-slot" aria-hidden="true"></span>
         <AccountMenu v-if="identityEnabled" @ready="syncAvatarSlot" />
@@ -337,6 +376,14 @@ nav {
   font-weight: 500;
   line-height: 1.5;
 }
+/* 两种语言共用较宽标签的占位，导航高亮仍按当前文字测量。 */
+.blog-header nav > a[data-alt-label] { display: grid; place-items: center; }
+.blog-header nav > a[data-alt-label]::before {
+  content: attr(data-alt-label);
+  visibility: hidden;
+  grid-area: 1 / 1;
+}
+[data-nav-label] { grid-area: 1 / 1; }
 .blog-header nav > a::after {
   content: '';
   position: absolute;
@@ -414,8 +461,11 @@ summary::-webkit-details-marker {
 .extra a:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
+@media (min-width: 781px) and (max-width: 1210px) {
+  .blog-header nav { --nav-gap: 14px; }
+  .support-bar .brand:lang(en) span { display: none; }
+}
 @media (max-width: 900px), (1024px <= width < 1200px) {
-  .blog-header nav { --nav-gap: 18px; }
   .bar:has(.member-menu) .trail-hint { display: none; }
 }
 @media (1024px <= width < 1200px) {
@@ -444,5 +494,8 @@ summary::-webkit-details-marker {
 @media (max-width: 380px) {
   .blog-header .brand span { display: none; }
   .blog-header nav { --nav-gap: 3px; }
+  .blog-header .bar:has(.member-menu) nav > a.journey { display: none; }
+  .bar:has(.member-menu) .extra .compact-link.journey { display: flex; }
 }
+.extra:lang(en) { width: 178px; }
 </style>

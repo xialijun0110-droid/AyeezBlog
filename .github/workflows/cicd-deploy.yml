@@ -60,6 +60,9 @@ jobs:
             adminpanel:
               - 'AyeezBlog-AdminPanel/**'
               - 'AyeezBlog-AuthUI/**'
+              # 后台模板预览和项目展示直接引用前台的排版组件、模板和图标。
+              - 'AyeezBlog-Frontend/src/resume/**'
+              - 'AyeezBlog-Frontend/src/assets/imgs/resume-logo.png'
               - '.github/scripts/deploy-production.sh'
               - '.github/workflows/cicd-deploy.yml'
             runtime:
@@ -95,7 +98,7 @@ jobs:
       - name: 验证并打包后端
         if: needs.plan.outputs.backend == 'true'
         working-directory: AyeezBlog-Backend
-        run: mvn -B -ntp clean package
+        run: mvn -B -ntp clean verify
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: needs.plan.outputs.frontend == 'true' || needs.plan.outputs.adminpanel == 'true'
         with:
@@ -109,13 +112,16 @@ jobs:
         working-directory: AyeezBlog-Frontend
         run: |
           npm ci
+          npm run typecheck
           npm test
           npm run build
-      - name: 构建管理端
+      - name: 验证并构建管理端
         if: needs.plan.outputs.adminpanel == 'true'
         working-directory: AyeezBlog-AdminPanel
         run: |
           npm ci
+          npm run typecheck
+          npm test
           npm run build
       - name: 发送已验证的发布产物
         env:

@@ -30,43 +30,43 @@ const files = computed(() => props.plan.files.map(file => {
 </script>
 
 <template>
-  <section id="sp-changes" aria-label="修改方案与代码对比">
+  <section id="sp-changes" :aria-label="$t('修改方案与代码对比')">
     <div class="review-head">
-      <h3>{{ applied ? '修改结果' : '修改方案' }}</h3>
+      <h3>{{ applied ? $t('修改结果') : $t('修改方案') }}</h3>
       <span class="state" :class="{ applied }" role="status">
-        <PingIcon :name="applied ? 'tick' : 'lock'" />{{ applied ? '已写入本机' : '待确认，尚未写入' }}
+        <PingIcon :name="applied ? 'tick' : 'lock'" />{{ applied ? $t('已写入本机') : $t('待确认，尚未写入') }}
       </span>
     </div>
-    <p class="summary"><b v-if="applied">原方案　</b>{{ plan.summary }}</p>
+    <p class="summary"><b v-if="applied">{{ $t('原方案') }}　</b>{{ plan.summary }}</p>
     <div v-if="files.length" class="review-head">
-      <b>代码片段 <span class="muted">{{ files.length }} 个文件</span></b>
-      <div class="group" role="group" aria-label="代码对比方式" :style="{ '--shift': split ? '100%' : '0%' }">
-        <button type="button" :aria-pressed="!split" @click="split=false">统一</button>
-        <button type="button" :aria-pressed="split" @click="split=true">左右</button>
+      <b>{{ $t('代码片段') }} <span class="muted">{{ files.length }} {{ $t('个文件', files.length === 1 ? 'file' : 'files') }}</span></b>
+      <div class="group" role="group" :aria-label="$t('代码对比方式')" :style="{ '--shift': split ? '100%' : '0%' }">
+        <button type="button" :aria-pressed="!split" @click="split=false">{{ $t('统一') }}</button>
+        <button type="button" :aria-pressed="split" @click="split=true">{{ $t('左右') }}</button>
       </div>
     </div>
     <details v-for="file in files" :key="file.path" open>
       <summary>
         <PingIcon name="next" /><bdi>{{ file.path }}</bdi>
-        <span class="muted">{{ file.changes.length }} 处</span>
+        <span class="muted">{{ file.changes.length }} {{ $t('处', file.changes.length === 1 ? 'change' : 'changes') }}</span>
       </summary>
-      <div class="file-body" tabindex="0" role="region" :aria-label="file.path + ' 代码对比'" data-lenis-prevent>
+      <div class="file-body" tabindex="0" role="region" :aria-label="file.path + $t(' 代码对比')" data-lenis-prevent>
         <div v-for="(change, index) in file.changes" :key="index" class="change-block" :class="{ split }">
           <div v-for="(side, i) in change" :key="i" class="snippet" :class="side.added ? 'added' : 'removed'">
-            <div class="side-label">{{ side.added ? '修改后' : '修改前' }}</div>
+            <div class="side-label">{{ side.added ? $t('修改后') : $t('修改前') }}</div>
             <div v-for="(line, n) in side.lines" :key="n" class="code-line">
               <span class="number">{{ side.start + n }}</span>
               <b class="sign">{{ side.added ? '+' : '−' }}</b>
               <code dir="ltr">{{ line }}<span v-if="n === side.lines.length - 1 && n < side.breaks"
-                class="newline" title="片段末尾包含换行">↵</span></code>
+                class="newline" :title="$t('片段末尾包含换行')">↵</span></code>
             </div>
-            <div v-if="!side.lines.length" class="no-lines">{{ side.added ? '删除此片段' : '新增片段' }}</div>
+            <div v-if="!side.lines.length" class="no-lines">{{ side.added ? $t('删除此片段') : $t('新增片段') }}</div>
           </div>
         </div>
       </div>
     </details>
     <div v-if="plan.checks?.length" class="checks">
-      <b>{{ applied ? '生成方案时的验收建议' : '建议验收' }}</b>
+      <b>{{ applied ? $t('生成方案时的验收建议') : $t('建议验收') }}</b>
       <ul><li v-for="(check, i) in plan.checks" :key="i">{{ check }}</li></ul>
     </div>
   </section>

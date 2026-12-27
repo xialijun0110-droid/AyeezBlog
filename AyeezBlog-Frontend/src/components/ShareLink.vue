@@ -29,9 +29,9 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <button class="share" :class="{ copied }" type="button" aria-live="polite" @click="copy">
-    <Icon v-if="copied" name="check" />{{ copied ? '已复制' : '复制链接' }}
+    <Icon v-if="copied" name="check" />{{ copied ? $t('已复制') : $t('复制链接') }}
   </button>
-  <input v-if="fallback" aria-label="手动复制链接" :value="fallback" readonly @focus="$event.target.select()">
+  <input v-if="fallback" :aria-label="$t('手动复制链接')" :value="fallback" readonly @focus="$event.target.select()">
 </template>
 <style scoped>
 .share {

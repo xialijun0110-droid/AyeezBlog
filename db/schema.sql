@@ -1,5 +1,6 @@
-
-create database if not exists ayeezblog;
+-- 仅用于全新空库。已包含历史迁移后的表结构，请勿在新库重复执行 db/migrations 下的旧脚本。
+SET NAMES utf8mb4;
+create database if not exists ayeezblog character set utf8mb4 collate utf8mb4_unicode_ci;
 use ayeezblog;
 
 create table blog_category
@@ -131,9 +132,20 @@ create table `user`
         primary key,
     username varchar(50)       not null comment '用户名',
     nickname varchar(50)       null comment '昵称',
-    password varchar(255)      not null comment '密码（加密存储）',
+    password varchar(255)      null comment '密码哈希，第三方登录账号可为空',
     role     tinyint default 0 not null comment '角色：0-普通用户，1-管理员',
-    status   tinyint default 1 not null comment '账户状态：0-禁用，1-启用'
+    status   tinyint default 1 not null comment '账户状态：0-禁用，1-启用',
+    email varchar(254),
+    verified_at datetime,
+    avatar varchar(1024),
+    last_login_at datetime,
+    password_changed_at datetime,
+    created_at datetime default CURRENT_TIMESTAMP,
+    public_id char(32) character set ascii collate ascii_bin
+        not null default (lower(hex(random_bytes(16)))) comment '个人主页公开标识',
+    unique key uq_username (username),
+    unique key uq_email (email),
+    unique key uq_user_public_id (public_id)
 )
     comment '用户表';
 
@@ -340,7 +352,7 @@ create table if not exists blog_talk_sidebar
 )
     comment '说说页侧边栏配置（单例）' collate = utf8mb4_unicode_ci;
 
--- 在 AyeezBlog 专用库执行一次。保留已有文章，首次修改时自动保存旧版。
+-- MySQL 镜像可能已提前创建库，文章外键及关联查询列显式沿用 blog_post.id 的排序规则。
 CREATE TABLE IF NOT EXISTS blog_setting (
     setting_key VARCHAR(64) PRIMARY KEY,
     payload JSON NOT NULL
@@ -348,7 +360,7 @@ CREATE TABLE IF NOT EXISTS blog_setting (
 
 CREATE TABLE IF NOT EXISTS blog_revision (
     revision_id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    post_id VARCHAR(64) NOT NULL,
+    post_id VARCHAR(64) COLLATE utf8mb4_unicode_ci NOT NULL,
     saved_at TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP(3),
     snapshot JSON NOT NULL,
     INDEX idx_revision_post (post_id, revision_id DESC),
@@ -358,7 +370,7 @@ CREATE TABLE IF NOT EXISTS blog_revision (
 -- 每个页面实例只计一次阅读。累计可见时长支持重复上报，不保存访客身份和完整来源地址。
 CREATE TABLE IF NOT EXISTS blog_reading (
     visit_id CHAR(36) PRIMARY KEY,
-    post_id VARCHAR(64) NOT NULL,
+    post_id VARCHAR(64) COLLATE utf8mb4_unicode_ci NOT NULL,
     source_host VARCHAR(190) NOT NULL,
     seconds INT UNSIGNED NOT NULL,
     visited_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -384,4 +396,218 @@ CREATE TABLE IF NOT EXISTS skill_search_daily (
     term VARCHAR(64) COLLATE utf8mb4_bin NOT NULL,
     search_count BIGINT UNSIGNED NOT NULL,
     PRIMARY KEY (stat_date, term)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 仅索引由博客写入的文件，保留迁移原件以便断网回退。
+CREATE TABLE IF NOT EXISTS blog_media (
+    id CHAR(36) NOT NULL PRIMARY KEY,
+    folder VARCHAR(24) NOT NULL,
+    label VARCHAR(160) NOT NULL,
+    mime VARCHAR(24) NOT NULL,
+    size_bytes INT UNSIGNED NOT NULL,
+    sha256 CHAR(64) NOT NULL,
+    local_data MEDIUMBLOB,
+    thumbnail MEDIUMBLOB,
+    bucket VARCHAR(63),
+    object_key VARCHAR(240),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_object (bucket,object_key),
+    KEY ix_folder_time (folder,created_at),
+    KEY ix_time (created_at,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 统一认证只预置角色和权限。是否启用仍由应用配置决定。
+CREATE TABLE auth_identity (
+    provider VARCHAR(20) NOT NULL, subject VARCHAR(255) COLLATE utf8mb4_bin NOT NULL,
+    uid BIGINT NOT NULL, PRIMARY KEY(provider,subject), UNIQUE(uid,provider)
+);
+CREATE TABLE auth_factor (
+    uid BIGINT PRIMARY KEY, secret VARBINARY(256) NOT NULL, last_step BIGINT NOT NULL DEFAULT -1
+);
+CREATE TABLE auth_recovery (
+    uid BIGINT NOT NULL, digest CHAR(64) NOT NULL, PRIMARY KEY(uid,digest)
+);
+CREATE TABLE auth_session (
+    digest CHAR(64) PRIMARY KEY, uid BIGINT NOT NULL, method VARCHAR(32) NOT NULL,
+    agent VARCHAR(200) NOT NULL, created BIGINT NOT NULL, seen BIGINT NOT NULL, expires BIGINT NOT NULL,
+    INDEX(uid), INDEX(expires)
+);
+CREATE TABLE auth_challenge (
+    id CHAR(64) PRIMARY KEY, purpose VARCHAR(32) NOT NULL, subject VARCHAR(254) NOT NULL,
+    proof VARCHAR(512) NOT NULL, attempts INT NOT NULL DEFAULT 0, expires BIGINT NOT NULL,
+    INDEX(purpose,subject), INDEX(expires)
+);
+CREATE TABLE auth_quota (
+    digest CHAR(64) PRIMARY KEY, hits INT NOT NULL, expires BIGINT NOT NULL, INDEX(expires)
+);
+CREATE TABLE auth_event (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY, uid BIGINT, action VARCHAR(50) NOT NULL,
+    source VARCHAR(64) NOT NULL, device VARCHAR(200) NOT NULL, created DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX(uid,created), INDEX(created)
+);
+CREATE TABLE auth_role (
+    role_id TINYINT PRIMARY KEY, title VARCHAR(40) NOT NULL
+);
+INSERT INTO auth_role VALUES(0,'读者'),(1,'管理员'),(2,'编辑');
+CREATE TABLE auth_permission (
+    role_id TINYINT NOT NULL, permission VARCHAR(60) NOT NULL, PRIMARY KEY(role_id,permission)
+);
+INSERT INTO auth_permission VALUES(0,'blog:read'),(2,'blog:read'),(2,'blog:draft'),
+(1,'blog:read'),(1,'blog:draft'),(1,'mcp:access'),(1,'admin:manage');
+
+-- 以下为 Spring Security 7 的标准 JDBC 授权表（Apache-2.0）。
+
+CREATE TABLE oauth2_authorization_consent (
+    registered_client_id varchar(100) NOT NULL,
+    principal_name varchar(200) NOT NULL,
+    authorities varchar(1000) NOT NULL,
+    PRIMARY KEY (registered_client_id, principal_name)
+);
+
+CREATE TABLE oauth2_authorization (
+    id varchar(100) NOT NULL,
+    registered_client_id varchar(100) NOT NULL,
+    principal_name varchar(200) NOT NULL,
+    authorization_grant_type varchar(100) NOT NULL,
+    authorized_scopes varchar(1000) DEFAULT NULL,
+    attributes blob DEFAULT NULL,
+    state varchar(500) DEFAULT NULL,
+    authorization_code_value blob DEFAULT NULL,
+    authorization_code_issued_at timestamp DEFAULT NULL,
+    authorization_code_expires_at timestamp DEFAULT NULL,
+    authorization_code_metadata blob DEFAULT NULL,
+    access_token_value blob DEFAULT NULL,
+    access_token_issued_at timestamp DEFAULT NULL,
+    access_token_expires_at timestamp DEFAULT NULL,
+    access_token_metadata blob DEFAULT NULL,
+    access_token_type varchar(100) DEFAULT NULL,
+    access_token_scopes varchar(1000) DEFAULT NULL,
+    oidc_id_token_value blob DEFAULT NULL,
+    oidc_id_token_issued_at timestamp DEFAULT NULL,
+    oidc_id_token_expires_at timestamp DEFAULT NULL,
+    oidc_id_token_metadata blob DEFAULT NULL,
+    refresh_token_value blob DEFAULT NULL,
+    refresh_token_issued_at timestamp DEFAULT NULL,
+    refresh_token_expires_at timestamp DEFAULT NULL,
+    refresh_token_metadata blob DEFAULT NULL,
+    user_code_value blob DEFAULT NULL,
+    user_code_issued_at timestamp DEFAULT NULL,
+    user_code_expires_at timestamp DEFAULT NULL,
+    user_code_metadata blob DEFAULT NULL,
+    device_code_value blob DEFAULT NULL,
+    device_code_issued_at timestamp DEFAULT NULL,
+    device_code_expires_at timestamp DEFAULT NULL,
+    device_code_metadata blob DEFAULT NULL,
+    PRIMARY KEY (id),
+    INDEX ix_user(principal_name),
+    INDEX ix_client(registered_client_id)
+);
+
+CREATE TABLE oauth2_registered_client (
+    id varchar(100) NOT NULL,
+    client_id varchar(100) NOT NULL,
+    client_id_issued_at timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    client_secret varchar(200) DEFAULT NULL,
+    client_secret_expires_at timestamp DEFAULT NULL,
+    client_name varchar(200) NOT NULL,
+    client_authentication_methods varchar(1000) NOT NULL,
+    authorization_grant_types varchar(1000) NOT NULL,
+    redirect_uris varchar(1000) DEFAULT NULL,
+    post_logout_redirect_uris varchar(1000) DEFAULT NULL,
+    scopes varchar(1000) NOT NULL,
+    client_settings varchar(2000) NOT NULL,
+    token_settings varchar(2000) NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_client(client_id)
+);
+
+-- 资料、阅读数据与站点公开设置分开存储。
+CREATE TABLE IF NOT EXISTS member_profile (
+ uid BIGINT PRIMARY KEY, details JSON, prefs JSON, read_at BIGINT NOT NULL DEFAULT 0,
+ closed_at BIGINT, INDEX(closed_at)
+);
+CREATE TABLE IF NOT EXISTS member_media (
+ uid BIGINT NOT NULL, kind VARCHAR(12) NOT NULL, version CHAR(36) NOT NULL,
+ image MEDIUMBLOB NOT NULL, PRIMARY KEY(uid,kind), UNIQUE(version)
+);
+CREATE TABLE IF NOT EXISTS member_item (
+ uid BIGINT NOT NULL, post_id VARCHAR(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+ folder VARCHAR(40), saved BIGINT, later BIGINT, liked BIGINT,
+ visited BIGINT, progress INT NOT NULL DEFAULT 0,
+ PRIMARY KEY(uid,post_id), INDEX(uid,saved), INDEX(uid,visited), INDEX(post_id,liked)
+);
+CREATE TABLE IF NOT EXISTS member_note (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, uid BIGINT NOT NULL, post_id VARCHAR(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+ excerpt VARCHAR(1000) NOT NULL, body TEXT NOT NULL, updated BIGINT NOT NULL,
+ INDEX(uid,post_id), INDEX(uid,updated)
+);
+CREATE TABLE IF NOT EXISTS member_follow (
+ uid BIGINT NOT NULL, target BIGINT NOT NULL, PRIMARY KEY(uid,target), INDEX(target)
+);
+CREATE TABLE IF NOT EXISTS member_daily (
+ uid BIGINT NOT NULL, day DATE NOT NULL, kind VARCHAR(20) NOT NULL, amount INT NOT NULL DEFAULT 1,
+ PRIMARY KEY(uid,day,kind), INDEX(day,uid)
+);
+CREATE TABLE IF NOT EXISTS member_notice (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, uid BIGINT NOT NULL, body VARCHAR(500) NOT NULL,
+ post_id VARCHAR(64) COLLATE utf8mb4_unicode_ci, created BIGINT NOT NULL, INDEX(uid,created)
+);
+CREATE TABLE IF NOT EXISTS member_read (
+ uid BIGINT NOT NULL, item VARCHAR(100) NOT NULL, PRIMARY KEY(uid,item)
+);
+CREATE TABLE IF NOT EXISTS member_token (
+ digest CHAR(64) PRIMARY KEY, uid BIGINT NOT NULL, label VARCHAR(50) NOT NULL, scope VARCHAR(24) NOT NULL,
+ expires BIGINT NOT NULL, used BIGINT, INDEX(uid)
+);
+CREATE TABLE IF NOT EXISTS member_comment (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, uid BIGINT NOT NULL, post_id VARCHAR(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+ parent BIGINT, body VARCHAR(1000) NOT NULL, created BIGINT NOT NULL, INDEX(uid,id), INDEX(post_id,id)
+);
+CREATE TABLE IF NOT EXISTS member_passkey (
+ credential VARBINARY(1024) PRIMARY KEY, uid BIGINT NOT NULL, public_key BLOB NOT NULL,
+ counter BIGINT NOT NULL, label VARCHAR(60) NOT NULL, created BIGINT NOT NULL, UNIQUE(uid,label)
+);
+CREATE TABLE IF NOT EXISTS member_ceremony (
+ digest CHAR(64) PRIMARY KEY, uid BIGINT, kind VARCHAR(12) NOT NULL, options_json TEXT NOT NULL,
+ expires BIGINT NOT NULL, INDEX(expires), INDEX(uid)
+);
+CREATE TABLE IF NOT EXISTS member_visit (
+ uid BIGINT NOT NULL, day DATE NOT NULL, post_id VARCHAR(64) COLLATE utf8mb4_unicode_ci NOT NULL, PRIMARY KEY(uid,day,post_id)
+);
+
+-- 草稿和分享快照与公开站点资料隔离。
+CREATE TABLE IF NOT EXISTS member_resume (
+    id CHAR(36) CHARACTER SET ascii PRIMARY KEY,
+    uid BIGINT NOT NULL,
+    title VARCHAR(80) NOT NULL,
+    body MEDIUMTEXT NOT NULL,
+    layout JSON NOT NULL,
+    page_count INT NOT NULL,
+    version BIGINT NOT NULL,
+    updated BIGINT NOT NULL,
+    trashed BOOLEAN NOT NULL DEFAULT FALSE,
+    share_digest CHAR(64) CHARACTER SET ascii,
+    share_hash VARCHAR(100),
+    share_until BIGINT,
+    share_download BOOLEAN NOT NULL DEFAULT FALSE,
+    snapshot MEDIUMTEXT,
+    UNIQUE KEY uk_resume_digest (share_digest),
+    INDEX ix_resume_owner (uid, updated, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS member_resume_revision (
+    resume_id CHAR(36) CHARACTER SET ascii NOT NULL,
+    version BIGINT NOT NULL,
+    saved BIGINT NOT NULL,
+    document MEDIUMTEXT NOT NULL,
+    PRIMARY KEY (resume_id, version),
+    CONSTRAINT fk_resume_version FOREIGN KEY (resume_id) REFERENCES member_resume(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS member_resume_favorite (
+    uid BIGINT NOT NULL,
+    template VARCHAR(32) NOT NULL,
+    color CHAR(7) CHARACTER SET ascii NULL COMMENT '收藏时选择的简历主题色 #RRGGBB',
+    PRIMARY KEY (uid, template)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

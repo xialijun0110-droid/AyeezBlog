@@ -18,14 +18,17 @@ const apiClient = axios.create({
 });
 
 // 封装通用请求方法
-export const request = async (method, url, data = null) => {
+export const request = async (method, url, data = null, signal) => {
   try {
     const response = method === 'GET'
-      ? await publicRead(timeout => apiClient({ method, url, data, timeout }))
+      ? await publicRead(timeout => {
+          signal?.throwIfAborted();
+          return apiClient({ method, url, data, timeout, signal });
+        })
       : await apiClient({ method, url, data });
     return response.data;
   } catch (error) {
-    console.error('API 请求失败:', error);
+    if (!signal?.aborted) console.error('API 请求失败:', error);
     throw error;
   }
 };
@@ -40,7 +43,7 @@ export const fetchPosts = (
   pageSize = 10,
   orderBy = 'update_time',
   orderType = 'desc',
-  { topic, featured, includeTopics } = {},
+  { topic, featured, includeTopics, signal } = {},
 ) => {
   const params = new URLSearchParams({
     page: String(page),
@@ -51,7 +54,7 @@ export const fetchPosts = (
   if (includeTopics) params.set('includeTopics', 'true');
   if (topic) params.set('topic', topic);
   if (typeof featured === 'boolean') params.set('featured', String(featured));
-  return request('GET', `/api/post/list?${params.toString()}`);
+  return request('GET', `/api/post/list?${params.toString()}`, null, signal);
 };
 
 // 只预取首次访问首页的第一页。消费后即清除，翻页、筛选和手动重试仍实时查询。
@@ -102,19 +105,22 @@ export async function fetchHomePage(page, filter, { initial, serverPageSize = HO
 }
 
 // 归档和评论聚合按服务端实际页大小读取，兼容严格模式。
-export const fetchAllPosts = async (options = {}) => {
-  const posts = [];
+async function fetchAllPages(readPage, label) {
+  const items = [];
   for (let page = 1; ; page++) {
-    const { data } = await fetchPosts(page, 50, 'update_time', 'desc', options);
+    const { data } = await readPage(page);
     if (!Array.isArray(data?.rows) || !Number.isSafeInteger(data.total) || !Number.isInteger(data.pageSize) || data.pageSize < 1) {
-      throw new Error('文章分页响应格式错误');
+      throw new Error(label + '分页响应格式错误');
     }
-    posts.push(...data.rows);
+    items.push(...data.rows);
     if (!data.rows.length || page * data.pageSize >= data.total) {
-      return posts;
+      return items;
     }
   }
-};
+}
+
+export const fetchAllPosts = (options = {}) =>
+  fetchAllPages(page => fetchPosts(page, 50, 'update_time', 'desc', options), '文章');
 
 const readPost = id => request('GET', `/api/post/get?${new URLSearchParams({ id })}`);
 let initialPost;
@@ -155,6 +161,7 @@ export const fetchTalks = (
   pageSize = 10,
   orderBy = 'created_at',
   orderType = 'desc',
+  signal,
 ) => {
   const params = new URLSearchParams({
     page: String(page),
@@ -162,8 +169,11 @@ export const fetchTalks = (
     orderBy,
     orderType,
   });
-  return request('GET', `/api/talk/list?${params.toString()}`);
+  return request('GET', `/api/talk/list?${params.toString()}`, null, signal);
 };
+
+export const fetchAllTalks = ({ signal } = {}) =>
+  fetchAllPages(page => fetchTalks(page, 50, 'created_at', 'desc', signal), '说说');
 
 export const fetchTalkById = (id) => {
   return request('GET', `/api/talk/get?id=${id}`);

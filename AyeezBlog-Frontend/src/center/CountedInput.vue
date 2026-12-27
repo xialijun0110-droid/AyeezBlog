@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { usePasswordLimit } from '../../../AyeezBlog-AuthUI/passwordLimit'
 
@@ -9,7 +9,7 @@ const props = defineProps({
   byteLimit: Boolean,
 })
 const value = defineModel({ type: String, required: true })
-const input = ref(null)
+const input = ref<HTMLInputElement | null>(null)
 const { warning, beforeInput } = usePasswordLimit(input, value, () => props.byteLimit ? props.limit : 0)
 </script>
 

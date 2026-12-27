@@ -113,8 +113,8 @@ function remove() {
 
 <template>
   <div class="skill-tool page-width">
-    <router-link :to="back.to" class="back" :replace="!catalog" @click.capture="returnToSource"><ToolIcon n="chevron-left" :s="16" />{{ back.label }}</router-link>
-    <p v-if="warning" class="error" role="alert">{{ warning }}请在刷新前导出需要保留的技能。 <button v-if="storage.canRetry" class="bare" @click="storage.retry()">重新同步</button></p>
+    <router-link :to="back.to" class="back" :replace="!catalog" @click.capture="returnToSource"><ToolIcon n="chevron-left" :s="16" />{{ $t(back.label) }}</router-link>
+    <p v-if="warning" class="error" role="alert">{{$t(warning)}} {{$t('请在刷新前导出需要保留的技能。')}} <button v-if="storage.canRetry" class="bare" @click="storage.retry()">{{$t('重新同步')}}</button></p>
     <!-- 在本次工作区内复用列表及热门搜索，切换账号时随父组件一起释放。 -->
     <KeepAlive>
       <SkillCatalog v-if="catalog" :cloud="cloud" :library="library" :personal="section === 'mine'" @favorite="favorite" @copy="copy" @import="importing = true" />
@@ -126,13 +126,13 @@ function remove() {
         @save="showOwn(cloud ? '技能已同步到当前账号' : '技能已保存到当前浏览器')" @copy="copy" />
       <div v-else class="empty">
         <ToolIcon n="folder-open" :s="42" />
-        <h2>没有找到这个技能</h2>
-        <p>{{ cloud ? '请确认是否登录了保存技能的账号' : '请在保存技能的浏览器中打开' }}，尚未保存的导入内容需重新导入。</p>
-        <router-link :to="base" class="btn">返回技能广场</router-link>
+        <h2>{{$t('没有找到这个技能')}}</h2>
+        <p>{{ cloud ? $t('请确认是否登录了保存技能的账号') : $t('请在保存技能的浏览器中打开') }}{{$t('，尚未保存的导入内容需重新导入。')}}</p>
+        <router-link :to="base" class="btn">{{$t('返回技能广场')}}</router-link>
       </div>
     </div>
     <SkillImport v-if="importing" @close="importing = false" @import="openImport" />
-    <div v-if="saving || message" role="status" class="snack">{{ saving ? '正在同步到账号…' : message }}</div>
+    <div v-if="saving || message" role="status" class="snack">{{ saving ? $t('正在同步到账号…') : $t(message) }}</div>
   </div>
 </template>
 

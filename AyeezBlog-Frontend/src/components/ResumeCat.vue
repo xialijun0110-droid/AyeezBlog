@@ -97,6 +97,15 @@ onBeforeUnmount(() => {
       <img src="@/assets/imgs/resume-cat.webp" width="1254" height="1254" alt=""
         :loading="eager ? 'eager' : 'lazy'" :fetchpriority="eager ? 'high' : 'low'"
         decoding="async" @load="loaded = true">
+      <!-- 按原图的笔迹逐行移开纸色遮罩，书写结束后恢复原图纹理。 -->
+      <svg class="writing" viewBox="0 0 1254 1254" fill="none" stroke="#fff2dd" stroke-linecap="round" stroke-width="32">
+        <path pathLength="1" d="M316 755L705 703" />
+        <path pathLength="1" d="M319 797L746 748" />
+        <path pathLength="1" d="M333 873L595 839" stroke-width="42" />
+        <path pathLength="1" d="M333 921L728 875" />
+        <path pathLength="1" d="M346 1000L627 967" />
+        <path pathLength="1" d="M350 1045L625 1009" />
+      </svg>
       <svg ref="eyes" class="eyes" viewBox="0 0 1254 1254" fill="#fff2dd">
         <path d="M664 349C644 313 668 250 717 243C763 237 777 289 757 334C742 370 696 389 664 349Z" />
         <path d="M819 407C805 362 855 297 902 310C945 322 935 375 901 411C875 441 832 446 819 407Z" />
@@ -113,7 +122,7 @@ onBeforeUnmount(() => {
       </svg>
     </div>
     <Transition name="meow">
-      <span v-if="line" class="bubble">{{ line }}</span>
+      <span v-if="line" class="bubble">{{ $t(line) }}</span>
     </Transition>
   </div>
 </template>
@@ -121,6 +130,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .resume-cat { position:relative; width:100%; aspect-ratio:1; pointer-events:none; container-type:inline-size; }
 img, .eyes { display:block; width:100%; height:auto; }
+.writing { display:none; position:absolute; inset:0; width:100%; }
 /* 眼白直接盖住原画的静态瞳孔，只让新瞳孔做过渡，避免出现重影。 */
 .eyes { position:absolute; inset:0; opacity:0; }
 .pupils { transform:translate(var(--look-x, -26px), var(--look-y, 24px)); transition:transform .09s ease-out; }
@@ -178,6 +188,20 @@ img, .eyes { display:block; width:100%; height:auto; }
     transition-duration:.09s;
   }
   .cat-poster:has(:focus-visible) .portrait { --poster-active:1; }
+  html:not([data-motion="off"],[data-motion="reduced"]) .works-grid .art[data-preview] .portrait.ready {
+    animation:peek .76s var(--motion-out);
+  }
+  html:not([data-motion="off"],[data-motion="reduced"]) .works-grid :is(
+    .tile:is(:hover,:has(:focus-visible)) .art[data-playing], .art[data-preview]
+  ) .portrait.ready .writing {
+    display:block;
+    & path { stroke-dasharray:1 2; animation:write .2s var(--motion-out) both; }
+    & path:nth-child(2) { animation-delay:.12s; }
+    & path:nth-child(3) { animation-delay:.24s; }
+    & path:nth-child(4) { animation-delay:.36s; }
+    & path:nth-child(5) { animation-delay:.48s; }
+    & path:nth-child(6) { animation-delay:.6s; }
+  }
   @media (hover:hover) and (pointer:fine) {
     html:not([data-motion="off"],[data-motion="reduced"]) :is(
       .works-grid .tile:is(:hover,:has(:focus-visible)) .art[data-playing],
@@ -189,6 +213,8 @@ img, .eyes { display:block; width:100%; height:auto; }
     }
   }
 }
+@keyframes peek { 45% { translate:0 -4%; rotate:-3deg; } }
+@keyframes write { to { stroke-dashoffset:-1.1; } }
 @keyframes wink {
   0%,100% { clip-path:inset(0 0 100%) fill-box; }
   34%,62% { clip-path:inset(0) fill-box; }

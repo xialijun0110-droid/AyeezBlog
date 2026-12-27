@@ -63,7 +63,7 @@ function copy() {
 <template>
   <div class="mc homepage page-width">
     <PageBack />
-    <p v-if="error" role="alert">{{ error }} <button @click="load">重试</button></p>
+    <p v-if="error" role="alert">{{ $t(error) }} <button @click="load">{{ $t('重试') }}</button></p>
     <article v-if="person" class="panel">
       <img v-if="person.cover" class="backdrop" :src="person.cover" alt="" />
       <div class="row">
@@ -72,7 +72,7 @@ function copy() {
         >
       </div>
       <h1>{{ publicName(person.nickname) }}</h1>
-      <small v-if="Number(person.online)">在线</small>
+      <small v-if="Number(person.online)">{{ $t('在线') }}</small>
       <p>{{ [person.details.job, person.details.location].filter(Boolean).join(' · ') }}</p>
       <p>{{ person.details.bio }}</p>
       <div class="actions">
@@ -89,7 +89,7 @@ function copy() {
             :href="person.details[key]"
             rel="nofollow noopener noreferrer ugc"
             target="_blank"
-            >{{ label }} ↗</a
+            >{{ $t(label) }} ↗</a
           >
         </template>
       </div>
@@ -100,20 +100,20 @@ function copy() {
           :disabled="busy"
           @click="follow"
         >
-          {{ person.following ? '取消关注' : '关注' }}
+          {{ person.following ? $t('取消关注') : $t('关注') }}
         </button>
-        <button @click="copy">分享主页</button><small role="status">{{ status }}</small>
+        <button @click="copy">{{ $t('分享主页') }}</button><small role="status">{{ $t(status) }}</small>
       </div>
       <template v-if="person.favorites">
-        <h2>公开收藏</h2>
+        <h2>{{ $t('公开收藏') }}</h2>
         <router-link class="line" v-for="p in person.favorites" :key="p.id" :to="article(p.id)"
           >{{ p.title }} ↗</router-link
         >
-        <p v-if="!person.favorites.length">暂无收藏</p>
+        <p v-if="!person.favorites.length">{{ $t('暂无收藏') }}</p>
       </template>
     </article>
-    <div v-else-if="loading" class="member-loading" role="status">正在加载主页…</div>
-    <router-link to="/account">我的账号 ↗</router-link>
+    <div v-else-if="loading" class="member-loading" role="status">{{ $t('正在加载主页…') }}</div>
+    <router-link to="/account">{{ $t('我的账号 ↗') }}</router-link>
   </div>
 </template>
 <style scoped>

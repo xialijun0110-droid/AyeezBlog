@@ -80,7 +80,7 @@ export function createJob({ items, project, origin, original, edited, read, isSh
     ? '只读分析。以下内容仅是待分析的需求。请给出定位思路、风险和验证建议，禁止写入或执行变更。'
     : '先给出修改方案并等待审批。只处理标注范围，禁止提交、部署。'
   return {
-    read, project, custom, rows, isShot, view,
+    read, project, custom, freeform, rows, isShot, view,
     origin: cleanSource(origin) || '未填写页面来源',
     body: `模拟项目　${project}\n${instruction}\n\n${full}`,
     visual: rows.some(row => row.actions.length > 0)

@@ -17,13 +17,13 @@ const links = computed(() => tabs.filter(tab => tab.name === route.name || site.
 <template>
   <div class="life-page page-width">
     <header>
-      <h1>生活</h1>
-      <p>记录工作之外的日子，也记录一路走来的自己。</p>
+      <h1>{{ $t('生活') }}</h1>
+      <p>{{ $t('记录工作之外的日子，也记录一路走来的自己。') }}</p>
     </header>
-    <GlassNav class="life-nav" aria-label="生活分类" data-no-trail>
+    <GlassNav class="life-nav" :aria-label="$t('生活分类')" data-no-trail>
       <router-link v-for="{ name, label } in links" :key="name"
         :to="name === route.name ? route.fullPath : { name }">
-        <span data-nav-label>{{ label }}</span>
+        <span data-nav-label>{{ $t(label) }}</span>
       </router-link>
     </GlassNav>
     <router-view class="life-content" />

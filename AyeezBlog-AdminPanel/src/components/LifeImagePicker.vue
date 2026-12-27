@@ -69,7 +69,7 @@ function choose(file) {
 
 <template>
   <el-button aria-haspopup="dialog" @click="open = true">从文件中心选择</el-button>
-  <el-dialog v-model="open" title="选择本地图片" width="min(820px, 94vw)" top="6vh" append-to-body
+  <el-dialog v-model="open" title="选择本地图片" width="min(820px, 94vw)" append-to-body
     destroy-on-close @open="load()" @close="cancel">
     <ListSearch v-model="keyword" placeholder="按名称或文件 ID 搜索" :maxlength="100"
       :filter="folder" :search="load" :busy="loading" @clear="load()">

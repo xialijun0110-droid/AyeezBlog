@@ -167,3 +167,55 @@ html.dark .el-overlay {
     transition: none;
   }
 }
+
+/* 日历在窄屏和横屏下停靠底部，避免 Popper 把第二个月或最后几行日期推到视口外。 */
+@media (max-width: 780px), (max-height: 720px) {
+  .el-popper.el-picker__popper {
+    position: fixed !important;
+    inset: auto 0 max(8px, env(safe-area-inset-bottom)) !important;
+    margin-inline: auto !important;
+    transform: none !important;
+    width: fit-content;
+    border-radius: var(--card-radius);
+    box-shadow: 0 6px 32px #0002;
+  }
+  .el-picker__popper .el-popper__arrow { display: none; }
+  .el-picker__popper .el-picker-panel {
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 58px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-radius: inherit;
+  }
+  .el-picker__popper .el-date-picker .el-picker-panel__content { width: auto; margin: 10px; }
+  .el-picker__popper .el-date-table td { padding-block: 1px; }
+  .el-picker__popper .el-date-range-picker__content { padding: 8px; }
+}
+@media (max-width: 780px) {
+  .el-date-range-picker .el-picker-panel__sidebar {
+    position: static;
+    display: flex;
+    width: 100%;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    padding: 0;
+  }
+  .el-date-range-picker .el-picker-panel__shortcut {
+    text-align: center;
+    padding: 6px 0;
+    font-size: 13px;
+  }
+  .el-date-range-picker .el-picker-panel__body {
+    min-width: 0;
+    display: flex;
+    margin: 0;
+  }
+}
+@media (max-width: 600px) {
+  .el-date-range-picker .el-picker-panel__body { flex-direction: column; }
+  .el-date-range-picker .el-date-range-picker__content { width: 100%; }
+  .el-date-range-picker .el-date-range-picker__content.is-left {
+    border: 0;
+    border-bottom: 1px solid var(--thin);
+  }
+}

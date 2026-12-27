@@ -174,6 +174,9 @@ button:disabled {
   min-width: 0;
   padding-inline: 38px var(--count-space, 80px);
 }
+/* 空输入框优先显示英文提示，输入后再为计数留出空间。 */
+.search-count:lang(en) input:placeholder-shown { --count-space: 10px; }
+.search-count:lang(en) input:placeholder-shown + .input-count { visibility: hidden; }
 .search-count .input-count {
   position: absolute;
   top: 50%;
@@ -222,6 +225,23 @@ button:disabled {
   .app-main :is(.search-field, .search-count) > input {
     font-size: 16px;
   }
+}
+.twikoo:lang(en) .tk-comments-title,
+.twikoo:lang(en) .tk-comments-actions,
+.twikoo:lang(en) .tk-comments-sort { flex-wrap: wrap; }
+/* 文章侧栏和嵌套回复都会压缩表单，按表单所在列的宽度切换布局。 */
+.twikoo:lang(en) .tk-col:has(> .tk-meta-input) { container: comment-fields / inline-size; }
+@container comment-fields (max-width: 570px) {
+  .twikoo .tk-meta-input { flex-direction: column; gap: 8px; }
+  .twikoo .tk-meta-input .el-input { width: 100%; }
+  .twikoo .tk-meta-input .el-input + .el-input { margin-left: 0; margin-top: 0; }
+}
+@container comment-fields (max-width: 680px) {
+  .twikoo:lang(en) .tk-meta-input .el-input .el-input-group__prepend { padding-inline: 8px; }
+  .twikoo:lang(en) .tk-meta-input .el-input__inner { padding-inline: 8px; }
+}
+@media (max-width: 480px) {
+  .twikoo:lang(en) .tk-submit .tk-row.actions { flex-wrap: wrap; margin-left: 0; }
 }
 .twikoo [data-input-count] {
   position: relative;

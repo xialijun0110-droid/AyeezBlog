@@ -1,12 +1,12 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
-import { ElConfigProvider, ElDatePicker, ElMessage, ElMessageBox, ElOption, ElSelect } from 'element-plus'
-import zhCn from 'element-plus/es/locale/lang/zh-cn'
+import { ElDatePicker, ElMessage, ElMessageBox, ElOption, ElSelect } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 import { readPageState, savePageState } from '@/utils/navigation'
 import { isCover, isPublicLink } from '@/utils/showcase'
+import { useDraftEditor } from '@/utils/useDraftEditor'
 import MediaUpload from './MediaUpload.vue'
 
 const endpoint = '/admin/studio/journey'
@@ -21,12 +21,15 @@ const visible = computed(() => entries.value.filter(row => !filter.value || row.
 const loading = ref(false)
 const saving = ref(false)
 const problem = ref('')
-const open = ref(false)
 const draft = ref()
 const upload = ref()
 const busy = computed(() => loading.value || saving.value || upload.value?.busy)
+const { open, begin, canLeave, close } = useDraftEditor(draft, {
+  // 标签首次打开后会一直挂载，后台读取列表不应拦住其他标签的返回。
+  blocked: isOpen => saving.value || upload.value?.busy || (isOpen && loading.value),
+  message: '关闭后会丢失本次修改。'
+})
 let editing
-let original
 
 function update(data) {
   if (!Array.isArray(data?.entries) || typeof data.version !== 'string') {
@@ -59,21 +62,9 @@ function edit(row) {
   draft.value = row ? { ...row } : {
     date: '', category: filter.value || 'work', title: '', description: '', image: '', link: '', published: false
   }
-  original = JSON.stringify(draft.value)
-  open.value = true
+  begin()
 }
 
-async function canLeave() {
-  // 标签首次打开后会一直挂载，后台读取列表不应拦住其他标签的返回。
-  if (saving.value || upload.value?.busy || (open.value && loading.value)) return false
-  if (!open.value || original === JSON.stringify(draft.value)) return true
-  return ElMessageBox.confirm('关闭后会丢失本次修改。', '放弃编辑？', {
-    confirmButtonText: '放弃修改', cancelButtonText: '继续编辑'
-  }).then(() => true).catch(() => false)
-}
-async function close() {
-  if (await canLeave()) open.value = false
-}
 onBeforeRouteLeave((to, from) => {
   savePageState(from, { journeyFilter: filter.value })
   return to.path === '/login' || canLeave()
@@ -154,14 +145,12 @@ async function remove(row) {
     </template>
   </section>
   <el-dialog v-model="open" :title="editing ? '编辑经历' : '新增经历'" width="min(580px, 94vw)"
-    top="5vh" :before-close="close" :close-on-click-modal="false" append-to-body destroy-on-close>
+    :before-close="close" :close-on-click-modal="false" append-to-body destroy-on-close>
     <el-form v-if="draft" label-position="top" :disabled="saving || loading" @submit.prevent>
       <div class="fields">
         <el-form-item label="月份" required>
-          <el-config-provider :locale="zhCn">
-            <el-date-picker v-model="draft.date" type="month" value-format="YYYY-MM" format="YYYY 年 M 月"
-              placeholder="选择月份" :editable="false" style="width:100%" />
-          </el-config-provider>
+          <el-date-picker v-model="draft.date" type="month" value-format="YYYY-MM" format="YYYY 年 M 月"
+            placeholder="选择月份" :editable="false" style="width:100%" />
         </el-form-item>
         <el-form-item label="类别" required>
           <el-select v-model="draft.category">
@@ -207,7 +196,7 @@ async function remove(row) {
 .hint { line-height: 1.65; margin: 6px 0 12px }
 [role=alert] { color: var(--el-color-danger); text-align: left; margin-bottom: 12px }
 article, .image-field { display: flex; align-items: center; width: 100%; gap: 12px }
-article { padding: 16px 0; border-top: 1px solid var(--thin); flex-wrap: wrap }
+article { padding: 12px 0; border-top: 1px solid var(--thin); flex-wrap: wrap }
 .summary { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere }
 .summary h3 { margin: 3px 0; font-size: 16px }
 .summary strong { color: var(--note) }

@@ -102,69 +102,69 @@ async function share(){
 </script>
 
 <template>
-  <nav class="preview-nav cv-between" aria-label="模板预览导航">
-    <PageBack :fallback="list" :fallback-label="fromHome?'简历制作':'模板广场'"/>
+  <nav class="preview-nav cv-between" :aria-label="$t('模板预览导航')">
+    <PageBack :fallback="list" :fallback-label="fromHome?$t('简历制作','Builder'):$t('模板广场')"/>
     <div v-if="index>=0 && results.length>1" class="steps">
-      <button :disabled="index===0 || busy" @click="step(-1)"><Icon name="left"/>上一款</button>
+      <button :disabled="index===0 || busy" @click="step(-1)"><Icon name="left"/>{{$t('上一款')}}</button>
       <span aria-live="polite">{{index+1}} / {{results.length}}</span>
-      <button :disabled="index===results.length-1 || busy" @click="step(1)">下一款<Icon name="right"/></button>
+      <button :disabled="index===results.length-1 || busy" @click="step(1)">{{$t('下一款')}}<Icon name="right"/></button>
     </div>
   </nav>
-  <p v-if="loading" class="cv-empty cv-pending" role="status">正在加载模板…</p>
-  <div v-else-if="error" class="cv-empty cv-error" role="alert">{{error}}<button @click="$emit('retry')">重新加载</button></div>
+  <p v-if="loading" class="cv-empty cv-pending" role="status">{{$t('正在加载模板…')}}</p>
+  <div v-else-if="error" class="cv-empty cv-error" role="alert">{{$t(error)}}<button @click="$emit('retry')">{{$t('重新加载')}}</button></div>
   <div v-else-if="!sample" class="cv-empty" role="status">
-    模板不存在或已下架<router-link :to="{name:'ResumeTemplates'}">查看其他模板</router-link>
+    {{$t('模板不存在或已下架')}}<router-link :to="{name:'ResumeTemplates'}">{{$t('查看其他模板')}}</router-link>
   </div>
   <div v-else class="preview-layout" :class="{'has-link':manualLink}">
     <TemplateReader :key="sample.id" :doc="doc" :sample-photo="sample.photo" :source="source" @pages="pages=$event"/>
-    <aside class="preview-info" aria-label="模板详情">
+    <aside class="preview-info" :aria-label="$t('模板详情')">
       <div class="heading">
         <h1>{{sample.name}}</h1>
         <p>{{sample.title}}</p>
       </div>
       <div class="cv-labels">
-        <span v-for="role in [...new Set(sample.roles.split(' '))]" :key="role" :title="role">{{role}}</span>
+        <span v-for="role in [...new Set(sample.roles.split(' '))]" :key="role" :title="$t(role)">{{$t(role)}}</span>
       </div>
       <dl>
-        <div><dt>模板风格</dt><dd>{{sample.styles.split(' ').join(' · ')}}</dd></div>
-        <div v-if="pages"><dt>简历页数</dt><dd>{{pages}} 页</dd></div>
-        <div><dt>纸张规格</dt><dd>A4</dd></div>
+        <div><dt>{{$t('模板风格')}}</dt><dd>{{sample.styles.split(' ').map(style=>$t(style)).join(' · ')}}</dd></div>
+        <div v-if="pages"><dt>{{$t('简历页数')}}</dt><dd>{{pages}} {{$t('页',pages===1?'page':'pages')}}</dd></div>
+        <div><dt>{{$t('纸张规格')}}</dt><dd>A4</dd></div>
       </dl>
-      <div class="color-picker" role="group" aria-label="选择颜色">
-        <span>选择颜色<code>{{doc.layout.color}}</code></span>
+      <div class="color-picker" role="group" :aria-label="$t('选择颜色')">
+        <span>{{$t('选择颜色')}}<code>{{doc.layout.color}}</code></span>
         <div class="palette">
-          <button v-for="[name,color] in palette" :key="color" type="button" :title="name" :aria-label="name"
+          <button v-for="[name,color] in palette" :key="color" type="button" :title="$t(name)" :aria-label="$t(name)"
             :style="{backgroundColor:color}" :aria-pressed="doc.layout.color===color" @click="doc.layout.color=color"></button>
-          <label title="自定义颜色" :class="{selected:custom}" :style="custom?{background:doc.layout.color}:null">
-            <input type="color" aria-label="自定义颜色" v-model="doc.layout.color"/>
+          <label :title="$t('自定义颜色')" :class="{selected:custom}" :style="custom?{background:doc.layout.color}:null">
+            <input type="color" :aria-label="$t('自定义颜色')" v-model="doc.layout.color"/>
           </label>
         </div>
       </div>
       <div class="primary-actions">
         <button class="cv-btn hot" :disabled="busy || checking" :aria-busy="busy && action==='create'" @click="choose">
           <span v-if="busy && action==='create'" class="motion-busy" aria-hidden="true"></span>
-          {{busy && action==='create'?'创建中…':'使用模板'}}
+          {{busy && action==='create'?$t('创建中…'):$t('使用模板')}}
         </button>
         <button class="cv-btn favorite" :aria-pressed="favorited" :aria-busy="busy && action==='favorite'" :disabled="busy || checking || favoritePending" @click="favorite">
           <span v-if="busy && action==='favorite'" class="motion-busy" aria-hidden="true"></span>
-          <Icon v-else name="heart"/>{{favorited?'已收藏':'收藏'}}
+          <Icon v-else name="heart"/>{{favorited?$t('已收藏'):$t('收藏','Save')}}
         </button>
-        <button class="cv-btn share" title="复制模板链接" :disabled="copying" :aria-busy="copying" @click="share">
+        <button class="cv-btn share" :title="$t('复制模板链接')" :disabled="copying" :aria-busy="copying" @click="share">
           <span v-if="copying" class="motion-busy" aria-hidden="true"></span>
-          <Icon v-else :name="copied?'check':'share'" :class="{copied}"/><span aria-live="polite">{{copied?'已复制':'分享链接'}}</span>
+          <Icon v-else :name="copied?'check':'share'" :class="{copied}"/><span aria-live="polite">{{copied?$t('已复制'):$t('分享链接','Share')}}</span>
         </button>
       </div>
       <div v-if="manualLink" class="manual-link" @keydown.esc="manualLink=''">
-        <label>请手动复制模板链接
+        <label>{{$t('请手动复制模板链接')}}
           <input ref="linkInput" class="cv-control" readonly :value="manualLink" @focus="$event.target.select()"/>
         </label>
-        <button class="cv-icon" aria-label="关闭分享链接" @click="manualLink=''"><Icon name="close"/></button>
+        <button class="cv-icon" :aria-label="$t('关闭分享链接')" @click="manualLink=''"><Icon name="close"/></button>
       </div>
       <button class="source" :aria-pressed="source" @click="toggleSource">
-        <Icon :name="source?'file':'code'"/>{{source?'查看预览':'查看 Markdown 源码'}}
+        <Icon :name="source?'file':'code'"/>{{source?$t('查看预览'):$t('查看 Markdown 源码')}}
       </button>
       <div v-show="!source" id="template-zoom"></div>
-      <small v-if="sample.photo">示例头像仅供预览，使用模板后可上传自己的照片。</small>
+      <small v-if="sample.photo">{{$t('示例头像仅供预览，使用模板后可上传自己的照片。')}}</small>
     </aside>
   </div>
 </template>

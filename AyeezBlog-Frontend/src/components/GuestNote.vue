@@ -1,4 +1,5 @@
 <script setup>
+import { displayDate } from '@/utils/portfolio'
 defineProps({ item: { type: Object, required: true }, index: Number, pinned: Boolean })
 </script>
 <template>
@@ -7,8 +8,8 @@ defineProps({ item: { type: Object, required: true }, index: Number, pinned: Boo
     <div class="xa-person">
       <img class="xa-face" :src="'/faces/' + (index % 6) + '.svg'" alt="" width="30" height="30" />
       <span
-        ><b>{{ item.name }}</b
-        ><small>{{ item.label }}</small></span
+        ><b>{{ item.name || $t('匿名') }}</b
+        ><small>{{ item.label || displayDate(item.created, $locale) || $t('读者') }}</small></span
       >
       <svg v-if="pinned" class="xa-mark" viewBox="0 0 24 24" aria-hidden="true">
         <path v-if="index === 0" d="M3 20L12 4l9 16Z" fill="currentColor" />

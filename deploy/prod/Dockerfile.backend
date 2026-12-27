@@ -4,15 +4,17 @@ WORKDIR /workspace
 COPY pom.xml ./
 COPY blog-common/pom.xml blog-common/pom.xml
 COPY blog-pojo/pom.xml blog-pojo/pom.xml
+COPY blog-auth/pom.xml blog-auth/pom.xml
 COPY blog-server/pom.xml blog-server/pom.xml
-
-RUN mvn -B -ntp -DskipTests dependency:go-offline
 
 COPY blog-common/src blog-common/src
 COPY blog-pojo/src blog-pojo/src
+COPY blog-auth/src blog-auth/src
 COPY blog-server/src blog-server/src
 
-RUN mvn -B -ntp clean package && cp blog-server/target/blog-server-0.0.1-SNAPSHOT.jar /workspace/app.jar
+# 仅缓存实际构建使用的依赖，避免 go-offline 额外下载父 POM 中未使用的插件。
+RUN --mount=type=cache,id=ayeezblog-maven,target=/root/.m2/repository,sharing=locked \
+    mvn -B -ntp clean verify && cp blog-server/target/blog-server-0.0.1-SNAPSHOT.jar /workspace/app.jar
 
 FROM eclipse-temurin:21-jre-jammy
 ENV TZ=Asia/Shanghai

@@ -62,7 +62,7 @@ async function load() {
   error.value = ''
   try {
     card.value = tool.value ?? await studio('project?key=' + encodeURIComponent(route.params.key))
-    if (alive) updatePageSeo({ title: card.value.name, description: card.value.description, canonicalPath: route.path })
+    if (alive) updatePageSeo({ localize: Boolean(tool.value), title: card.value.name, description: card.value.description, canonicalPath: route.path })
   } catch (e) { error.value = e.message || '项目加载失败' }
 }
 async function changeTab(name) {
@@ -95,77 +95,77 @@ onBeforeUnmount(() => { alive = false; clearTimeout(copyTimer) })
 
 <template>
   <section class="project-page page-width detail">
-    <div class="back-link"><PageBack fallback="/projects" fallback-label="返回项目展示" /><span v-if="card"> /　{{ card.name }}</span></div>
-    <p v-if="error" class="status" role="alert">{{ error }}　<button @click="load">重试</button></p>
-    <p v-else-if="!card" class="status" role="status">正在加载项目…</p>
+    <div class="back-link"><PageBack fallback="/projects" :fallback-label="$t('返回项目展示')" /><span v-if="card"> /　{{ tool ? $t(card.name) : card.name }}</span></div>
+    <p v-if="error" class="status" role="alert">{{ $t(error) }}　<button @click="load">{{ $t('重试') }}</button></p>
+    <p v-else-if="!card" class="status" role="status">{{ $t('正在加载项目…') }}</p>
     <template v-else>
       <header class="intro">
         <div>
-          <div class="title"><h1>{{ card.name }}</h1>
-            <span v-if="detail.status || home">{{ detail.status || '本站项目' }}</span>
+          <div class="title"><h1>{{ tool ? $t(card.name) : card.name }}</h1>
+            <span v-if="detail.status || home">{{ (tool ? $t(detail.status) : detail.status) || $t('本站项目') }}</span>
           </div>
           <p v-if="intro.lead">{{ intro.lead }}</p>
         </div>
         <div class="actions">
-          <router-link v-if="card.path.startsWith('/')" class="page-action primary" :to="card.path">在线体验 ↗</router-link>
-          <a v-else class="page-action primary" :href="card.path" target="_blank" rel="noopener noreferrer">在线体验 ↗</a>
-          <button v-if="sectionEnabled('sharing')" class="page-action copy" aria-label="复制项目链接" title="复制项目链接" @click="share">
-            <Icon :name="copied ? 'check' : 'share'" /><span v-if="copied" role="status">已复制</span>
+          <router-link v-if="card.path.startsWith('/')" class="page-action primary" :to="card.path">{{ $t('在线体验 ↗') }}</router-link>
+          <a v-else class="page-action primary" :href="card.path" target="_blank" rel="noopener noreferrer">{{ $t('在线体验 ↗') }}</a>
+          <button v-if="sectionEnabled('sharing')" class="page-action copy" :aria-label="$t('复制项目链接')" :title="$t('复制项目链接')" @click="share">
+            <Icon :name="copied ? 'check' : 'share'" /><span v-if="copied" role="status">{{ $t('已复制') }}</span>
           </button>
         </div>
       </header>
-      <input v-if="shareUrl" aria-label="手动复制链接" :value="shareUrl" readonly @focus="$event.target.select()">
+      <input v-if="shareUrl" :aria-label="$t('手动复制链接')" :value="shareUrl" readonly @focus="$event.target.select()">
       <div v-if="images.length" class="gallery tile" @keydown.left="go(slide - 1)" @keydown.right="go(slide + 1)">
         <ToolProjectCover v-if="tool && slide === 0" :kind="tool.kind" detail v-on="posterEvents" />
-        <img v-else-if="!failed" :key="slide" :class="{ screen: tool }" :src="images[slide]" :alt="card.name + ' 展示图 ' + (slide+1)" @error="failed=true">
-        <p v-else>图片加载失败　<button @click="failed=false">重试</button></p>
+        <img v-else-if="!failed" :key="slide" :class="{ screen: tool }" :src="images[slide]" :alt="(tool ? $t(card.name) : card.name) + $t(' 展示图 ') + (slide+1)" @error="failed=true">
+        <p v-else>{{ $t('图片加载失败') }}　<button @click="failed=false">{{ $t('重试') }}</button></p>
         <template v-if="images.length > 1">
-          <button class="prev" aria-label="上一张" @click="go(slide-1)"><Icon name="left" /></button>
-          <button class="next" aria-label="下一张" @click="go(slide+1)"><Icon name="right" /></button>
+          <button class="prev" :aria-label="$t('上一张')" @click="go(slide-1)"><Icon name="left" /></button>
+          <button class="next" :aria-label="$t('下一张')" @click="go(slide+1)"><Icon name="right" /></button>
           <div class="dots">
-            <button v-for="(_,i) in images" :key="i" :aria-label="'第 '+(i+1)+' 张'" :aria-pressed="slide===i" @click="go(i)"></button>
+            <button v-for="(_,i) in images" :key="i" :aria-label="$t(`第 ${i+1} 张`, `Image ${i+1}`)" :aria-pressed="slide===i" @click="go(i)"></button>
           </div>
         </template>
       </div>
       <div v-else-if="card.icon === 'resume'" class="gallery tile cat-poster" v-on="posterEvents">
         <ResumeProjectCover />
       </div>
-      <nav aria-label="项目详情">
-        <button v-for="name in tabs" :key="name" :aria-pressed="tab===name" @click="changeTab(name)">{{ name }}</button>
+      <nav :aria-label="$t('项目详情')">
+        <button v-for="name in tabs" :key="name" :aria-pressed="tab===name" @click="changeTab(name)">{{ $t(name) }}</button>
       </nav>
       <div class="layout">
         <section v-if="tab==='项目介绍'">
-          <h2>关于项目</h2>
-          <p class="body">{{ intro.body || '暂无详细介绍' }}</p>
+          <h2>{{ $t('关于项目') }}</h2>
+          <p class="body">{{ intro.body || $t('暂无详细介绍') }}</p>
           <router-link class="feature" v-for="tool in tools" :key="tool.path" :to="tool.path">
             <span><Icon :name="tool.path==='/explore'?'search':'book'" /></span>
             <div><strong>{{ tool.name }}</strong><p>{{ tool.description }}</p></div>
           </router-link>
         </section>
         <section v-else-if="tab==='技术架构'">
-          <h2>技术架构</h2>
+          <h2>{{ $t('技术架构') }}</h2>
           <p v-if="detail.architecture" class="body">{{ detail.architecture }}</p>
           <div class="layers" v-else-if="groups.length">
-            <div v-for="[name,tags] in groups" :key="name"><strong>{{ name }}</strong><span v-for="tag in tags" :key="tag">{{ tag }}</span></div>
+            <div v-for="[name,tags] in groups" :key="name"><strong>{{ $t(name) }}</strong><span v-for="tag in tags" :key="tag">{{ tag }}</span></div>
           </div>
-          <p v-else>暂未发布架构说明</p>
+          <p v-else>{{ $t('暂未发布架构说明') }}</p>
         </section>
-        <section v-else-if="tab==='项目复盘'" aria-label="项目复盘">
+        <section v-else-if="tab==='项目复盘'" :aria-label="$t('项目复盘')">
           <p class="body">{{ detail.retrospective }}</p>
         </section>
         <section v-else>
-          <h2>更新日志</h2>
+          <h2>{{ $t('更新日志') }}</h2>
           <p v-if="detail.changes" class="body">{{ detail.changes }}</p>
-          <p v-else-if="logBusy" role="status">正在加载日志…</p>
-          <p v-else-if="logError" role="alert">{{ logError }}　<button @click="changeTab(tab)">重试</button></p>
-          <p v-else-if="!logs?.length">暂无更新记录</p>
+          <p v-else-if="logBusy" role="status">{{ $t('正在加载日志…') }}</p>
+          <p v-else-if="logError" role="alert">{{ $t(logError) }}　<button @click="changeTab(tab)">{{ $t('重试') }}</button></p>
+          <p v-else-if="!logs?.length">{{ $t('暂无更新记录') }}</p>
           <article v-else v-for="log in logs" :key="log.version">
             <strong>{{ log.version }}　{{ log.date }}</strong><p v-for="(item,i) in log.changes" :key="i">{{ item }}</p>
           </article>
         </section>
         <aside v-if="groups.length && tab!=='技术架构'" class="tile">
-          <h3><Icon name="stack" />技术栈</h3>
-          <dl><div v-for="[name,tags] in groups" :key="name"><dt>{{ name }}</dt><dd>{{ tags.join('　·　') }}</dd></div></dl>
+          <h3><Icon name="stack" />{{ $t('技术栈') }}</h3>
+          <dl><div v-for="[name,tags] in groups" :key="name"><dt>{{ $t(name) }}</dt><dd>{{ tags.join('　·　') }}</dd></div></dl>
         </aside>
       </div>
     </template>

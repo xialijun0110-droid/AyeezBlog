@@ -1,10 +1,11 @@
+import { t } from '../i18n/index.js'
 // 站内公开链接只接受服务端分配的标识，旧版用户名和缺失的 ID 都不生成链接。
 export const isPublicId = id => typeof id === 'string' && /^[a-f0-9]{32}$/.test(id)
 export const home = id => isPublicId(id) ? '/u/' + id : ''
 
 export function publicName(nickname, username) {
   const name = nickname?.trim()
-  if (!name || (username && name.replace(/^@/, '').toLowerCase() === username.trim().toLowerCase())) return '用户'
+  if (!name || (username && name.replace(/^@/, '').toLowerCase() === username.trim().toLowerCase())) return t('用户')
   return name
 }
 

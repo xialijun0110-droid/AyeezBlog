@@ -60,17 +60,17 @@ function save() {
   <form @submit.prevent="save">
     <fieldset :disabled="busy">
       <section class="panel">
-        <h2>外观和排版</h2>
+        <h2>{{ $t('外观和排版') }}</h2>
         <div class="pairs">
           <label v-for="([title, options], key) in parts" :key="key"
-            >{{ title }}
+            >{{ $t(title) }}
             <select v-model="values[key]">
-              <option v-for="(name, k) in options" :key="k" :value="k">{{ name }}</option>
+              <option v-for="(name, k) in options" :key="k" :value="k">{{ name === '关闭' ? $t(name, 'Off') : $t(name) }}</option>
             </select>
           </label>
         </div>
         <label
-          >正文字号 · {{ values.size }} px<input type="range" min="14" max="24" v-model="values.size"
+          >{{ $t('正文字号 ·') }} {{ values.size }} px<input type="range" min="14" max="24" v-model="values.size"
         /></label>
         <div
           class="sample"
@@ -80,14 +80,14 @@ function save() {
             borderColor: values.accent === 'default' ? 'var(--spot)' : values.accent,
           }"
         >
-          在代码与生活之间，留下一点思考。
+          {{ $t('在代码与生活之间，留下一点思考。') }}
         </div>
-        <small>手机上始终单列。减少或关闭动画也会停用拖尾。</small>
+        <small>{{ $t('手机上始终单列。减少或关闭动画也会停用拖尾。') }}</small>
       </section>
       <section class="panel" v-for="(group, title) in groups" :key="title">
-        <h2>{{ title }}</h2>
+        <h2>{{ $t(title) }}</h2>
         <label class="line" v-for="(name, key) in group" :key="key"
-          >{{ name }}
+          >{{ $t(name) }}
           <input
             type="checkbox"
             role="switch"
@@ -98,14 +98,14 @@ function save() {
           />
         </label>
         <small v-if="group.public"
-          >公开后，访客可看到用户名、头像、封面、职业、所在城市、简介、技能与加入日期。笔记和邮箱始终私密。</small
+          >{{ $t('公开后，访客可看到用户名、头像、封面、职业、所在城市、简介、技能与加入日期。笔记和邮箱始终私密。') }}</small
         >
-        <small v-if="group.history">关闭后停止记录。已有记录可在「我的书架」中清空。</small>
-        <small v-if="group.news">安全提醒与站点公告始终保留。</small>
+        <small v-if="group.history">{{ $t('关闭后停止记录。已有记录可在「我的书架」中清空。') }}</small>
+        <small v-if="group.news">{{ $t('安全提醒与站点公告始终保留。') }}</small>
       </section>
       <div class="actions">
-        <button class="primary">保存偏好</button>
-        <span role="alert" v-if="error">{{ error }}</span>
+        <button class="primary">{{ $t('保存偏好') }}</button>
+        <span role="alert" v-if="error">{{ $t(error) }}</span>
       </div>
     </fieldset>
   </form>

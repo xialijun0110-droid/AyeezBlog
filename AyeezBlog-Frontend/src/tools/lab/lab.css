@@ -423,3 +423,20 @@ html.dark .lab-tool .mascot img { filter: drop-shadow(0 0 1px #ffda7188); }
 @media (prefers-reduced-motion: reduce) {
   .lab-tool *, .lab-tool *:before, .lab-tool *:after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* 英文标题和阶段名较长，小屏允许分行，保留原来的操作顺序。 */
+.lab-tool:lang(en) .stepper > div { flex-direction: column; }
+.lab-tool:lang(en) .node { grid-template-columns: minmax(0, 1fr); }
+.lab-tool:lang(en) .node :is(strong, small) { white-space: normal; overflow-wrap: anywhere; }
+.lab-tool:lang(en) :is(.intro .actions, .help-actions, .bench-heading, .go-row, .graph > .row, .road > .row) { flex-wrap: wrap; }
+@media (max-width: 600px) {
+  .lab-tool:lang(en) .workspace-bar .tabs { gap: clamp(6px, 3vw, 18px); }
+  .lab-tool:lang(en) .workspace-bar .tabs button { padding-inline: 0; font-size: 14px; }
+  .lab-tool:lang(en) .filters > div { display: flex; flex-wrap: wrap; row-gap: 4px; }
+  .lab-tool:lang(en) .measure { display: block; }
+  .lab-tool:lang(en) .wrap-table :is(td, th) { white-space: normal; }
+}
+@media (max-width: 400px) {
+  .lab-tool:lang(en) .saved { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 6px; }
+  .lab-tool:lang(en) .saved .go { grid-column: 2; margin-left: 0; justify-self: start; }
+}

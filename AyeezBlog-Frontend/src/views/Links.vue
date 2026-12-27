@@ -3,11 +3,11 @@
     <div class="links-inner page-width">
       <div class="links-header">
         <div class="links-tagline section-label">LINKS</div>
-        <h1 class="links-title-gradient">{{ $route.meta.title }}</h1>
+        <h1 class="links-title-gradient">{{ $t($route.meta.title) }}</h1>
       </div>
-      <p class="links-subtitle">这里是{{ $site.owner }} 的友链小角落，欢迎互相串门。</p>
-      <p v-if="loadingLinks" class="links-status">友链加载中...</p>
-      <p v-else-if="linksError" class="links-status links-status-error">{{ linksError }}</p>
+      <p class="links-subtitle">{{ $t(`这里是${$site.displayOwner} 的友链小角落，欢迎互相串门。`, `Welcome to ${$site.displayOwner}’s collection of friends’ websites.`) }}</p>
+      <p v-if="loadingLinks" class="links-status">{{ $t('友链加载中...') }}</p>
+      <p v-else-if="linksError" class="links-status links-status-error">{{ $t(linksError) }}</p>
 
       <!-- 友链列表（按分组展示） -->
       <div v-for="(group, gIndex) in friendGroups" :key="gIndex" class="links-group">
@@ -22,7 +22,7 @@
               <div class="link-meta">
                 <h2 class="link-name">{{ site.name }}</h2>
                 <p class="link-descr">
-                  {{ site.descr || '这个站长有点酷，还没写简介~' }}
+                  {{ site.descr || $t('这个站长有点酷，还没写简介~') }}
                 </p>
               </div>
             </div>
@@ -32,58 +32,54 @@
 
       <!-- 友链说明 & 格式 -->
       <div class="links-rules">
-        <h2 class="rules-title">想交换友链吗？</h2>
+        <h2 class="rules-title">{{ $t('想交换友链吗？') }}</h2>
         <p>
-          想交换友链的可以在下方
-          <span class="highlight">友链评论区</span>
-          底下留言哦！
+          {{ $t('想交换友链的可以在下方') }}
+          <span class="highlight">{{ $t('友链评论区') }}</span>
+          {{ $t('底下留言哦！') }}
         </p>
-        <p class="rules-subtitle">请先确保以下几点：</p>
+        <p class="rules-subtitle">{{ $t('请先确保以下几点：') }}</p>
         <ul>
           <li>
-            你已经将
-            <span class="highlight">{{ $site.name }}</span>
-            添加至贵站友链
+            {{ $t('你已经将') }}
+            <span class="highlight">{{ $site.displayName }}</span>
+            {{ $t('添加至贵站友链') }}
           </li>
           <li>
-            你的网站内容
-            <span class="highlight">符合中国大陆法律法规</span>
+            {{ $t('你的网站内容') }}
+            <span class="highlight">{{ $t('符合中国大陆法律法规') }}</span>
           </li>
           <li>
-            你的网站可以在
-            <span class="highlight">1 分钟内加载完成首屏</span>
+            {{ $t('你的网站可以在') }}
+            <span class="highlight">{{ $t('1 分钟内加载完成首屏') }}</span>
           </li>
           <li>
-            在你的网站里面
-            <span class="highlight">加上我的友链</span>
+            {{ $t('在你的网站里面') }}
+            <span class="highlight">{{ $t('加上我的友链') }}</span>
           </li>
         </ul>
 
-        <h3 class="rules-subtitle-strong">我的友链信息：</h3>
+        <h3 class="rules-subtitle-strong">{{ $t('我的友链信息：') }}</h3>
         <pre class="links-code">
-- name: {{ $site.name }}
+- name: {{ $site.displayName }}
   link: {{ siteLink }}
   avatar: {{ $site.logo || siteLink + '/mark.svg' }}
   descr: {{ $site.bio }}
         </pre>
 
-        <h3 class="rules-subtitle-strong">你可以按这个格式留言：</h3>
+        <h3 class="rules-subtitle-strong">{{ $t('你可以按这个格式留言：') }}</h3>
         <pre class="links-code">
-- name: //[网站标题]
-  link: //[网站网址]
-  avatar: //[头像链接]
-  descr: //[一句话简介]
-  siteshot:
+{{ $t('- name: //[网站标题]\n  link: //[网站网址]\n  avatar: //[头像链接]\n  descr: //[一句话简介]\n  siteshot:') }}
         </pre>
 
         <p class="links-tip">
-          你的友链会在我看到信息的下次更新加上哦~ 如果发现我遗漏了可以戳戳我~
+          {{ $t('你的友链会在我看到信息的下次更新加上哦~ 如果发现我遗漏了可以戳戳我~') }}
         </p>
       </div>
 
       <!-- 友链评论区 -->
       <div class="comment-card">
-        <h2 class="comment-title">友链评论区</h2>
+        <h2 class="comment-title">{{ $t('友链评论区') }}</h2>
         <TwikooEmbed v-if="!loadingLinks" id="tlinkcomment" path="/link" />
       </div>
     </div>

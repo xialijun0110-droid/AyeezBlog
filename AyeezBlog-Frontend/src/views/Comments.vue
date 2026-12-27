@@ -3,18 +3,18 @@
     <div class="comments-inner page-width">
       <div class="comments-header">
         <div class="comments-tagline section-label">GUESTBOOK</div>
-        <h1 class="comments-title-gradient">{{ $route.meta.title }}</h1>
+        <h1 class="comments-title-gradient">{{ $t($route.meta.title) }}</h1>
       </div>
 
-      <p v-if="!twikooEnvId" class="comments-subtitle">评论服务尚未开启。<router-link to="/support-me">其他交流方式 ↗</router-link></p>
+      <p v-if="!twikooEnvId" class="comments-subtitle">{{ $t('评论服务尚未开启。') }}<router-link to="/support-me">{{ $t('其他交流方式 ↗') }}</router-link></p>
       <template v-else>
       <p class="comments-subtitle">
-        这里会把 <span class="highlight">全站所有评论</span>汇总到一起，欢迎在这里留言交流。
+        {{ $t('这里会把') }} <span class="highlight">{{ $t('全站所有评论') }}</span>{{ $t('汇总到一起，欢迎在这里留言交流。') }}
       </p>
 
       <div class="comment-card comment-card--all">
         <div class="card-header">
-          <h2 class="card-title">全站评论汇总</h2>
+          <h2 class="card-title">{{ $t('全站评论汇总') }}</h2>
           <div class="card-actions">
             <button
               class="seg-btn"
@@ -22,7 +22,7 @@
               :class="{ 'seg-btn--active': viewMode === 'recent' }"
               @click="viewMode = 'recent'"
             >
-              最新
+              {{ $t('最新') }}
             </button>
             <button
               class="seg-btn"
@@ -30,23 +30,23 @@
               :class="{ 'seg-btn--active': viewMode === 'tree' }"
               @click="viewMode = 'tree'"
             >
-              按页面/层级
+              {{ $t('按页面/层级') }}
             </button>
             <button class="refresh-btn" type="button" @click="loadAllSiteComments" :disabled="loadingAll">
-              {{ loadingAll ? `加载中 ${progressText}` : '刷新' }}
+              {{ loadingAll ? $t('加载中 ', 'Loading ') + progressText : $t('刷新') }}
             </button>
           </div>
         </div>
 
         <div class="recent-meta">
-          <span class="meta-pill">页面数：{{ siteUrls.length }}</span>
-          <span class="meta-pill">评论总数：{{ flatComments.length }}</span>
-          <span v-if="loadError" class="meta-error">加载失败：{{ loadError }}</span>
-          <span v-else-if="loadingAll" class="meta-muted">正在拉取全站评论，数量多时会稍慢…</span>
+          <span class="meta-pill">{{ $t('页面数：') }}{{ siteUrls.length }}</span>
+          <span class="meta-pill">{{ $t('评论总数：') }}{{ flatComments.length }}</span>
+          <span v-if="loadError" class="meta-error">{{ $t('加载失败：') }}{{ loadError }}</span>
+          <span v-else-if="loadingAll" class="meta-muted">{{ $t('正在拉取全站评论，数量多时会稍慢…') }}</span>
         </div>
 
         <div v-if="!loadingAll && !loadError && !flatComments.length" class="empty-state">
-          暂无评论数据。
+          {{ $t('暂无评论数据。') }}
         </div>
 
         <div v-if="viewMode === 'recent' && flatComments.length" class="recent-list">
@@ -62,12 +62,12 @@
             <img class="recent-avatar" :src="item.avatar || fallbackAvatar(item)" alt="" />
             <div class="recent-body">
               <div class="recent-top">
-                <span class="recent-nick">{{ item.nick || '匿名' }}</span>
+                <span class="recent-nick">{{ item.nick || $t('匿名') }}</span>
                 <span class="recent-time">{{ formatTime(item.created, item.relativeTime) }}</span>
               </div>
               <div class="recent-url">
                 {{ displayPath(item.url) }}
-                <span v-if="item._replyToNick" class="reply-tag">回复 @{{ item._replyToNick }}</span>
+                <span v-if="item._replyToNick" class="reply-tag">{{ $t('回复 @') }}{{ item._replyToNick }}</span>
               </div>
               <div class="recent-text">{{ item.commentText || '' }}</div>
             </div>
@@ -80,9 +80,9 @@
               <a class="group-link" :href="toHref(g.url)" target="_blank" rel="noopener">
                 {{ displayPath(g.url) }}
               </a>
-              <span class="group-count">{{ g.count }} 条</span>
+              <span class="group-count">{{ g.count }} {{ $t('条', g.count === 1 ? 'comment' : 'comments') }}</span>
             </div>
-            <div v-if="!g.items.length" class="group-empty">该页面暂无评论</div>
+            <div v-if="!g.items.length" class="group-empty">{{ $t('该页面暂无评论') }}</div>
             <div v-else class="tree-list">
               <CommentNode
                 v-for="node in g.items"
@@ -101,8 +101,8 @@
 
       <div class="comment-card">
         <div class="card-header">
-          <h2 class="card-title">留言区</h2>
-          <span class="meta-muted">提示：这里发表的是本页（/comments）评论</span>
+          <h2 class="card-title">{{ $t('留言区') }}</h2>
+          <span class="meta-muted">{{ $t('提示：这里发表的是本页（/comments）评论') }}</span>
         </div>
         <TwikooEmbed id="tcomment" class="twikoo-wrap" path="/comments" />
       </div>
@@ -112,50 +112,10 @@
 </template>
 
 <script>
-import { fetchAllPosts } from '@/api';
+import CommentNode from '@/components/CommentNode.vue';
 import TwikooEmbed from '@/components/TwikooEmbed.vue';
-import { getTwikooEnvId, mapCommentPathToPagePath, twikooKeysForUrl, htmlToText, fetchTwikooComments } from '@/utils/twikoo';
-
-const CommentNode = {
-  name: 'CommentNode',
-  props: {
-    node: { type: Object, required: true },
-    depth: { type: Number, required: true },
-    toHref: { type: Function, required: true },
-    formatTime: { type: Function, required: true },
-    displayPath: { type: Function, required: true },
-    fallbackAvatar: { type: Function, required: true }
-  },
-  template: `
-    <div class="node" :style="{ '--depth': depth }">
-      <div class="node-row">
-        <img class="node-avatar" :src="node.avatar || fallbackAvatar(node)" alt="" />
-        <div class="node-body">
-          <div class="node-top">
-            <span class="node-nick">{{ node.nick || '匿名' }}</span>
-            <span class="node-time">{{ formatTime(node.created, node.relativeTime) }}</span>
-          </div>
-          <div class="node-meta">
-            <a class="node-link" :href="toHref(node.url)" target="_blank" rel="noopener">{{ displayPath(node.url) }}</a>
-          </div>
-          <div class="node-text">{{ node.commentText || '' }}</div>
-        </div>
-      </div>
-      <div v-if="node.replies && node.replies.length" class="node-children">
-        <CommentNode
-          v-for="c in node.replies"
-          :key="c.id"
-          :node="c"
-          :depth="depth + 1"
-          :to-href="toHref"
-          :format-time="formatTime"
-          :display-path="displayPath"
-          :fallback-avatar="fallbackAvatar"
-        />
-      </div>
-    </div>
-  `
-};
+import { getTwikooEnvId, mapCommentPathToPagePath } from '@/utils/twikoo';
+import { loadCommentUrls, loadSiteComments } from '@/utils/siteComments';
 
 export default {
   name: 'Comments',
@@ -166,12 +126,11 @@ export default {
       viewMode: 'recent', // recent | tree
 
       loadingAll: false,
-      loadError: '',
-      partialErrors: [],
+      listErrors: [],
+      pageFailures: [],
       loadedUrls: 0,
-      totalUrls: 0,
-
-      _postsCache: [],
+      siteUrls: ['/comments', '/link'],
+      commentRequest: null,
       siteCommentMap: new Map()
     };
   },
@@ -181,16 +140,21 @@ export default {
       return getTwikooEnvId();
     },
     progressText() {
-      if (!this.totalUrls) return '';
-      return `${this.loadedUrls}/${this.totalUrls}`;
+      return `${this.loadedUrls}/${this.siteUrls.length}`;
     },
-    siteUrls() {
-      const urls = new Set(['/comments', '/link']);
-      (this._postsCache || []).forEach((p) => {
-        const id = p && (p.id ?? p.postId);
-        if (id || id === 0) urls.add(`/posts/${id}`);
-      });
-      return Array.from(urls);
+    // 未离开页面就切换语言时，复用失败详情，不重新请求评论。
+    loadError() {
+      const errors = this.listErrors.map(message => this.$t(message));
+      const failures = this.pageFailures;
+      if (failures.length) {
+        const sample = failures.slice(0, 3).map(({ url, message }) => {
+          const detail = this.$t(message).replace(/^Twikoo 请求失败：/, this.$t('Twikoo 请求失败：', 'Twikoo request failed: '));
+          return this.$t(`${url}（${detail}）`, `${url} (${detail})`);
+        }).join(this.$t('；', ', '));
+        const count = `${failures.length}/${this.siteUrls.length}`;
+        errors.push(this.$t(`部分页面抓取失败：${count}，例如：${sample}`, `Failed to load ${count} pages, including ${sample}`));
+      }
+      return errors.join(this.$t('；', ', '));
     },
     siteGroups() {
       const arr = [];
@@ -211,7 +175,7 @@ export default {
         copy._href = this.toHref(copy.url);
         out.push(copy);
         const reps = Array.isArray(node.replies) ? node.replies : [];
-        reps.forEach((r) => walk(r, url, node.nick || '匿名'));
+        reps.forEach((r) => walk(r, url, node.nick || this.$t('匿名')));
       };
       this.siteGroups.forEach((g) => {
         (g.items || []).forEach((n) => walk(n, g.url, ''));
@@ -227,17 +191,10 @@ export default {
   mounted() {
     if (this.twikooEnvId) this.loadAllSiteComments();
   },
+  beforeUnmount() {
+    this.commentRequest?.abort();
+  },
   methods: {
-    normalizeCommentNode(node) {
-      if (!node || typeof node !== 'object') return node;
-      if (!node.commentText) {
-        if (typeof node.text === 'string') node.commentText = node.text;
-        else if (typeof node.comment === 'string') node.commentText = htmlToText(node.comment);
-      }
-      const reps = Array.isArray(node.replies) ? node.replies : [];
-      if (reps.length) node.replies = reps.map((r) => this.normalizeCommentNode(r));
-      return node;
-    },
     toHref(raw) {
       const origin = (window && window.location && window.location.origin) ? window.location.origin : '';
       const s = mapCommentPathToPagePath((raw || '').toString());
@@ -246,130 +203,39 @@ export default {
       return `${origin}${s}`;
     },
     async loadAllSiteComments() {
-      if (!this.twikooEnvId) return;
+      if (!this.twikooEnvId || this.loadingAll) return;
+      this.commentRequest = new AbortController();
+      const { signal } = this.commentRequest;
       this.loadingAll = true;
-      this.loadError = '';
-      this.partialErrors = [];
+      this.listErrors = [];
+      this.pageFailures = [];
       this.loadedUrls = 0;
       try {
-        this._postsCache = await fetchAllPosts();
-
-        const urls = this.siteUrls;
-        this.totalUrls = urls.length;
-
-        const nextMap = new Map();
-        const concurrency = 3;
-        let idx = 0;
-        const worker = async () => {
-          while (idx < urls.length) {
-            const url = urls[idx++];
-            try {
-              const g = await this.loadAllForUrl(url);
-              nextMap.set(url, g);
-            } catch (e) {
-              const msg = e && e.message ? e.message : '未知错误';
-              this.partialErrors.push({ url, message: msg });
-              nextMap.set(url, { url, items: [], count: 0, _error: msg });
-            }
-            this.loadedUrls += 1;
-          }
-        };
-        const workers = Array.from({ length: Math.min(concurrency, urls.length) }, () => worker());
-        await Promise.all(workers);
-
-        this.siteCommentMap = nextMap;
-        if (this.partialErrors.length) {
-          const sample = this.partialErrors.slice(0, 3).map((x) => `${x.url}（${x.message}）`).join('；');
-          this.loadError = `部分页面抓取失败：${this.partialErrors.length}/${this.totalUrls}${sample ? `，例如：${sample}` : ''}`;
-        }
+        const { urls, errors } = await loadCommentUrls(signal);
+        this.siteUrls = urls;
+        const failures = [];
+        const groups = await loadSiteComments(urls, () => this.twikooEnvId, failure => {
+          if (failure) failures.push(failure);
+          this.loadedUrls += 1;
+        }, signal);
+        if (signal.aborted) return;
+        this.siteCommentMap = groups;
+        this.listErrors = errors;
+        this.pageFailures = failures;
       } catch (e) {
-        this.loadError = e && e.message ? e.message : '未知错误';
+        if (signal.aborted) return;
+        this.listErrors = [e?.message || '未知错误'];
         this.siteCommentMap = new Map();
       } finally {
-        this.loadingAll = false;
-      }
-    },
-    async loadAllForUrl(url) {
-      const fetchAllByKey = async (twikooUrlKey) => {
-        const allTop = [];
-        let before = undefined;
-        let more = true;
-        let guard = 0;
-        let totalCount = 0;
-
-        while (more && guard < 10000) {
-          guard += 1;
-          const res = await fetchTwikooComments(this.twikooEnvId, { url: twikooUrlKey, before });
-          const data = Array.isArray(res && res.data) ? res.data : [];
-          more = !!(res && res.more);
-          totalCount = typeof res.count === 'number' ? res.count : totalCount;
-          allTop.push(...data);
-
-          if (!more) break;
-
-          const createdList = [];
-          const collectCreated = (nodes) => {
-            (nodes || []).forEach((n) => {
-              if (n && (typeof n.created === 'number' || typeof n.created === 'string')) {
-                const t = Number(n.created);
-                if (!Number.isNaN(t) && t) createdList.push(t);
-              }
-              if (n && Array.isArray(n.replies) && n.replies.length) collectCreated(n.replies);
-            });
-          };
-          collectCreated(data);
-          const minCreated = createdList.length ? Math.min(...createdList) : 0;
-          if (!minCreated || (before && minCreated >= before)) {
-            more = false;
-            break;
-          }
-          before = minCreated;
+        if (!signal.aborted) {
+          this.loadingAll = false;
+          this.commentRequest = null;
         }
-
-        return { items: allTop, count: totalCount };
-      };
-
-      const keys = twikooKeysForUrl(url);
-
-      // 兼容不同部署/迁移形态：Twikoo 的 url key 可能是相对路径，也可能是完整 URL
-      const mergedTop = [];
-      let mergedCount = 0;
-      for (const k of keys) {
-        const { items, count } = await fetchAllByKey(k);
-        mergedTop.push(...(items || []));
-        if (typeof count === 'number' && count > mergedCount) mergedCount = count;
       }
-
-      const seen = new Set();
-      const dedupTree = (nodes) => {
-        const out = [];
-        (nodes || []).forEach((n) => {
-          if (!n || !n.id) return;
-          if (seen.has(n.id)) return;
-          seen.add(n.id);
-          const replies = Array.isArray(n.replies) ? dedupTree(n.replies) : [];
-          out.push(this.normalizeCommentNode({ ...n, url, replies }));
-        });
-        return out;
-      };
-      const items = dedupTree(mergedTop);
-      const count = mergedCount || this.countTree(items);
-      return { url, items, count };
-    },
-    countTree(nodes) {
-      let c = 0;
-      const walk = (arr) => {
-        (arr || []).forEach((n) => {
-          c += 1;
-          if (n && Array.isArray(n.replies) && n.replies.length) walk(n.replies);
-        });
-      };
-      walk(nodes);
-      return c;
     },
     displayPath(u) {
       const s = mapCommentPathToPagePath((u || '').toString());
-      if (!s) return '未知页面';
+      if (!s) return this.$t('未知页面');
       try {
         const parsed = new URL(s, window.location.origin);
         return parsed.pathname || s;
@@ -378,12 +244,12 @@ export default {
       }
     },
     formatTime(created, relativeTime) {
-      if (relativeTime) return relativeTime;
+      if (relativeTime && this.$locale !== 'en') return relativeTime;
       const ts = typeof created === 'number' ? created : Number(created);
       if (!ts || Number.isNaN(ts)) return '';
       const d = new Date(ts);
       if (Number.isNaN(d.getTime())) return '';
-      return d.toLocaleString('zh-CN', { hour12: false });
+      return d.toLocaleString(this.$locale, { hour12: false });
     },
     fallbackAvatar(item) {
       const md5 = item && item.mailMd5 ? String(item.mailMd5) : '';
@@ -716,84 +582,6 @@ export default {
   margin-top: 10px;
 }
 
-.node {
-  padding: 8px 0;
-  margin-left: min(calc(var(--depth, 0) * var(--indent-step, 16px)), 64px);
-}
-
-.node-row {
-  display: flex;
-  gap: 10px;
-}
-
-.node-avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 1px solid var(--rule);
-  flex: 0 0 auto;
-}
-
-.node-body {
-  flex: 1;
-  overflow: hidden;
-}
-
-.node-top {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  align-items: baseline;
-}
-
-.node-nick {
-  font-weight: 700;
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 70%;
-}
-
-.node-time {
-  font-size: 12px;
-  color: var(--quiet);
-  white-space: nowrap;
-}
-
-.node-meta {
-  margin-top: 2px;
-}
-
-.node-link {
-  font-size: 12px;
-  color: var(--note);
-  text-decoration: none;
-  display: block;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-.node-link:hover {
-  text-decoration: underline;
-}
-
-.node-text {
-  margin-top: 6px;
-  font-size: 13px;
-  color: var(--quiet);
-  line-height: 1.4;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.node-children {
-  margin-top: 6px;
-  padding-left: 10px;
-  border-left: 2px solid var(--rule);
-}
-
 #tcomment {
   color: var(--ink);
   min-height: 120px;
@@ -977,16 +765,6 @@ export default {
     margin-top: 4px;
   }
 
-  .node-top {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-  }
-
-  .node-nick {
-    max-width: 100%;
-  }
-
   .group-head {
     flex-direction: column;
     align-items: flex-start;
@@ -997,16 +775,8 @@ export default {
     word-break: break-word;
   }
 
-  .node-children {
-    padding-left: 8px;
-  }
-
   .comments {
     --indent-step: 12px;
-  }
-
-  .node {
-    margin-left: min(calc(var(--depth, 0) * var(--indent-step, 12px)), 36px);
   }
 
   .twikoo-wrap :deep(.tk-submit) {

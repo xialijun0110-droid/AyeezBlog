@@ -81,7 +81,7 @@ function view(revision) {
   </section>
 </template>
 <style scoped>
-.writers{border-radius:12px;background:var(--wash);border:1px solid var(--rule);padding:16px;margin:12px 0 20px}
+.writers{border-radius:12px;background:var(--wash);border:1px solid var(--rule);padding:var(--panel-padding);margin:12px 0}
 .writers p{color:var(--quiet);font-size:13px;line-height:1.6;margin:9px 0 0}
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .actions .el-button{margin:0}

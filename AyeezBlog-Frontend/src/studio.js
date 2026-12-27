@@ -1,8 +1,12 @@
 import { reactive } from 'vue'
+import { t } from './i18n/index.js'
 import axios from 'axios'
 import { publicRead } from './api/publicRead'
 
 export const site = reactive({
+  // 只翻译尚未读到站点配置时的占位文案。站长填写的名字即使与词典同名，也保持原样。
+  get displayName() { return this.offline && this.name === '技术博客' ? t('技术博客') : this.name },
+  get displayOwner() { return this.offline && this.owner === '站长' ? t('站长') : this.owner },
   name: '技术博客', owner: '站长', github: '', bio: '', accent: '#91efc0', menu: ['explore', 'projects', 'resume', 'archive', 'about', 'open-source', 'support-me'],
   showcase: { sections: ['trail', 'wall', 'adjacent', 'sharing', 'authorWork', 'gallery', 'github'],
     filters: [], cards: [], libraries: [], writingTopic: '技术笔记', journalTopic: '生活随笔', projectTopic: '开源项目' }

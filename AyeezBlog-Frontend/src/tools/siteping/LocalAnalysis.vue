@@ -77,31 +77,33 @@ async function copy() {
 </script>
 
 <template>
-  <section id="sp-local" aria-label="本机 Codex 只读分析">
+  <section id="sp-local" :aria-label="$t('本机 Codex 只读分析')">
     <button type="button" class="toggle" :aria-expanded="open" aria-controls="sp-local-panel"
       :disabled="busy" @click="toggle">
-      <PingIcon name="lock" />本机 Codex 只读分析
-      <span class="sample">真实调用</span><span class="grow"></span><PingIcon :name="open ? 'up' : 'down'" />
+      <PingIcon name="lock" />{{ $t('本机 Codex 只读分析') }}
+      <span class="sample">{{ $t('真实调用') }}</span><span class="grow"></span><PingIcon :name="open ? 'up' : 'down'" />
     </button>
     <div id="sp-local-panel" :hidden="!open" class="field">
       <template v-if="!result">
-        <p v-if="blocked" class="warning" role="status">{{ blocked }}</p>
-        <p>发送将使用本机已登录的 Codex 账号并消耗额度。仅分析当前任务文字{{ image || shot ? '和标注图' : '' }}，不会写入项目。</p>
+        <p v-if="blocked" class="warning" role="status">{{ $t(blocked) }}</p>
+        <p>{{ $t(`发送将使用本机已登录的 Codex 账号并消耗额度。仅分析当前任务文字${image || shot ? '和标注图' : ''}，不会写入项目。`,
+          `This uses the Codex account signed in on this device and consumes quota. Only the task text${image || shot ? ' and annotated image' : ''} will be analyzed. No project files will be changed.`) }}</p>
         <label class="consent">
           <input v-model="confirmed" type="checkbox" autocomplete="off" :disabled="busy || !!blocked">
-          我已确认{{ image || shot ? '任务文字和标注图' : '任务文字' }}已脱敏，同意本次调用。
+          {{ $t(`我已确认${image || shot ? '任务文字和标注图' : '任务文字'}已脱敏，同意本次调用。`,
+            `I have removed sensitive information from the task text${image || shot ? ' and annotated image' : ''} and agree to send this request.`) }}
         </label>
         <button type="button" class="primary submit" :disabled="busy || !confirmed || !!blocked" @click="send">
-          <span v-if="busy" class="spin-disc"></span><PingIcon v-else name="send" />{{ busy ? '正在分析…' : '确认发送' }}
+          <span v-if="busy" class="spin-disc"></span><PingIcon v-else name="send" />{{ busy ? $t('正在分析…') : $t('确认发送') }}
         </button>
-        <p v-if="error" class="warning" role="alert">{{ error }}</p>
+        <p v-if="error" class="warning" role="alert">{{ $t(error) }}</p>
       </template>
       <template v-else>
         <div class="fieldhead">
-          <b role="status">只读分析结果</b>
-          <button type="button" class="plain" @click="copy"><PingIcon name="copy" />复制结果</button>
+          <b role="status">{{ $t('只读分析结果') }}</b>
+          <button type="button" class="plain" @click="copy"><PingIcon name="copy" />{{ $t('复制结果') }}</button>
         </div>
-        <p v-if="copyStatus" class="muted" role="status">{{ copyStatus }}</p>
+        <p v-if="copyStatus" class="muted" role="status">{{ $t(copyStatus) }}</p>
         <MarkdownPreview class="analysis-result" tabindex="0" :source="result" />
       </template>
     </div>

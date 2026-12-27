@@ -6,11 +6,13 @@
     "dev": "vite",
     "siteping:codex": "node scripts/siteping-codex.mjs",
     "build": "vite build",
-    "test": "node --test",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "node --experimental-strip-types --test",
     "preview": "vite preview --port 4173"
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^6.7.2",
+    "animejs": "5.1.0",
     "axios": "^1.21.1",
     "dompurify": "3.5.1",
     "fflate": "0.8.2",
@@ -24,10 +26,12 @@
     "pdfjs-dist": "6.5.438",
     "twikoo": "1.7.4",
     "vue": "^3.5.42",
-    "vue-router": "^4.0.13"
+    "vue-router": "4.6.4"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.11",
-    "vite": "^8.3.8"
+    "typescript": "5.9.3",
+    "vite": "^8.3.8",
+    "vue-tsc": "3.4.4"
   }
 }

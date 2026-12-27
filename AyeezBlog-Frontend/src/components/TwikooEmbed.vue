@@ -1,5 +1,6 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { locale } from '@/i18n/index.js'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { commentLimits as vCommentLimits, getTwikooEnvId, loadTwikoo } from '@/utils/twikoo'
 
 const props = defineProps({ path: { type: String, required: true } })
@@ -7,7 +8,7 @@ const envId = getTwikooEnvId()
 const host = ref(null)
 const loading = ref(false)
 const failed = ref(false)
-let observer
+let observer, activeLanguage
 
 async function showComments() {
   observer?.disconnect()
@@ -20,7 +21,8 @@ async function showComments() {
     // Twikoo 会替换挂载节点，外层容器留给 Vue 管理，重试时只替换内部节点。
     const el = document.createElement('div')
     host.value.replaceChildren(el)
-    await client.init({ envId, el, path: props.path })
+    activeLanguage = locale.value
+    await client.init({ envId, el, path: props.path, lang: activeLanguage })
   } catch (error) {
     if (!host.value) return
     failed.value = true
@@ -29,6 +31,13 @@ async function showComments() {
     loading.value = false
   }
 }
+
+// Twikoo 只在初始化时读取语言。已有未提交内容时保留表单，下次打开再应用新语言。
+watch([locale, loading], ([language]) => {
+  if (!activeLanguage || activeLanguage === language || !host.value || loading.value || failed.value) return
+  if ([...host.value.querySelectorAll('input, textarea')].some(field => field.value)) return
+  showComments()
+})
 
 onMounted(() => {
   if (!envId) return
@@ -44,11 +53,11 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
   <div>
-    <template v-if="!envId">站长暂未开启评论</template>
+    <template v-if="!envId">{{ $t('站长暂未开启评论') }}</template>
     <template v-else>
       <div ref="host" v-comment-limits></div>
-      <p v-if="loading" role="status">正在加载评论…</p>
-      <p v-else-if="failed" role="alert">评论加载失败，<button type="button" @click="showComments">重试</button></p>
+      <p v-if="loading" role="status">{{ $t('正在加载评论…') }}</p>
+      <p v-else-if="failed" role="alert">{{ $t('评论加载失败，') }}<button type="button" @click="showComments">{{ $t('重试') }}</button></p>
     </template>
   </div>
 </template>

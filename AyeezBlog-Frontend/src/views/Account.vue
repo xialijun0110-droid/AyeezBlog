@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n/index.js'
 import './accountGlass.css'
 import { site } from '../studio'
 import { isResumeReturn } from '../resume/navigation'
@@ -10,12 +11,13 @@ import { deviceLabel, eventLabel, eventTime, methodLabel } from '../center/accou
 import PageBack from '@/components/PageBack.vue'
 import CountedInput from '../center/CountedInput.vue'
 import MemberCenter from '../center/MemberCenter.vue'
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, toRefs, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getLenis } from '@/plugins/smoothScroll'
 import AuthStage from '../../../AyeezBlog-AuthUI/AuthStage.vue'
 import AuthField from '../../../AyeezBlog-AuthUI/AuthField.vue'
 import AuthCaptcha from '../../../AyeezBlog-AuthUI/AuthCaptcha.vue'
+import { createCaptchaState } from '../../../AyeezBlog-AuthUI/captchaState.mjs'
 
 import AuthChallenge from '../../../AyeezBlog-AuthUI/AuthChallenge.vue'
 import FactorSetup from '../../../AyeezBlog-AuthUI/FactorSetup.vue'
@@ -27,9 +29,9 @@ let galaxy
 onMounted(() => { galaxy = mountGalaxy(sky.value, createAccountGalaxy, () => quietSky.value) })
 onUnmounted(() => galaxy?.destroy())
 const appearance = computed(() => ({
-  name: site.name.replace(' · ', ' '),
+  name: site.displayName.replace(' · ', ' '),
   logo: site.logo || '/mark.svg',
-  tagline: '记录思考，分享创造。',
+  tagline: t('记录思考，分享创造。'),
   celebrate: () => galaxy?.celebrate(),
 }))
 const stage = ref(null)
@@ -65,13 +67,9 @@ const useEmail = computed(() => options.value?.email && ['email', 'register', 'r
 const signup = computed(() => mode.value === 'register')
 const imageMode = computed(() => !profile.value && ['register', 'email', 'password'].includes(mode.value))
 const showImage = computed(() => imageMode.value && !(useEmail.value && form.ticket))
-const challenge = ref(null)
-const refreshing = ref(false)
-const answer = ref('')
+const captcha = reactive(createCaptchaState())
+const { challenge, refreshing, answer, cooldown, retryLabel } = toRefs(captcha)
 const target = sessionStorage.getItem('xia-return')
-const retryAt = ref(0)
-const cooldown = ref(0)
-const retryLabel = computed(() => Math.floor(cooldown.value / 60) + ':' + String(cooldown.value % 60).padStart(2, '0'))
 const captchaInput = ref(null)
 const pending = typeof query.continue === 'string' ? query.continue : query.step ? target : ''
 const connecting = pending?.startsWith('/oauth2/authorize?')
@@ -163,34 +161,40 @@ async function rememberLogin(current) {
   }
 }
 
+// 保留服务端原始错误供验证码聚焦逻辑使用，只有展示层随语言变化。
+const displayError = computed(() => {
+  const remaining = error.value?.match(/^图形验证码错误，还可尝试 (\d+) 次$/)
+  return remaining
+    ? t(error.value, 'Incorrect CAPTCHA. Attempts left: ' + remaining[1])
+    : t(error.value)
+})
 function blocked(e) {
   if (!e.retryAfter) return false
-  cooldown.value = e.retryAfter
-  retryAt.value = Date.now() + e.retryAfter * 1000
-  challenge.value = null
-  answer.value = error.value = ''
+  captcha.lock(e.retryAfter)
+  error.value = ''
   return true
 }
 async function refreshImage(manual = false) {
-  if (!showImage.value || cooldown.value || refreshing.value || (manual && busy.value)) return
-  refreshing.value = true
-  answer.value = ''
+  if (!showImage.value || (manual && busy.value) || !captcha.beginRefresh({ keepImage: true })) return
+  const id = captcha.refreshId
+  let replacement
   try {
     const next = await api(signup.value ? 'captcha' : 'login/captcha')
+    if (!captcha.isCurrent(id) || !showImage.value) return
     if (!next?.id || !next.image) throw new Error('图形验证码加载失败，请重试')
     // 新图解码完成后再一起替换图片和验证 ID，避免换图时闪白。
     const image = new Image()
     image.src = next.image
     await image.decode().catch(() => { throw new Error('图形验证码加载失败，请重试') })
-    if (!showImage.value) return
-    challenge.value = next
+    if (!captcha.isCurrent(id) || !showImage.value) return
+    replacement = next
     if (manual && !busy.value) error.value = message.value = ''
   } catch (e) {
-    if (!showImage.value) return
-    challenge.value = null
+    if (!captcha.isCurrent(id) || !showImage.value) return
+    replacement = null
     if (!blocked(e)) error.value = e.message
   } finally {
-    refreshing.value = false
+    captcha.finishRefresh(replacement, id)
   }
 }
 function verification() {
@@ -198,12 +202,12 @@ function verification() {
 }
 const timer = setInterval(() => {
   if (countdown.value) countdown.value--
-  if (cooldown.value && !busy.value) {
-    cooldown.value = Math.max(0, Math.ceil((retryAt.value - Date.now()) / 1000))
-    if (!cooldown.value && showImage.value) refreshImage()
-  }
+  if (!busy.value && captcha.tick() && showImage.value) refreshImage()
 }, 1000)
-onUnmounted(() => clearInterval(timer))
+onUnmounted(() => {
+  clearInterval(timer)
+  captcha.clear()
+})
 // 跳转授权后页面可能进入浏览器的往返缓存，后退时恢复登录入口。
 function restoreProvider(event) {
   if (event.persisted) pendingProvider.value = ''
@@ -271,12 +275,11 @@ async function choose(value) {
     else window.scrollTo(0, 0)
   }
   message.value = error.value = ''
+  // 往返二次验证时作废未完成的换图，但保留登录验证码已有的冷却时间。
+  if (value === 'mfa' || mode.value === 'mfa' || mode.value === 'enroll') captcha.clear()
+  else captcha.reset()
   mode.value = value
   if (value === 'password') void restoreLogin()
-  // 登录与注册分别计数。切换场景后以服务端返回的锁定状态为准。
-  answer.value = ''
-  challenge.value = null
-  cooldown.value = retryAt.value = 0
   if (showImage.value) {
     if (busy.value) await refreshImage()
     else await run(refreshImage)
@@ -338,8 +341,7 @@ function send() {
     if (showImage.value && !captchaInput.value?.reportValidity()) return
     const purpose = profile.value ? 'bind' : mode.value === 'email' ? 'login' : mode.value
     form.ticket = (await api('email/send', { email: form.email, purpose, ...verification() })).ticket
-    challenge.value = null
-    answer.value = ''
+    captcha.clear()
     countdown.value = 60
     message.value = '验证码已发送，5 分钟内有效。'
   })
@@ -368,8 +370,7 @@ function submit(key = false) {
     if (result.next === 'mfa') return choose('mfa')
     if (result.next === 'enroll') {
       clear()
-      challenge.value = null
-      answer.value = ''
+      captcha.clear()
       setup.value = result.setup
       mode.value = 'enroll'
       return
@@ -446,7 +447,7 @@ function security(action, params = {}) {
   run(async () => {
     if (
       ['disable', 'unbind', 'regenerate', 'device', 'grant', 'enable', 'password', 'bind'].includes(action) &&
-      !window.confirm('确认本次安全变更？关联的会话或旧凭据可能立即失效。')
+      !window.confirm(t('确认本次安全变更？关联的会话或旧凭据可能立即失效。'))
     )
       return
     const res = await api('security/' + action, params)
@@ -488,55 +489,55 @@ function edit(key) {
     :appearance="appearance" :setup="setup" @back="choose('password')" @verified="verified" @saved="saved" />
   <AuthStage v-else-if="options && !checkingSession && !profile && !codes.length" ref="stage" :admin="!!adminLogin" :signup="signup"
     :failure="error || !!cooldown" :appearance="appearance"
-    :subtitle="!adminLogin && !connecting && !signup && mode !== 'reset' ? '登录你的 ' + appearance.name + ' 账号' : ''"
-    :title="mode === 'reset' || signup ? names[mode] : connecting ? '授权登录' : adminLogin ? '后台登录' : '欢迎回来'">
-    <p v-if="message" role="status">{{ message }}</p>
-    <p v-if="workspace">请使用管理员账号登录，再确认 XIA-MCP 的访问权限。</p>
-    <p v-else-if="adminLogin">请使用管理员账号登录。</p>
-    <p v-else-if="connecting">登录后请核对应用名称和授权范围。</p>
+    :subtitle="!adminLogin && !connecting && !signup && mode !== 'reset' ? $t('登录你的 ' + appearance.name + ' 账号', 'Sign in to your ' + appearance.name + ' account') : ''"
+    :title="mode === 'reset' || signup ? $t(names[mode]) : connecting ? $t('授权登录') : adminLogin ? $t('后台登录') : $t('欢迎回来')">
+    <p v-if="message" role="status">{{ $t(message) }}</p>
+    <p v-if="workspace">{{ $t('请使用管理员账号登录，再确认 XIA-MCP 的访问权限。') }}</p>
+    <p v-else-if="adminLogin">{{ $t('请使用管理员账号登录。') }}</p>
+    <p v-else-if="connecting">{{ $t('登录后请核对应用名称和授权范围。') }}</p>
     <fieldset :disabled="busy">
-      <div v-if="options.email && !signup && mode !== 'reset'" class="row tabs" role="group" aria-label="登录方式">
+      <div v-if="options.email && !signup && mode !== 'reset'" class="row tabs" role="group" :aria-label="$t('登录方式')">
         <button v-for="key in ['email', 'password']" :key="key" :aria-pressed="mode === key" @click="choose(key)">
-          {{ names[key] }}
+          {{ $t(names[key]) }}
         </button>
       </div>
       <form :key="mode" @submit.prevent="submit" :autocomplete="mode === 'password' && remember ? 'on' : 'off'">
-        <AuthField show-count v-if="mode === 'password' || signup" id="auth-username" icon="user" label="用户名"
+        <AuthField show-count v-if="mode === 'password' || signup" id="auth-username" icon="user" :label="$t('用户名')"
           v-model.trim="form.username" @input="clearAutoFill" required name="username" :autocomplete="signup ? 'off' : 'username'" autocapitalize="none" spellcheck="false"
           :maxlength="signup ? 40 : 50" :pattern="signup ? '[a-zA-Z0-9_\\-]{3,40}' : undefined"
-          :hint="signup ? '3 至 40 位字母、数字、横线或下划线' : ''" />
-        <AuthField show-count v-if="useEmail" id="auth-email" label="邮箱" icon="mail" type="email" required
+          :hint="signup ? $t('3 至 40 位字母、数字、横线或下划线') : ''" />
+        <AuthField show-count v-if="useEmail" id="auth-email" :label="$t('邮箱')" icon="mail" type="email" required
           v-model.trim="form.email" maxlength="254" autocomplete="email" hint="you@example.com" />
-        <AuthField :password-limit="72" v-if="mode !== 'email'" id="auth-password" name="password" icon="lock" label="密码"
+        <AuthField :password-limit="72" v-if="mode !== 'email'" id="auth-password" name="password" icon="lock" :label="$t('密码')"
           required v-model="form.password" @input="cancelRestore" type="password" maxlength="72"
           :minlength="mode === 'password' ? undefined : 12"
           :autocomplete="mode === 'password' ? 'current-password' : 'new-password'"
-          :hint="mode === 'password' ? '' : '至少 12 位'" />
+          :hint="mode === 'password' ? '' : $t('至少 12 位')" />
         <AuthCaptcha show-count v-if="showImage" ref="captchaInput" v-model="answer" :busy="busy || refreshing"
           :refreshing="refreshing" :challenge="challenge" :retry="cooldown ? retryLabel : ''" @refresh="refreshImage(true)" />
         <div v-if="mode === 'password'" class="login-preferences">
-          <label title="本站仅记住用户名，密码由浏览器的密码管理器保存和填充">
+          <label :title="$t('本站仅记住用户名，密码由浏览器的密码管理器保存和填充')">
             <input type="checkbox" v-model="remember" @change="forgetLogin" />
-            记住账号密码
+            {{ $t('记住账号密码') }}
           </label>
-          <button v-if="options.email" type="button" class="link" @click="choose('reset')">忘记密码</button>
+          <button v-if="options.email" type="button" class="link" @click="choose('reset')">{{ $t('忘记密码') }}</button>
         </div>
         <div v-if="useEmail" class="code-row">
-          <AuthField show-count id="auth-code" icon="key" label="邮箱验证码"
+          <AuthField show-count id="auth-code" icon="key" :label="$t('邮箱验证码')"
             required v-model.trim="form.code" inputmode="numeric"
             autocomplete="one-time-code" maxlength="6"
-            hint="6 位验证码" />
+            :hint="$t('6 位验证码')" />
           <button type="button"
             :disabled="!form.email || !!countdown || (showImage && (!challenge || !!cooldown))" @click="send">
-            {{ countdown ? countdown + ' s' : form.ticket && imageMode ? '重新验证' : '获取验证码' }}
+            {{ countdown ? countdown + ' s' : form.ticket && imageMode ? $t('重新验证') : $t('获取验证码') }}
           </button>
         </div>
-        <AuthField show-count v-if="mode === 'reset'" id="auth-totp" label="验证器动态码（已开启时必填）" icon="key"
+        <AuthField show-count v-if="mode === 'reset'" id="auth-totp" :label="$t('验证器动态码（已开启时必填）')" icon="key"
           v-model="form.totp" maxlength="6" inputmode="numeric" />
-        <p v-if="error" role="alert">{{ error }}</p>
+        <p v-if="error" role="alert">{{ displayError }}</p>
         <button class="cta" :aria-busy="submitting" :disabled="(useEmail && !form.ticket) || (showImage && (!challenge || !!cooldown))">
           <span v-if="submitting" class="motion-busy" aria-hidden="true"></span>
-          {{ submitting ? '请稍候…' : signup || mode === 'reset' ? names[mode] : '登录' }}
+          {{ submitting ? $t('请稍候…') : signup || mode === 'reset' ? $t(names[mode]) : $t('登录') }}
         </button>
       </form>
       <div v-if="mode !== 'reset' && !form.ticket" class="login-methods">
@@ -544,134 +545,134 @@ function edit(key) {
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M10 13a6 6 0 1 1 3 3l-2 2H8v3H3v-4l7-7M17 7h.1" />
           </svg>
-          使用通行密钥
+          {{ $t('使用通行密钥') }}
         </button>
         <button v-for="name in options.providers" :key="name" type="button" class="provider" :aria-busy="pendingProvider === name"
           :disabled="!directProviderLogin(name) && showImage && (!challenge || !!cooldown)" @click="social(name)">
           <span v-if="pendingProvider === name" class="motion-busy" aria-hidden="true"></span>
-          <i v-else :class="name" aria-hidden="true"></i>{{ provider[name] }} {{ signup ? '注册' : '登录' }}
+          <i v-else :class="name" aria-hidden="true"></i>{{ $t(provider[name] + (signup ? ' 注册' : ' 登录'), provider[name] + (signup ? ' sign-up' : ' sign-in')) }}
         </button>
       </div>
       <div v-if="signup || mode === 'reset'" class="alternate">
-        <button type="button" @click="choose('password')">返回登录 ↗</button>
+        <button type="button" @click="choose('password')">{{ $t('返回登录 ↗') }}</button>
       </div>
       <div v-else-if="options.registration && !adminLogin" class="alternate">
-        还没有账号？ <button type="button" @click="choose('register')">注册账号</button>
+        {{ $t('还没有账号？') }} <button type="button" @click="choose('register')">{{ $t('注册账号') }}</button>
       </div>
     </fieldset>
   </AuthStage>
   <MemberCenter v-else :profile="profile" :admin-href="adminHref" :recovery="!!codes.length" :attention="!!message || !!error">
   <template v-if="query.step === 'ok' && !error" #loading>
-    <div class="member-loading" role="status">正在加载…</div>
+    <div class="member-loading" role="status">{{ $t('正在加载…') }}</div>
   </template>
   <section class="identity" :class="{ wide: profile && !codes.length }">
-    <p v-if="message" role="status">{{ message }}</p>
-    <p v-if="error && (profile || !options)" role="alert">{{ error }}</p>
+    <p v-if="message" role="status">{{ $t(message) }}</p>
+    <p v-if="error && (profile || !options)" role="alert">{{ displayError }}</p>
     <article v-if="codes.length">
-      <h1>保存恢复码</h1>
-      <p>只显示一次，每个恢复码只能用一次。请离线保存，不要分享。</p>
+      <h1>{{ $t('保存恢复码') }}</h1>
+      <p>{{ $t('只显示一次，每个恢复码只能用一次。请离线保存，不要分享。') }}</p>
       <div class="codes">
         <code v-for="c in codes" :key="c">{{ c }}</code>
       </div>
-      <button class="primary" @click="closeCodes">我已安全保存</button>
+      <button class="primary" @click="closeCodes">{{ $t('我已安全保存') }}</button>
     </article>
     <article v-else-if="!options || checkingSession">
-      <p v-if="error">请联系站点管理员或稍后重试。</p>
-      <div v-else class="member-loading" role="status">正在连接认证服务…</div>
+      <p v-if="error">{{ $t('请联系站点管理员或稍后重试。') }}</p>
+      <div v-else class="member-loading" role="status">{{ $t('正在连接认证服务…') }}</div>
     </article>
     <template v-else>
       <fieldset :disabled="busy">
         <article>
-          <h2>登录方式</h2>
+          <h2>{{ $t('登录方式') }}</h2>
           <div class="settings-group">
-            <p>修改安全设置需要在最近 5 分钟内登录。更换身份凭据后，请重新登录。</p>
+            <p>{{ $t('修改安全设置需要在最近 5 分钟内登录。更换身份凭据后，请重新登录。') }}</p>
             <div class="line" v-for="name in options.providers" :key="name">
               <strong class="provider-title"><i :class="name" aria-hidden="true"></i>{{ provider[name] }}</strong>
               <button v-if="profile.identities.includes(name)" @click="security('unbind', { provider: name })">
-                解除绑定
+                {{ $t('解除绑定') }}
               </button>
-              <button v-else @click="social(name)">绑定账号 ↗</button>
+              <button v-else @click="social(name)">{{ $t('绑定账号 ↗') }}</button>
             </div>
             <div class="line">
-              <strong>账号凭据</strong>
+              <strong>{{ $t('账号凭据') }}</strong>
               <div class="row">
-                <button @click="edit('password')">设置密码</button>
-                <button v-if="options.email" @click="edit('bind')">绑定邮箱</button>
+                <button @click="edit('password')">{{ $t('设置密码') }}</button>
+                <button v-if="options.email" @click="edit('bind')">{{ $t('绑定邮箱') }}</button>
               </div>
             </div>
             <form
               v-if="section === 'password'"
               @submit.prevent="security('password', { password: form.password })"
             >
-              <CountedInput v-model="form.password" label="新密码" type="password" autocomplete="new-password"
+              <CountedInput v-model="form.password" :label="$t('新密码')" type="password" autocomplete="new-password"
                 minlength="12" :limit="72" byte-limit required />
-              <button>保存密码</button>
+              <button>{{ $t('保存密码') }}</button>
             </form>
             <form
               v-if="section === 'bind'"
               @submit.prevent="security('bind', { email: form.email, ticket: form.ticket, code: form.code })"
             >
-              <CountedInput v-model="form.email" label="新邮箱" type="email" :limit="254" required />
+              <CountedInput v-model="form.email" :label="$t('新邮箱')" type="email" :limit="254" required />
               <div class="row">
-                <CountedInput v-model="form.code" label="邮箱验证码" :limit="6" inputmode="numeric"
+                <CountedInput v-model="form.code" :label="$t('邮箱验证码')" :limit="6" inputmode="numeric"
                   autocomplete="one-time-code" pattern="[0-9]{6}" required />
                 <button type="button" :disabled="!!countdown" @click="send">
-                  {{ countdown || '获取验证码' }}</button><button>绑定</button>
+                  {{ countdown || $t('获取验证码') }}</button><button>{{ $t('绑定') }}</button>
               </div>
             </form>
           </div>
         </article>
         <article>
-          <h2>二次验证</h2>
+          <h2>{{ $t('二次验证') }}</h2>
           <div class="settings-group">
             <div class="line" v-if="!setup">
-              <strong>验证器 · {{ profile.mfa ? '已开启' : '未绑定' }}</strong>
-              <button @click="security('setup')">{{ profile.mfa ? '重新绑定' : '启用验证器' }}</button>
+              <strong>{{ $t('验证器 ·') }} {{ profile.mfa ? $t('已开启') : $t('未绑定') }}</strong>
+              <button @click="security('setup')">{{ profile.mfa ? $t('重新绑定') : $t('启用验证器') }}</button>
             </div>
-            <p v-if="!profile.mfa && !setup">可选。开启后，每次登录都需要手机验证器的 6 位动态码。</p>
+            <p v-if="!profile.mfa && !setup">{{ $t('可选。开启后，每次登录都需要手机验证器的 6 位动态码。') }}</p>
             <FactorSetup v-if="setup" show-count :key="setup.ticket" :setup="setup" :busy="busy"
               @confirm="code => security('enable', { ticket: setup.ticket, code })" />
-            <button v-if="setup" @click="clear()">取消绑定</button>
-            <p v-if="profile.mfa && !profile.codes" role="status">暂无可用恢复码。建议现在生成并离线保存，以便更换手机时登录。</p>
+            <button v-if="setup" @click="clear()">{{ $t('取消绑定') }}</button>
+            <p v-if="profile.mfa && !profile.codes" role="status">{{ $t('暂无可用恢复码。建议现在生成并离线保存，以便更换手机时登录。') }}</p>
             <template v-if="profile.mfa && !setup">
               <div class="line">
-                <span>剩余 {{ profile.codes }} 个恢复码</span
-                ><button @click="security('regenerate')">生成新恢复码</button>
+                <span>{{ $t('剩余 ' + profile.codes + ' 个恢复码', 'Recovery codes left: ' + profile.codes) }}</span
+                ><button @click="security('regenerate')">{{ $t('生成新恢复码') }}</button>
               </div>
               <form class="row" v-if="Number(profile.role) !== 1"
                 @submit.prevent="security('disable', { code: form.totp })">
-                <CountedInput v-model="form.totp" label="当前动态码" aria-label="关闭验证器动态码"
+                <CountedInput v-model="form.totp" :label="$t('当前动态码')" :aria-label="$t('关闭验证器动态码')"
                   :limit="6" inputmode="numeric" pattern="[0-9]{6}" required />
-                <button>关闭验证器</button>
+                <button>{{ $t('关闭验证器') }}</button>
               </form>
             </template>
           </div>
         </article>
         <article>
           <div class="row">
-            <h2>登录设备</h2>
-            <button @click="logout(true)">全部退出</button>
+            <h2>{{ $t('登录设备') }}</h2>
+            <button @click="logout(true)">{{ $t('全部退出') }}</button>
           </div>
           <div class="settings-group device-list">
-            <p v-if="!profile.sessions.length">暂无登录设备</p>
+            <p v-if="!profile.sessions.length">{{ $t('暂无登录设备') }}</p>
             <div class="line" v-for="s in profile.sessions" :key="s.device">
               <span class="item-symbol" :data-kind="/Mobile|Android|iPhone|iPad/i.test(s.agent) ? 'mobile' : 'desktop'" aria-hidden="true"></span>
               <div>
                 <strong :title="s.agent">{{ deviceLabel(s.agent) }}</strong>
-                <small>{{ methodLabel(s.method) }} · 最近活跃 {{ new Date(s.seen * 1000).toLocaleString('zh-CN', { hour12: false }) }}</small>
+                <small>{{ methodLabel(s.method) }} {{ $t('· 最近活跃') }} {{ new Date(s.seen * 1000).toLocaleString($locale, { hour12: false }) }}</small>
               </div>
-              <span v-if="Number(s.here)" class="current-device">本机</span>
-              <button v-else @click="security('device', { device: s.device })">下线</button>
+              <span v-if="Number(s.here)" class="current-device">{{ $t('本机') }}</span>
+              <button v-else @click="security('device', { device: s.device })">{{ $t('下线') }}</button>
             </div>
           </div>
         </article>
         <article>
-          <h2 id="grants">已授权应用</h2>
+          <h2 id="grants">{{ $t('已授权应用') }}</h2>
           <div class="settings-group device-list">
-            <p v-if="profile.grants.length">撤销后应用将无法继续访问，重新登录时需要再次授权。</p>
+            <p v-if="profile.grants.length">{{ $t('撤销后应用将无法继续访问，重新登录时需要再次授权。') }}</p>
             <div v-else class="grant-empty">
               <span class="item-symbol" data-kind="grant" aria-hidden="true"></span>
-              暂无授权
+              {{ $t('暂无授权') }}
             </div>
             <div class="line" v-for="g in profile.grants" :key="g.id">
               <span class="item-symbol" data-kind="grant" aria-hidden="true"></span>
@@ -679,16 +680,16 @@ function edit(key) {
                 <strong>{{ g.client_name }}</strong>
                 <small>{{ g.authorities }}</small>
               </div>
-              <button @click="security('grant', { client: g.id })">撤销授权</button>
+              <button @click="security('grant', { client: g.id })">{{ $t('撤销授权') }}</button>
             </div>
           </div>
         </article>
         <article v-if="profile.events.length">
           <div class="row">
-            <h2>近期活动</h2>
+            <h2>{{ $t('近期活动') }}</h2>
             <button v-if="profile.events.length > eventPreview" aria-controls="account-events"
               :aria-expanded="expandedEvents" @click="expandedEvents = !expandedEvents">
-              {{ expandedEvents ? '收起' : '查看全部（' + profile.events.length + '）' }}
+              {{ expandedEvents ? $t('收起') : $t('查看全部（' + profile.events.length + '）', 'View all (' + profile.events.length + ')') }}
             </button>
           </div>
           <div class="settings-group event-list" id="account-events">
@@ -696,7 +697,7 @@ function edit(key) {
               <span class="item-symbol" :data-kind="e.action.endsWith(':failed') ? 'failed' : e.action.startsWith('login:') ? 'login' : 'event'" aria-hidden="true"></span>
               <div>
                 <strong :title="e.action">{{ eventLabel(e.action) }}</strong>
-                <small v-if="e.source">来源 IP · {{ e.source }}</small>
+                <small v-if="e.source">{{ $t('来源 IP ·') }} {{ e.source }}</small>
               </div>
               <time>{{ eventTime(e.created) }}</time>
             </div>
@@ -706,18 +707,21 @@ function edit(key) {
       <div class="line account-summary">
         <div>
           <strong>{{ member?.nickname || profile.username }}</strong> <span>@{{ profile.username }}</span>
-          <small>账号 #{{ profile.id }} · {{ profile.email || '尚未绑定邮箱' }} ·
-            {{ ['读者', '管理员', '编辑'][profile.role] }}</small>
+          <small>{{ $t('账号 #') }}{{ profile.id }} · {{ profile.email || $t('尚未绑定邮箱') }} ·
+            {{ [$t('读者'), $t('管理员'), $t('编辑', 'Editor')][profile.role] }}</small>
         </div>
-        <button @click="logout()">退出登录</button>
+        <button @click="logout()">{{ $t('退出登录') }}</button>
       </div>
     </template>
-    <router-link class="privacy" to="/privacy">隐私政策 ↗</router-link>
+    <router-link class="privacy" to="/privacy">{{ $t('隐私政策 ↗') }}</router-link>
   </section>
   </MemberCenter>
 </template>
 
 <style scoped>
+.account-glass:lang(en) .captcha { margin-bottom: 24px; }
+.account-glass:lang(en) .captcha:has(+ .login-preferences) { margin-bottom: 26px; }
+.identity:lang(en) button { white-space: normal; }
 .account-back { padding-top: clamp(8px, 2vh, 24px); }
 .account-back + :deep(.member-space) { margin-top: 10px; }
 @media (max-width: 740px) {

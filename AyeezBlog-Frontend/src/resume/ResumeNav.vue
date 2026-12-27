@@ -15,17 +15,17 @@ const localDrafts=computed(()=>route.name==='ResumeMine' && isLocalResume(route)
 <template>
   <div id="resume-navigation" class="cv-shell">
     <div class="cv-nav">
-      <router-link class="cv-brand" :to="resumePage('ResumeHome',route)" :aria-label="resumeName + ' 简历首页'">
-        <img src="@/assets/imgs/resume-logo.png" alt="" width="34" height="34"/><span>{{ resumeName }}</span>
+      <router-link class="cv-brand" :to="resumePage('ResumeHome',route)" :aria-label="$t(resumeName + ' 简历首页', 'Resume builder home')">
+        <img src="@/assets/imgs/resume-logo.png" alt="" width="34" height="34"/><span>{{ $t(resumeName, 'Resume Builder') }}</span>
       </router-link>
-      <GlassNav v-if="route.name!=='ResumeTemplatePreview'" aria-label="简历导航">
+      <GlassNav v-if="route.name!=='ResumeTemplatePreview'" :aria-label="$t('简历导航')">
         <router-link v-for="([name,label],index) in resumeTabs" :key="name" :to="resumePage(name,route)"
-          :class="{chosen:activeTab===index}"><span data-nav-label>{{label}}</span></router-link>
+          :class="{chosen:activeTab===index}"><span data-nav-label>{{name==='ResumeHome'?$t(label,'Builder'):$t(label)}}</span></router-link>
       </GlassNav>
       <!-- 本机草稿不提供导入和新建，保留操作区尺寸，防止导航挪动。 -->
       <div v-if="hasActionSpace" class="cv-actions" :inert="localDrafts">
-        <button class="cv-link" aria-label="导入简历" :disabled="localDrafts || !actions" @click="actions.importResume()"><Icon name="upload"/><span>导入简历</span></button>
-        <button class="cv-btn hot" aria-label="新建简历" :disabled="localDrafts || !actions" @click="actions.start()"><Icon name="plus"/><span>新建简历</span></button>
+        <button class="cv-link" :aria-label="$t('导入简历')" :disabled="localDrafts || !actions" @click="actions.importResume()"><Icon name="upload"/><span>{{$t('导入简历')}}</span></button>
+        <button class="cv-btn hot" :aria-label="$t('新建简历')" :disabled="localDrafts || !actions" @click="actions.start()"><Icon name="plus"/><span>{{$t('新建简历')}}</span></button>
       </div>
     </div>
   </div>

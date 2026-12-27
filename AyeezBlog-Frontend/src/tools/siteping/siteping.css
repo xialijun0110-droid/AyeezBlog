@@ -605,3 +605,12 @@
 html:is([data-motion="off"],[data-motion="reduced"]) #sp-workbench *,
 html:is([data-motion="off"],[data-motion="reduced"]) #sp-workbench *::before,
 html:is([data-motion="off"],[data-motion="reduced"]) #sp-workbench *::after { transition: none !important; animation: none !important; }
+
+/* 英文设备范围和审批步骤在窄侧栏中换行，不挤压截图。 */
+#sp-workbench:lang(en) .range button { white-space: normal; text-align: center; }
+#sp-workbench:lang(en) .progress-steps span { flex-direction: column; gap: 4px; }
+#sp-workbench:lang(en) :is(.fieldhead, .project-row, .inspector-head, .flow-item) { flex-wrap: wrap; }
+#sp-workbench:lang(en) .foot-actions button { flex-basis: auto; }
+@container sp (max-width: 400px) {
+  #sp-workbench:lang(en) .top .mode-badge { white-space: normal; max-width: 72px; }
+}

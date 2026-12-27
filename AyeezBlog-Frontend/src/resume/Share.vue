@@ -42,30 +42,30 @@ async function copy(){
 }
 </script>
 <template>
-  <Modal title="分享简历" @close="$emit('close')">
+  <Modal :title="$t('分享简历')" @close="$emit('close')">
     <template v-if="!cloud">
-      <p>本机草稿仅自己可见。登录后可以在「我的简历」中将本机草稿复制到账号，再生成分享链接。</p>
-      <router-link class="cv-btn hot" to="/account">前往登录</router-link>
+      <p>{{$t('本机草稿仅自己可见。登录后可以在「我的简历」中将本机草稿复制到账号，再生成分享链接。')}}</p>
+      <router-link class="cv-btn hot" to="/account">{{$t('前往登录')}}</router-link>
     </template>
     <template v-else-if="link">
-      <p>链接将在 {{days}} 天后失效。{{passcode?'请单独告知对方访问码。':''}}离开此窗口后无法再次查看链接。</p>
-      <input ref="linkInput" class="cv-control" readonly :value="link" @focus="$event.target.select()" aria-label="分享链接"/>
+      <p>{{$t(`链接将在 ${days} 天后失效。`,`The link expires in ${days} ${days===1?'day':'days'}. `)}}{{passcode?$t('请单独告知对方访问码。'):''}}{{$t('离开此窗口后无法再次查看链接。')}}</p>
+      <input ref="linkInput" class="cv-control" readonly :value="link" @focus="$event.target.select()" :aria-label="$t('分享链接')"/>
       <div class="cv-actions">
-        <button class="cv-btn" :disabled="busy" @click="share(true)">{{action==='revoke'?'取消中…':'取消分享'}}</button>
-        <button class="cv-btn hot" :disabled="busy" @click="copy" aria-live="polite">{{action==='copy'?'复制中…':copied?'已复制':'复制链接'}}</button>
+        <button class="cv-btn" :disabled="busy" @click="share(true)">{{action==='revoke'?$t('取消中…'):$t('取消分享')}}</button>
+        <button class="cv-btn hot" :disabled="busy" @click="copy" aria-live="polite">{{action==='copy'?$t('复制中…'):copied?$t('已复制'):$t('复制链接')}}</button>
       </div>
     </template>
     <template v-else>
-      <p>分享《{{row.title}}》当前版本。生成新链接后旧链接失效，后续编辑不会自动公开。</p>
-      <label class="cv-between">有效期<select class="cv-control" :disabled="busy" v-model="days"><option v-for="n in [1,7,30]" :value="n" :key="n">{{n}} 天</option></select></label>
-      <label>访问码（可选）<input v-model.trim="passcode" :readonly="busy" class="cv-control" placeholder="4–20 位字母或数字" maxlength="20"/></label>
-      <label><input v-model="download" type="checkbox" :disabled="busy"/> 显示 PDF 导出按钮</label>
-      <p>获得链接的人可以查看、复制内容。请先检查简历中的联系方式和隐私信息。</p>
+      <p>{{$t('分享《')}}{{row.title}}{{$t('》当前版本。生成新链接后旧链接失效，后续编辑不会自动公开。')}}</p>
+      <label class="cv-between">{{$t('有效期')}}<select class="cv-control" :disabled="busy" v-model="days"><option v-for="n in [1,7,30]" :value="n" :key="n">{{n}} {{$t('天',n===1?'day':'days')}}</option></select></label>
+      <label>{{$t('访问码（可选）')}}<input v-model.trim="passcode" :readonly="busy" class="cv-control" :placeholder="$t('4–20 位字母或数字')" maxlength="20"/></label>
+      <label><input v-model="download" type="checkbox" :disabled="busy"/> {{$t('显示 PDF 导出按钮')}}</label>
+      <p>{{$t('获得链接的人可以查看、复制内容。请先检查简历中的联系方式和隐私信息。')}}</p>
       <div class="cv-actions">
-        <button v-if="row.expires>Date.now()/1000" class="cv-btn" :disabled="busy" @click="share(true)">{{action==='revoke'?'取消中…':'取消分享'}}</button>
-        <button class="cv-btn hot" :disabled="busy" @click="share(false)">{{action==='generate'?'生成中…':'生成链接'}}</button>
+        <button v-if="row.expires>Date.now()/1000" class="cv-btn" :disabled="busy" @click="share(true)">{{action==='revoke'?$t('取消中…'):$t('取消分享')}}</button>
+        <button class="cv-btn hot" :disabled="busy" @click="share(false)">{{action==='generate'?$t('生成中…'):$t('生成链接')}}</button>
       </div>
     </template>
-    <p v-if="error" class="cv-error" role="alert">{{error}}</p>
+    <p v-if="error" class="cv-error" role="alert">{{$t(error)}}</p>
   </Modal>
 </template>

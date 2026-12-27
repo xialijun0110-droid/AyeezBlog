@@ -120,18 +120,18 @@ function quickAction(analyze) {
 </script>
 
 <template>
-  <aside id="sp-inspector" ref="inspector" class="editor" aria-label="标注清单" @keydown="keyboard">
+  <aside id="sp-inspector" ref="inspector" class="editor" :aria-label="$t('标注清单')" @keydown="keyboard">
     <div class="flex inspector-head">
-      <h3 class="section-title">标注</h3>
+      <h3 class="section-title">{{ $t('标注') }}</h3>
       <span id="sp-total" class="amount" aria-live="polite" aria-atomic="true"
-        :aria-label="list.length + ' 条标注'">{{ list.length }}</span>
+        :aria-label="list.length + $t(' 条标注', list.length === 1 ? ' annotation' : ' annotations')">{{ list.length }}</span>
       <span class="grow"></span>
-      <button id="sp-undo" class="quiet" :hidden="!canUndo" aria-label="撤销删除" title="撤销删除" @click="endEdit('undo')">
-        <PingIcon name="undo" />撤销
+      <button id="sp-undo" class="quiet" :hidden="!canUndo" :aria-label="$t('撤销删除')" :title="$t('撤销删除')" @click="endEdit('undo')">
+        <PingIcon name="undo" />{{ $t('撤销', 'Undo') }}
       </button>
       <div id="sp-navmarks" class="flex" :hidden="list.length < 2">
-        <button id="sp-prev" class="quiet" aria-label="上一条标注" title="上一条" @click="cycle(-1)"><PingIcon name="up" /></button>
-        <button id="sp-next" class="quiet" aria-label="下一条标注" title="下一条" @click="cycle(1)"><PingIcon name="down" /></button>
+        <button id="sp-prev" class="quiet" :aria-label="$t('上一条标注')" :title="$t('上一条')" @click="cycle(-1)"><PingIcon name="up" /></button>
+        <button id="sp-next" class="quiet" :aria-label="$t('下一条标注')" :title="$t('下一条')" @click="cycle(1)"><PingIcon name="down" /></button>
       </div>
     </div>
     <div id="sp-items" class="items" :hidden="!list.length">
@@ -140,73 +140,73 @@ function quickAction(analyze) {
           :class="{ active: i === active, writing: editing && i === active, peek: hover === i }"
           @pointerenter="emit('hover', i)" @pointerleave="emit('hover', -1)">
           <button class="row-main" :aria-pressed="active === i"
-            :aria-label="'标注 ' + (i + 1) + '，' + item.title + '，' + scopes[item.scope] + '。' + (item.note.trim() || '待填写')"
+            :aria-label="$t(`标注 ${i + 1}，${item.title}，${scopes[item.scope]}。`, `Annotation ${i + 1}, ${$t(item.title)}, ${$t(scopes[item.scope])}. `) + (item.note.trim() || $t('待填写'))"
             @click="i === active && !editing ? emit('edit', i) : select(i)">
             <span class="bubble">{{ i + 1 }}</span>
             <span class="row-body">
-              <strong>{{ item.title }}</strong>
-              <span class="row-note">{{ item.note.trim() || '待填写修改要求' }}</span>
-              <span class="row-meta"><PingIcon :name="icons[item.scope]" />{{ scopes[item.scope] }}</span>
+              <strong>{{ $t(item.title) }}</strong>
+              <span class="row-note">{{ item.note.trim() || $t('待填写修改要求') }}</span>
+              <span class="row-meta"><PingIcon :name="icons[item.scope]" />{{ $t(scopes[item.scope]) }}</span>
             </span>
           </button>
-          <button class="row-pencil" :hidden="editing && active === i" title="编辑标注"
-            :aria-label="'编辑第 ' + (i + 1) + ' 条标注'" @click="emit('edit', i)"><PingIcon name="pencil" /></button>
+          <button class="row-pencil" :hidden="editing && active === i" :title="$t('编辑标注')"
+            :aria-label="$t(`编辑第 ${i + 1} 条标注`, `Edit annotation ${i + 1}`)" @click="emit('edit', i)"><PingIcon name="pencil" /></button>
           <div v-if="i === active && editing" id="sp-composer">
             <div class="coords"><PingIcon name="code" /><span id="sp-location" class="mono">{{ item.locate }}</span></div>
             <div class="note-wrap">
-              <textarea id="sp-note" v-model="note" data-lenis-prevent maxlength="400" rows="3" placeholder="希望这里怎么改？"
-                aria-label="修改要求" aria-describedby="sp-len"></textarea>
+              <textarea id="sp-note" v-model="note" data-lenis-prevent maxlength="400" rows="3" :placeholder="$t('希望这里怎么改？')"
+                :aria-label="$t('修改要求')" aria-describedby="sp-len"></textarea>
               <div class="text-tools">
-                <button id="sp-example" class="quiet" :hidden="!!note.trim()" @click="fillExample(item)">填入示例要求</button>
+                <button id="sp-example" class="quiet" :hidden="!!note.trim()" @click="fillExample(item)">{{ $t('填入示例要求') }}</button>
                 <span class="grow"></span><span id="sp-len" class="muted">{{ note.length }} / 400</span>
               </div>
             </div>
-            <div class="range" role="group" aria-label="修改范围" :style="{ '--shift': item.scope * 100 + '%' }">
+            <div class="range" role="group" :aria-label="$t('修改范围')" :style="{ '--shift': item.scope * 100 + '%' }">
               <button v-for="(scope, index) in scopes" :key="scope" :data-scope="index"
-                :aria-pressed="item.scope === index" @click="emit('scope', index)">{{ scope }}</button>
+                :aria-pressed="item.scope === index" @click="emit('scope', index)">{{ $t(scope) }}</button>
             </div>
             <div class="flex edit-end">
-              <button id="sp-delete" class="quiet remove" :aria-label="'删除标注 ' + (i + 1)"
-                title="删除标注" @click="endEdit('remove')"><PingIcon name="bin" /></button>
+              <button id="sp-delete" class="quiet remove" :aria-label="$t('删除标注 ') + (i + 1)"
+                :title="$t('删除标注')" @click="endEdit('remove')"><PingIcon name="bin" /></button>
               <span class="grow"></span>
-              <button id="sp-finish" class="primary" @click="endEdit('finish')">完成</button>
+              <button id="sp-finish" class="primary" @click="endEdit('finish')">{{ $t('完成') }}</button>
             </div>
           </div>
         </div>
       </TransitionGroup>
     </div>
     <div id="sp-none" class="empty" :hidden="!!list.length">
-      <PingIcon name="box" /><b>添加第一条标注</b>
-      <span id="sp-emptyhint">{{ source.shot ? '在截图上框选一个区域。' : '点选网页元素，或框选需要调整的区域。' }}</span>
+      <PingIcon name="box" /><b>{{ $t('添加第一条标注') }}</b>
+      <span id="sp-emptyhint">{{ source.shot ? $t('在截图上框选一个区域。') : $t('点选网页元素，或框选需要调整的区域。') }}</span>
     </div>
     <div class="bottom">
       <div class="project-row">
-        <PingIcon name="folder" class="repo" /><b id="sp-project">{{ direct ? '本机项目' : source.project || '目标项目' }}</b>
-        <span id="sp-match" hidden>{{ manual ? (source.project ? '手动选择' : '未匹配') : '自动匹配' }}</span>
+        <PingIcon name="folder" class="repo" /><b id="sp-project">{{ direct ? $t('本机项目') : $t(source.project) || $t('目标项目') }}</b>
+        <span id="sp-match" hidden>{{ manual ? (source.project ? $t('手动选择') : $t('未匹配')) : $t('自动匹配') }}</span>
         <span class="grow"></span>
-        <button id="sp-create" class="quiet" :disabled="!list.length || binding" @click="emit('preview')">任务预览<PingIcon name="out" /></button>
+        <button id="sp-create" class="quiet" :disabled="!list.length || binding" @click="emit('preview')">{{ $t('任务预览') }}<PingIcon name="out" /></button>
       </div>
       <SiteBinding v-if="direct && SiteBinding" :url="source.url" :disabled="previewing" @busy="binding=$event" />
       <div v-else id="sp-manual" class="field project-select" :hidden="!manual">
-        <select id="sp-projects" ref="project" aria-label="手动选择模拟项目" aria-describedby="sp-prj-help"
+        <select id="sp-projects" ref="project" :aria-label="$t('手动选择模拟项目')" aria-describedby="sp-prj-help"
           :value="source.project || ''" @change="emit('project', $event.target.value)">
-          <option value="">请选择目标项目</option>
-          <option>TrailWeb</option><option>ShopWeb</option><option>AyeezBlog</option><option>其他项目</option>
+          <option value="">{{ $t('请选择目标项目') }}</option>
+          <option>TrailWeb</option><option>ShopWeb</option><option>AyeezBlog</option><option value="其他项目">{{ $t('其他项目') }}</option>
         </select>
-        <span id="sp-prj-help" class="muted">为这张截图选择模拟项目。</span>
+        <span id="sp-prj-help" class="muted">{{ $t('为这张截图选择模拟项目。') }}</span>
       </div>
       <div id="sp-warn" class="warning" :hidden="!warning" role="alert">{{ warning }}</div>
       <div class="delivery">
         <button id="sp-send" class="primary" :disabled="!list.length || binding" @click="direct ? emit('direct') : emit('send', false)">
-          <PingIcon name="terminal" />发送给 Codex
+          <PingIcon name="terminal" />{{ $t('发送给 Codex') }}
         </button>
         <button id="sp-more" ref="more" class="primary" aria-controls="sp-actions" :aria-expanded="menuOpen"
-          aria-label="更多任务操作" title="更多操作" :disabled="!list.length || binding" @click="menuOpen = !menuOpen">
+          :aria-label="$t('更多任务操作')" :title="$t('更多操作')" :disabled="!list.length || binding" @click="menuOpen = !menuOpen">
           <PingIcon name="down" />
         </button>
         <div id="sp-actions" ref="actions" :hidden="!menuOpen">
-          <button id="sp-analyze" class="quiet" :disabled="!list.length" @click="quickAction(true)"><PingIcon name="scan" />只分析</button>
-          <button id="sp-quickcopy" class="quiet" :disabled="!list.length" @click="quickAction(false)"><PingIcon name="copy" />复制任务</button>
+          <button id="sp-analyze" class="quiet" :disabled="!list.length" @click="quickAction(true)"><PingIcon name="scan" />{{ $t('只分析') }}</button>
+          <button id="sp-quickcopy" class="quiet" :disabled="!list.length" @click="quickAction(false)"><PingIcon name="copy" />{{ $t('复制任务') }}</button>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch, nextTick } from 'vue'
+import { t } from '../i18n/index.js'
 import Icon from '@/components/ReadingIcon.vue'
 import { parseForm, formText, isBlankEntry, newEntry, newSection } from './form'
 
@@ -69,7 +70,7 @@ function drop(index){
   endDrag()
 }
 function remove(list,index){
-  if(!confirm('确定移除这部分内容吗？可以通过撤销恢复。')) return
+  if(!confirm(t('确定移除这部分内容吗？可以通过撤销恢复。'))) return
   list.splice(index,1)
   if(list===model.value.sections) active.value=-1
   commit()
@@ -77,18 +78,18 @@ function remove(list,index){
 </script>
 <template>
   <div class="cv-form" ref="area" data-lenis-prevent>
-    <p v-if="problem" class="cv-error" role="alert">{{problem}}</p>
+    <p v-if="problem" class="cv-error" role="alert">{{$t(problem)}}</p>
     <div class="cv-form-block" :data-open="active===-1">
       <button class="cv-block-name" :aria-expanded="active===-1" @click="show(active===-1?null:-1)">
-        <Icon name="right"/>基本信息
+        <Icon name="right"/>{{$t('基本信息','Personal details')}}
       </button>
       <div class="cv-fields" v-if="active===-1">
-        <label>姓名<input data-cv-field="name" class="cv-control" v-model="model.name" @input="commit" placeholder="你的姓名"/></label>
-        <label v-if="!model.inlineRole">求职意向<input data-cv-field="role" class="cv-control" v-model="model.role" @input="commit" placeholder="目标职位"/></label>
-        <label v-for="{field,key} in contacts" :key="key">{{field.label}}
+        <label>{{$t('姓名')}}<input data-cv-field="name" class="cv-control" v-model="model.name" @input="commit" :placeholder="$t('你的姓名')"/></label>
+        <label v-if="!model.inlineRole">{{$t('求职意向')}}<input data-cv-field="role" class="cv-control" v-model="model.role" @input="commit" :placeholder="$t('目标职位')"/></label>
+        <label v-for="{field,key} in contacts" :key="key">{{$t(field.label)}}
           <input :data-cv-field="key" class="cv-control" v-model="field.value" @input="commit"/>
         </label>
-        <label class="cv-span">补充信息<textarea data-cv-field="intro" class="cv-control" v-model="model.intro.content" @input="commit" rows="3" placeholder="个人主页、简介等，可分行填写"/></label>
+        <label class="cv-span">{{$t('补充信息')}}<textarea data-cv-field="intro" class="cv-control" v-model="model.intro.content" @input="commit" rows="3" :placeholder="$t('个人主页、简介等，可分行填写')"/></label>
       </div>
     </div>
     <div class="cv-form-block" v-for="(s,i) in model.sections" :key="i" :data-open="active===i"
@@ -97,27 +98,27 @@ function remove(list,index){
       @drop.prevent="drop(i)">
       <div class="cv-actions">
         <button class="cv-block-name" draggable="true" @dragstart="dragging=i;$event.dataTransfer.setData('text/plain',String(i))" @dragend="endDrag"
-          title="拖动调整模块顺序" :aria-expanded="active===i" @click="show(active===i?null:i)">
-          <Icon name="right"/><span>{{s.name || '未命名模块'}}</span>
+          :title="$t('拖动调整模块顺序')" :aria-expanded="active===i" @click="show(active===i?null:i)">
+          <Icon name="right"/><span>{{s.name || $t('未命名模块')}}</span>
         </button>
-        <button class="cv-icon" :disabled="i===0" :aria-label="'上移'+s.name" @click="move(i,i-1)">↑</button>
-        <button class="cv-icon" :disabled="i===model.sections.length-1" :aria-label="'下移'+s.name" @click="move(i,i+1)">↓</button>
-        <button class="cv-icon" :aria-label="'移除'+s.name" @click="remove(model.sections,i)"><Icon name="trash"/></button>
+        <button class="cv-icon" :disabled="i===0" :aria-label="$t(`上移${s.name}`,`Move ${s.name} up`)" @click="move(i,i-1)">↑</button>
+        <button class="cv-icon" :disabled="i===model.sections.length-1" :aria-label="$t(`下移${s.name}`,`Move ${s.name} down`)" @click="move(i,i+1)">↓</button>
+        <button class="cv-icon" :aria-label="$t(`移除${s.name}`,`Remove ${s.name}`)" @click="remove(model.sections,i)"><Icon name="trash"/></button>
       </div>
       <div v-if="active===i" class="cv-fields">
-        <label class="cv-span">模块标题<input data-cv-field="heading" class="cv-control" v-model="s.name" @input="commit"/></label>
-        <label v-if="!s.rows.length || s.body.content" class="cv-span">内容<textarea data-cv-field="content" class="cv-control" rows="5" v-model="s.body.content" @input="commit" placeholder="填写内容，支持 Markdown"/></label>
+        <label class="cv-span">{{$t('模块标题')}}<input data-cv-field="heading" class="cv-control" v-model="s.name" @input="commit"/></label>
+        <label v-if="!s.rows.length || s.body.content" class="cv-span">{{$t('内容')}}<textarea data-cv-field="content" class="cv-control" rows="5" v-model="s.body.content" @input="commit" :placeholder="$t('填写内容，支持 Markdown')"/></label>
         <div class="cv-fields cv-entry cv-span" v-for="(row,j) in s.rows" :key="j">
-          <label>{{/教育/.test(s.name)?'院校与专业':/项目/.test(s.name)?'项目名称':'名称与职位'}}<input :data-cv-field="'title:'+entryKeys[j]" class="cv-control" v-model="row.title.value" @input="commit"/></label>
-          <label>起止时间<input :data-cv-field="'date:'+entryKeys[j]" class="cv-control" v-model="row.date.value" @input="commit" placeholder="起止年月"/></label>
-          <label class="cv-span">经历描述<textarea :data-cv-field="'body:'+entryKeys[j]" class="cv-control" v-model="row.body.content" @input="commit" rows="5" placeholder="说明你的职责、做法和成果"/></label>
-          <button class="cv-small" @click="remove(s.rows,j)">移除此条</button>
+          <label>{{/教育/.test(s.name)?$t('院校与专业'):/项目/.test(s.name)?$t('项目名称'):$t('名称与职位')}}<input :data-cv-field="'title:'+entryKeys[j]" class="cv-control" v-model="row.title.value" @input="commit"/></label>
+          <label>{{$t('起止时间')}}<input :data-cv-field="'date:'+entryKeys[j]" class="cv-control" v-model="row.date.value" @input="commit" :placeholder="$t('起止年月')"/></label>
+          <label class="cv-span">{{$t('经历描述')}}<textarea :data-cv-field="'body:'+entryKeys[j]" class="cv-control" v-model="row.body.content" @input="commit" rows="5" :placeholder="$t('说明你的职责、做法和成果')"/></label>
+          <button class="cv-small" @click="remove(s.rows,j)">{{$t('移除此条')}}</button>
         </div>
-        <button class="cv-span cv-add-entry" @click="s.rows.push(newEntry());commit()"><Icon name="plus"/>添加一条经历</button>
+        <button class="cv-span cv-add-entry" @click="s.rows.push(newEntry());commit()"><Icon name="plus"/>{{$t('添加一条经历')}}</button>
       </div>
     </div>
     <div class="cv-actions cv-add-section">
-      <button v-for="name in kinds" :key="name" @click="add(name)"><Icon name="plus"/>{{name}}</button>
+      <button v-for="name in kinds" :key="name" @click="add(name)"><Icon name="plus"/>{{name==='个人简介'?$t(name,'Summary'):$t(name)}}</button>
     </div>
   </div>
 </template>

@@ -1,7 +1,9 @@
 <script setup>
+import { useAuthTranslate } from './useAuthTranslate'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { monitorSession } from './sessionActivity'
 
+const t = useAuthTranslate()
 const props = defineProps({ admin: Boolean, guest: Boolean })
 const emit = defineEmits(['expired', 'changed'])
 const warning = ref('')
@@ -19,11 +21,11 @@ onBeforeUnmount(() => stop?.())
 <template>
   <Teleport to="body">
     <div v-if="warning" class="session-warning" role="status">
-      <template v-if="warning === 'absolute'">本次登录将在 1 分钟内到期，请保存内容并重新登录。</template>
+      <template v-if="warning === 'absolute'">{{ t('本次登录将在 1 分钟内到期，请保存内容并重新登录。') }}</template>
       <template v-else>
-        即将因长时间未操作退出登录
+        {{ t('即将因长时间未操作退出登录') }}
         <!-- 和编辑、点击等操作共用同一套活跃上报。 -->
-        <button type="button">继续使用</button>
+        <button type="button">{{ t('继续使用') }}</button>
       </template>
     </div>
   </Teleport>

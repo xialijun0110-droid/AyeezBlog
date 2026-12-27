@@ -3,28 +3,28 @@
     <div class="talks-layout">
       <div class="talks-main">
         <div v-if="journalLoading && reserved.journals !== null" class="journals motion-loading" role="status"
-          :style="{ minHeight: reserved.journals }">正在读取随笔…</div>
-        <p v-else-if="journalError" role="alert">随笔加载失败。<button @click="loadJournal">重试</button></p>
+          :style="{ minHeight: reserved.journals }">{{ $t('正在读取随笔…') }}</div>
+        <p v-else-if="journalError" role="alert">{{ $t('随笔加载失败。') }}<button @click="loadJournal">{{ $t('重试') }}</button></p>
         <section v-else-if="journals.length" ref="journalSection" class="journals">
           <div class="journal-heading">
-            <h2>生活随笔</h2>
-            <router-link :to="{path:'/archive',query:{topic:$site.showcase.journalTopic}}">查看全部随笔 ↗</router-link>
+            <h2>{{ $t('生活随笔') }}</h2>
+            <router-link :to="{path:'/archive',query:{topic:$site.showcase.journalTopic}}">{{ $t('查看全部随笔 ↗') }}</router-link>
           </div>
           <PostRows :posts="journals.slice(0,5)" />
         </section>
-        <div v-if="loading" class="state motion-loading" role="status">加载中…</div>
-        <div v-else-if="error" class="state state--error" role="alert">说说加载失败。<button @click="load">重试</button></div>
-        <div v-else-if="!items.length && !journals.length && !journalLoading && !journalError" class="state" role="status">还没有说说。</div>
+        <div v-if="loading" class="state motion-loading" role="status">{{ $t('加载中…') }}</div>
+        <div v-else-if="error" class="state state--error" role="alert">{{ $t('说说加载失败。') }}<button @click="load">{{ $t('重试') }}</button></div>
+        <div v-else-if="!items.length && !journals.length && !journalLoading && !journalError" class="state" role="status">{{ $t('还没有说说。') }}</div>
 
         <div v-else-if="items.length" class="talk-list">
-          <h2>说说</h2>
+          <h2>{{ $t('说说') }}</h2>
           <article v-for="t in items" :key="t.id" class="talk-card project-glass"
             data-no-trail v-on="posterEvents" @click="goDetail(t.id)">
             <div class="moment">
               <img class="avatar" :src="authorAvatar" alt="" />
               <div class="moment-main">
                 <div class="moment-head">
-                  <div class="nick">{{ authorName }}</div>
+                  <div class="nick">{{ $site.displayOwner }}</div>
                   <div class="meta">
                     <span class="time">{{ formatTime(t.createdAt) }}</span>
                     <router-link
@@ -60,31 +60,31 @@
 
       <aside ref="sidebar" class="talks-side" :style="sidebarLoading && !sidebarCompact ? { minHeight: reserved.sidebar } : null">
         <button class="side-toggle-btn" type="button" :aria-expanded="!sidebarCompact" @click="toggleSidebarCompact">
-          {{ sidebarCompact ? '展开状态栏（待办）' : '缩略状态栏（待办）' }}
+          {{ sidebarCompact ? $t('展开状态栏（待办）') : $t('缩略状态栏（待办）') }}
         </button>
 
-        <p v-if="sidebarLoading && !sidebarCompact" class="motion-loading" role="status">正在读取状态…</p>
-        <p v-else-if="sidebarError && !sidebarCompact" role="alert">状态加载失败。<button @click="loadSidebar">重试</button></p>
+        <p v-if="sidebarLoading && !sidebarCompact" class="motion-loading" role="status">{{ $t('正在读取状态…') }}</p>
+        <p v-else-if="sidebarError && !sidebarCompact" role="alert">{{ $t('状态加载失败。') }}<button @click="loadSidebar">{{ $t('重试') }}</button></p>
         <div v-else-if="!sidebarCompact" class="side-panel" data-no-trail>
           <section v-if="myStatus || myMood || myDoing" class="project-glass" v-on="posterEvents">
             <div class="status-row">
-              <h2>我的状态</h2>
+              <h2>{{ $t('我的状态') }}</h2>
               <span v-if="myStatus" class="status-text"><i class="dot" :class="statusDotClass"></i>{{ myStatus }}</span>
             </div>
             <dl v-if="myMood || myDoing">
-              <template v-if="myMood"><dt>心情</dt><dd>{{ myMood }}</dd></template>
-              <template v-if="myDoing"><dt>在做</dt><dd>{{ myDoing }}</dd></template>
+              <template v-if="myMood"><dt>{{ $t('心情') }}</dt><dd>{{ myMood }}</dd></template>
+              <template v-if="myDoing"><dt>{{ $t('在做') }}</dt><dd>{{ myDoing }}</dd></template>
             </dl>
           </section>
           <section class="project-glass" v-on="posterEvents">
-            <h2>待办<span>（{{ todos.length }}）</span></h2>
-            <p v-if="!todos.length">暂无待办</p>
+            <h2>{{ $t('待办') }}<span>（{{ todos.length }}）</span></h2>
+            <p v-if="!todos.length">{{ $t('暂无待办') }}</p>
             <ul v-else class="todo-list">
               <li v-for="(t, i) in todos" :key="i">{{ t }}</li>
             </ul>
           </section>
           <section v-if="sideNotes.length" class="project-glass" v-on="posterEvents">
-            <h2>碎碎念</h2>
+            <h2>{{ $t('碎碎念') }}</h2>
             <ul>
               <li v-for="(x, i) in sideNotes" :key="i">{{ x }}</li>
             </ul>
@@ -94,14 +94,14 @@
     </div>
 
     <div v-if="previewOpen" class="img-preview" data-lenis-prevent @click.self="closePreview" role="dialog" aria-modal="true">
-      <button class="preview-close" type="button" @click="closePreview" aria-label="关闭">×</button>
+      <button class="preview-close" type="button" @click="closePreview" :aria-label="$t('关闭')">×</button>
       <img class="preview-img" :src="previewUrl" alt="" />
     </div>
 
     <div v-if="!loading && total > pageSize" class="pager">
-      <button class="pager-btn" :disabled="page <= 1" @click="changePage(page - 1)">上一页</button>
+      <button class="pager-btn" :disabled="page <= 1" @click="changePage(page - 1)">{{ $t('上一页') }}</button>
       <span class="pager-text">{{ page }} / {{ totalPages }}</span>
-      <button class="pager-btn" :disabled="page >= totalPages" @click="changePage(page + 1)">下一页</button>
+      <button class="pager-btn" :disabled="page >= totalPages" @click="changePage(page + 1)">{{ $t('下一页') }}</button>
     </div>
   </div>
 </template>
@@ -124,7 +124,6 @@ export default {
     const saved = history.state?.talksLayout
     return {
       reserved: saved?.path === this.$route.fullPath && saved.width === window.innerWidth ? saved : {},
-      authorName: this.$site.owner,
       authorAvatar: this.$site.logo || '/mark.svg',
       myStatus: '',
       myMood: '',
@@ -237,7 +236,7 @@ export default {
       const d = new Date(v)
       if (Number.isNaN(d.getTime())) return String(v)
       // 朋友圈风格：更紧凑一些
-      return d.toLocaleString('zh-CN', { hour12: false })
+      return d.toLocaleString(this.$locale, { hour12: false })
     },
     async load() {
       const request = ++this.loadId

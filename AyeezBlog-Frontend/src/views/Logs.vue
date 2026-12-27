@@ -3,7 +3,7 @@
     <div class="cards page-width">
 
 
-      <h1 class="title">网站更新日志</h1>
+      <h1 class="title">{{ $t('网站更新日志') }}</h1>
       <div class="timeline">
         <!-- 日志项 -->
         <div v-reveal class="log-item" v-for="(log, index) in logs" :key="index">
@@ -19,7 +19,7 @@
           >
             <h2>
               {{ log.version }}
-              <span v-if="log.current" class="current-badge">当前版本</span>
+              <span v-if="log.current" class="current-badge">{{ $t('当前版本') }}</span>
             </h2>
             <ul>
               <li v-for="(change, i) in (log.changes || [])" :key="i">{{ change }}</li>

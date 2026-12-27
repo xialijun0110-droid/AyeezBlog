@@ -128,60 +128,60 @@ async function copy() {
 </script>
 
 <template>
-  <section id="sp-task" ref="preview" class="task" aria-label="Codex 任务预览">
+  <section id="sp-task" ref="preview" class="task" :aria-label="$t('Codex 任务预览')">
     <div class="taskbar">
       <div class="flex">
-        <button id="sp-back" ref="back" class="quiet" :disabled="active" @click="emit('back')"><PingIcon name="back" />返回标注</button>
-        <span class="division"></span><h3 class="section-title">Codex 任务预览</h3>
+        <button id="sp-back" ref="back" class="quiet" :disabled="active" @click="emit('back')"><PingIcon name="back" />{{ $t('返回标注') }}</button>
+        <span class="division"></span><h3 class="section-title">{{ $t('Codex 任务预览') }}</h3>
       </div>
-      <button id="sp-copy" class="plain" @click="copy"><PingIcon name="copy" />复制任务</button>
+      <button id="sp-copy" class="plain" @click="copy"><PingIcon name="copy" />{{ $t('复制任务') }}</button>
     </div>
     <div class="taskbody">
       <div class="taskmeta">
         <div v-if="!source.shot" id="sp-mini" class="taskthumb">
           <img v-if="thumbnail" :src="thumbnail" alt="">
           <div v-for="(item, index) in items" :key="index" class="flex">
-            <span class="bubble">{{ index + 1 }}</span><b class="grow">{{ item.title }}</b>
-            <span class="muted">{{ scopes[item.scope] }}</span>
+            <span class="bubble">{{ index + 1 }}</span><b class="grow">{{ $t(item.title) }}</b>
+            <span class="muted">{{ $t(scopes[item.scope]) }}</span>
           </div>
         </div>
         <div class="flex">
           <b id="sp-title" class="grow tasklink">{{ source.name }}</b>
-          <div id="sp-count" class="sample">{{ items.length }} 条标注</div>
+          <div id="sp-count" class="sample">{{ items.length }} {{ $t('条标注', items.length === 1 ? 'annotation' : 'annotations') }}</div>
         </div>
-        <div id="sp-origin" class="mono muted tasklink">{{ cleanSource(source.url) || '未填来源' }}</div>
+        <div id="sp-origin" class="mono muted tasklink">{{ cleanSource(source.url) || $t('未填来源') }}</div>
         <div v-if="source.shot" id="sp-proof">
           <template v-if="image">
-            <img id="sp-card" :src="image" alt="带编号标注的网页截图">
-            <a :href="image" download="SitePing-标注.png"><PingIcon name="down" />下载标注图</a>
-            <p class="smnote">粘贴任务时请一起附上标注图。</p>
+            <img id="sp-card" :src="image" :alt="$t('带编号标注的网页截图')">
+            <a :href="image" :download="$t('SitePing-标注.png', 'SitePing-annotations.png')"><PingIcon name="down" />{{ $t('下载标注图') }}</a>
+            <p class="smnote">{{ $t('粘贴任务时请一起附上标注图。') }}</p>
           </template>
-          <p v-else-if="imageError" class="smnote" role="alert">生成标注图失败。请返回标注，截取较小的区域后重试。</p>
-          <p v-else class="smnote" role="status">正在生成标注图…</p>
+          <p v-else-if="imageError" class="smnote" role="alert">{{ $t('生成标注图失败。请返回标注，截取较小的区域后重试。') }}</p>
+          <p v-else class="smnote" role="status">{{ $t('正在生成标注图…') }}</p>
         </div>
         <div class="line"></div>
         <div v-if="!projectMode && !quick" id="sp-project-info" class="flex">
           <span><PingIcon name="folder" /></span>
-          <strong id="sp-taskrepo">{{ source.project ? '模拟项目 · ' + source.project : '未选择模拟项目' }}</strong>
+          <strong id="sp-taskrepo">{{ source.project ? $t('模拟项目 · ') + $t(source.project) : $t('未选择模拟项目') }}</strong>
         </div>
-        <p v-if="quick" class="smnote">按截图来源匹配本机项目。发送将使用 Codex 额度，提交任务、标注图和相关源码。确认方案后才会写入。</p>
-        <p v-else-if="projectMode" class="smnote">本机修改只使用下方选定的项目。请核对任务文字，去掉无关的模拟项目信息。</p>
-        <p v-else class="smnote">{{ local ? '模拟发送只演示审批流程。连接本机 Codex 后，可只读分析或修改本地项目。' : '仅在这里模拟审批和验收。复制按钮只复制文字。' }}</p>
-        <p id="sp-status" role="status">{{ status }}</p>
+        <p v-if="quick" class="smnote">{{ $t('按截图来源匹配本机项目。发送将使用 Codex 额度，提交任务、标注图和相关源码。确认方案后才会写入。') }}</p>
+        <p v-else-if="projectMode" class="smnote">{{ $t('本机修改只使用下方选定的项目。请核对任务文字，去掉无关的模拟项目信息。') }}</p>
+        <p v-else class="smnote">{{ local ? $t('模拟发送只演示审批流程。连接本机 Codex 后，可只读分析或修改本地项目。') : $t('仅在这里模拟审批和验收。复制按钮只复制文字。') }}</p>
+        <p id="sp-status" role="status">{{ $t(status) }}</p>
       </div>
       <div class="field">
         <label class="field">
-          <span class="fieldhead">任务内容 <span class="muted">{{ busy ? '已锁定' : '可直接编辑' }}</span></span>
-          <textarea id="sp-text" ref="editor" v-model="text" :readonly="busy" class="tasktext" aria-label="任务内容" spellcheck="false"></textarea>
+          <span class="fieldhead">{{ $t('任务内容') }} <span class="muted">{{ busy ? $t('已锁定') : $t('可直接编辑') }}</span></span>
+          <textarea id="sp-text" ref="editor" v-model="text" :readonly="busy" class="tasktext" :aria-label="$t('任务内容')" spellcheck="false"></textarea>
         </label>
         <div v-if="quick && !projectMode" class="foot-actions">
-          <button id="sp-open-edit" class="plain" :disabled="busy" @click="openProject()"><PingIcon name="folder" />手动选源码</button>
-          <button id="sp-preview-send" class="primary" :disabled="busy || !attachment" @click="openProject(true)"><PingIcon name="terminal" />发送给 Codex</button>
+          <button id="sp-open-edit" class="plain" :disabled="busy" @click="openProject()"><PingIcon name="folder" />{{ $t('手动选源码') }}</button>
+          <button id="sp-preview-send" class="primary" :disabled="busy || !attachment" @click="openProject(true)"><PingIcon name="terminal" />{{ $t('发送给 Codex') }}</button>
         </div>
         <div v-else-if="!projectMode" class="foot-actions">
-          <button id="sp-preview-analyze" class="plain" :disabled="busy" @click="valid() && emit('send', true)"><PingIcon name="scan" />只分析</button>
-          <button id="sp-preview-send" class="primary" :disabled="busy" @click="valid() && emit('send', false)"><PingIcon name="terminal" />{{ LocalAnalysis ? '模拟发送' : '发送给 Codex' }}</button>
-          <button v-if="local" id="sp-open-edit" class="solid" :disabled="busy" @click="openProject()"><PingIcon name="folder" />修改本地项目</button>
+          <button id="sp-preview-analyze" class="plain" :disabled="busy" @click="valid() && emit('send', true)"><PingIcon name="scan" />{{ $t('只分析') }}</button>
+          <button id="sp-preview-send" class="primary" :disabled="busy" @click="valid() && emit('send', false)"><PingIcon name="terminal" />{{ LocalAnalysis ? $t('模拟发送') : $t('发送给 Codex') }}</button>
+          <button v-if="local" id="sp-open-edit" class="solid" :disabled="busy" @click="openProject()"><PingIcon name="folder" />{{ $t('修改本地项目') }}</button>
         </div>
         <LocalAnalysis v-if="LocalAnalysis && !projectMode" :expanded="analyzeOnly" :text="text" :image="attachment" :shot="!!source.shot" @busy="busy = $event" />
       </div>

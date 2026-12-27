@@ -29,6 +29,7 @@ router.afterEach((to, from, failure) => {
   }
 
   updatePageSeo({
+    localize: true,
     title: to.meta?.title,
     siteName: to.meta?.siteName,
     description: to.meta?.description,

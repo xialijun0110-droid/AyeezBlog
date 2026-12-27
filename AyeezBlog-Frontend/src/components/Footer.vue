@@ -50,14 +50,14 @@ onMounted(() => {
     <div class="footer-content">
       <ImageTrail v-if="$route.name === 'Home' && sectionEnabled('trail')" show-switch />
       <span v-if="site.analytics" class="footer-line"
-        >总访问量（PV）：{{ pageViews }} ｜ 总访客数（UV）：{{ uniqueVisitors }}</span
+        >{{ $t('总访问量（PV）：') }}{{ pageViews }} {{ $t('｜ 总访客数（UV）：') }}{{ uniqueVisitors }}</span
       >
-      <span class="footer-line">© {{ new Date().getFullYear() }} {{ site.owner }}</span>
+      <span class="footer-line">© {{ new Date().getFullYear() }} {{ site.displayOwner }}</span>
       <span class="footer-line">
-        <router-link v-if="site.menu.includes('about')" to="/about">关于我</router-link>
-        <router-link v-if="site.menu.includes('archive')" to="/archive">文章归档</router-link>
-        <router-link v-if="site.menu.includes('support-me')" to="/support-me">支持作者</router-link>
-        <router-link to="/privacy">隐私政策</router-link>
+        <router-link v-if="site.menu.includes('about')" to="/about">{{ $t('关于我') }}</router-link>
+        <router-link v-if="site.menu.includes('archive')" to="/archive">{{ $t('文章归档') }}</router-link>
+        <router-link v-if="site.menu.includes('support-me')" to="/support-me">{{ $t('支持作者') }}</router-link>
+        <router-link to="/privacy">{{ $t('隐私政策') }}</router-link>
       </span>
     </div>
   </footer>

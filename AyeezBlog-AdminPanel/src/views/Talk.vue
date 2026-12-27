@@ -167,10 +167,6 @@ export default {
 </script>
 
 <style scoped>
-.talk-list {
-  padding: 16px;
-}
-
 .page-toolbar {
   display: flex;
   gap: 10px;

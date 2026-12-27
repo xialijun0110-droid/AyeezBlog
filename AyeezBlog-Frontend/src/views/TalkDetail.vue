@@ -1,16 +1,16 @@
 <template>
   <div class="talk-detail">
     <div class="inner page-width">
-      <PageBack fallback="/talks" fallback-label="返回生活" />
+      <PageBack fallback="/talks" :fallback-label="$t('返回生活')" />
       <div class="card">
-        <div v-if="loading" class="state" role="status">加载中…</div>
-        <div v-else-if="error" class="state state--error" role="alert">加载失败：{{ error }}</div>
+        <div v-if="loading" class="state" role="status">{{ $t('加载中…') }}</div>
+        <div v-else-if="error" class="state state--error" role="alert">{{ $t('加载失败：', 'Couldn’t load this post. ') }}{{ $t(error) }}</div>
 
         <template v-else>
           <div class="moment">
             <div class="author-row">
               <img class="avatar" :src="authorAvatar" alt="" />
-              <div class="nick">{{ authorName }}</div>
+              <div class="nick">{{ $site.displayOwner }}</div>
             </div>
 
             <div class="moment-main">
@@ -40,13 +40,13 @@
       </div>
 
       <div class="card">
-        <div class="card-title">评论</div>
+        <div class="card-title">{{ $t('评论') }}</div>
         <TwikooEmbed v-if="!loading" id="tcomment-talk" :path="'/talks/' + id" />
       </div>
     </div>
 
     <div v-if="previewOpen" class="img-preview" data-lenis-prevent @click.self="closePreview" role="dialog" aria-modal="true">
-      <button class="preview-close" type="button" @click="closePreview" aria-label="关闭">×</button>
+      <button class="preview-close" type="button" @click="closePreview" :aria-label="$t('关闭')">×</button>
       <img class="preview-img" :src="previewUrl" alt="" />
     </div>
   </div>
@@ -58,13 +58,11 @@ import PageBack from '@/components/PageBack.vue'
 import TwikooEmbed from '@/components/TwikooEmbed.vue'
 
 export default {
-  components: { TwikooEmbed },
   name: 'TalkDetail',
-  components: { PageBack },
+  components: { PageBack, TwikooEmbed },
   props: ['id'],
   data() {
     return {
-      authorName: this.$site.owner,
       authorAvatar: this.$site.logo || '/mark.svg',
       talk: {},
       loading: true,
@@ -104,7 +102,7 @@ export default {
       if (!v) return ''
       const d = new Date(v)
       if (Number.isNaN(d.getTime())) return String(v)
-      return d.toLocaleString('zh-CN', { hour12: false })
+      return d.toLocaleString(this.$locale, { hour12: false })
     },
     async load() {
       this.loading = true

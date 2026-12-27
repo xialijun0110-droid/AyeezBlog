@@ -1,21 +1,21 @@
 <template>
-  <section ref="feed" class="feed" aria-label="近期文章" :style="{ minHeight: reservedHeight }">
+  <section ref="feed" class="feed" :aria-label="$t('近期文章')" :style="{ minHeight: reservedHeight }">
     <header>
-      <h2>近期文章</h2>
-      <router-link v-if="site.menu.includes('explore')" to="/explore"><Icon name="search" /> 搜索与问答</router-link>
-      <router-link v-if="site.menu.includes('archive')" to="/archive">文章归档 <Icon name="right" /></router-link>
+      <h2>{{ $t('近期文章') }}</h2>
+      <router-link v-if="site.menu.includes('explore')" to="/explore"><Icon name="search" /> {{ $t('搜索与问答') }}</router-link>
+      <router-link v-if="site.menu.includes('archive')" to="/archive">{{ $t('文章归档') }} <Icon name="right" /></router-link>
     </header>
-    <div class="filters" role="group" aria-label="筛选文章">
+    <div class="filters" role="group" :aria-label="$t('筛选文章')">
       <button v-for="filter in filters" :key="filter.label" type="button"
         :aria-pressed="filter === selected" @click="select(filter)">
-        {{ filter.label }}<span v-if="filter === filters[0] && allCount !== null">({{ allCount }})</span>
+        {{ filter === filters[0] || filter === filters[1] ? $t(filter.label) : filter.label }}<span v-if="filter === filters[0] && allCount !== null">({{ allCount }})</span>
       </button>
     </div>
-    <p v-if="isLoading && !posts.length" class="motion-loading" role="status"><span class="motion-busy" aria-hidden="true"></span> 文章加载中…</p>
-    <p v-else-if="error" role="alert">文章加载失败，<button type="button" @click="loadPosts">重新加载</button></p>
+    <p v-if="isLoading && !posts.length" class="motion-loading" role="status"><span class="motion-busy" aria-hidden="true"></span> {{ $t('文章加载中…') }}</p>
+    <p v-else-if="error" role="alert">{{ $t('文章加载失败，') }}<button type="button" @click="loadPosts">{{ $t('重新加载') }}</button></p>
     <p v-else-if="!posts.length" role="status">
-      {{ selected === filters[0] ? '这里还没有文章。' : '该分类下暂无文章。' }}
-      <router-link v-if="selected.topic === site.showcase.projectTopic" to="/open-source">查看 GitHub 项目 ↗</router-link>
+      {{ selected === filters[0] ? $t('这里还没有文章。') : $t('该分类下暂无文章。') }}
+      <router-link v-if="selected.topic === site.showcase.projectTopic" to="/open-source">{{ $t('查看 GitHub 项目 ↗') }}</router-link>
     </p>
     <div v-else class="posts" :aria-busy="isLoading">
       <router-link v-for="(post, index) in posts" :key="post.id" class="post" data-no-trail
@@ -31,12 +31,12 @@
         <div class="summary">
           <div class="text">
             <h3>
-              <small v-for="badge in post.cardBadges" :key="badge.key" :class="badge.className">{{ badge.label }}</small>
+              <small v-for="badge in post.cardBadges" :key="badge.key" :class="badge.className">{{ $t(badge.label) }}</small>
               {{ post.title }}
             </h3>
             <p v-if="post.description || post.category">{{ post.description || post.category }}</p>
           </div>
-          <time v-if="post.dateLabel">{{ post.dateLabel }}</time>
+          <time v-if="post.date">{{ displayDate(post.date, $locale) }}</time>
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"
             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 15L15 5M15 5H7.5M15 5V12.5" />
@@ -49,14 +49,15 @@
 </template>
 
 <script setup>
-import { ref, shallowRef, onMounted } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { computed, ref, shallowRef, onBeforeUnmount, onMounted, watch } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import { fetchHomePage, fetchAlbums, fetchAlbumById, takeHomeFeed } from '@/api'
+import { locale } from '@/i18n/index.js'
 import PostCover from './PostCover.vue'
 import PostPager from './PostPager.vue'
 import Icon from './ReadingIcon.vue'
 import { getPostCardBadges } from '@/utils/postCardBadges'
-import { displayDate } from '@/utils/portfolio'
+import { displayDate, homeFeedHeight } from '@/utils/portfolio'
 import { site } from '../studio'
 import { getLenis } from '@/plugins/smoothScroll'
 
@@ -66,15 +67,26 @@ const filters = [
   ...site.showcase.filters,
 ]
 // 只在当前历史记录中保留筛选。主动点击首页时仍从全部文章开始。
-const saved = history.state?.homeFeed
+const { position, current, homeFeed: saved, homeFeedSize } = history.state ?? {}
 const selected = shallowRef(filters.find(item => item.label === saved?.label) || filters[0])
 const feed = ref(null)
 // 仅让浏览器低优先级预取约半屏的本地封面，避免首次滑进列表时集中挂载和请求图片。
 const nearbyCoverCount = 4
-const reservedHeight = ref('')
+// 短列表原有的占位高度也影响下方技术栈位置，返回时在首帧恢复，仍由当前视口高度封顶。
+const reservedPixels = ref(selected.value !== filters[0] && Number.isFinite(saved?.reservedPixels)
+  ? saved.reservedPixels : 0)
 const posts = ref([])
 const allCount = ref(saved?.total ?? null)
-const currentPage = ref(selected.value.label === saved?.label ? saved.page : 1)
+const validPage = Number.isSafeInteger(saved?.page) && saved.page > 0
+const currentPage = ref(validPage && selected.value.label === saved.label ? saved.page : 1)
+function feedContext() {
+  return { width: window.innerWidth, locale: locale.value, label: selected.value.label, page: currentPage.value }
+}
+const loadingHeight = ref(homeFeedHeight(homeFeedSize, feedContext()))
+const reservedHeight = computed(() => {
+  if (loadingHeight.value > reservedPixels.value) return `${loadingHeight.value}px`
+  return reservedPixels.value > 0 ? `min(${reservedPixels.value}px, 100svh)` : ''
+})
 const totalPages = ref(1)
 const error = ref(false)
 const isLoading = ref(true)
@@ -82,20 +94,55 @@ let serverPageSize
 let requestNo = 0
 let coverPool = []
 let coversTask
+let feedResize
+let sizeTimer
 
-onBeforeRouteLeave((_, from) => {
-  if (history.state?.current !== from.fullPath) return
-  const homeFeed = selected.value === filters[0] && currentPage.value === 1 ? null
-    : { label: selected.value.label, page: currentPage.value, total: allCount.value }
-  history.replaceState({ ...history.state, homeFeed }, '')
+// 高度与筛选独立保存，默认「全部」第一页仍可使用首页预取。
+function rememberSize() {
+  clearTimeout(sizeTimer)
+  const state = history.state
+  if (isLoading.value || !feed.value || !state || state.position !== position || state.current !== current) return
+  const previous = state.homeFeedSize
+  if (error.value) {
+    if (previous) history.replaceState({ ...state, homeFeedSize: null }, '')
+    return
+  }
+  const context = feedContext()
+  const height = feed.value.getBoundingClientRect().height
+  if (height > 0 && homeFeedHeight(previous, context) !== height) {
+    history.replaceState({ ...state, homeFeedSize: { ...context, height } }, '')
+  }
+}
+
+// 加载时立即跟随布局切换，连续缩放结束后才测量。主动离开时提前保存最后一次尺寸。
+function onFeedResize() {
+  if (isLoading.value) {
+    if (requestNo === 1) loadingHeight.value = homeFeedHeight(homeFeedSize, feedContext())
+    return
+  }
+  clearTimeout(sizeTimer)
+  sizeTimer = setTimeout(rememberSize, 120)
+}
+watch(isLoading, rememberSize, { flush: 'post' })
+watch(locale, onFeedResize, { flush: 'post' })
+onBeforeRouteLeave(rememberSize)
+// 带查询参数的首页点击站标时，路由复用同一条记录，首页组件却会按新地址重建。
+onBeforeRouteUpdate(rememberSize)
+
+// 浏览器前进、后退时，离开守卫读到的已是目标记录。筛选、翻页或接口校正页码时就保存到当前项。
+watch([selected, currentPage, allCount, reservedPixels], ([filter, page, total, pixels]) => {
+  const state = history.state
+  if (!state || state.position !== position || state.current !== current) return
+  const homeFeed = filter === filters[0] && page === 1 ? null
+    : { label: filter.label, page, total, reservedPixels: pixels }
+  if (homeFeed || state.homeFeed) history.replaceState({ ...state, homeFeed }, '')
 })
 
 function select(filter) {
   if (selected.value === filter && !error.value) return
   // 只保留现在可见的高度，防止结果变少时浏览器把筛选栏推到屏幕下方。
   const { top, height } = feed.value.getBoundingClientRect()
-  const visible = Math.min(height, Math.max(0, window.innerHeight - top))
-  reservedHeight.value = 'min(' + visible + 'px, 100svh)'
+  reservedPixels.value = Math.min(height, Math.max(0, window.innerHeight - top))
   selected.value = filter
   currentPage.value = 1
   loadPosts()
@@ -111,6 +158,7 @@ function turn(page) {
 
 async function loadPosts() {
   const request = ++requestNo
+  if (request > 1) loadingHeight.value = 0
   isLoading.value = true
   error.value = false
   try {
@@ -125,22 +173,27 @@ async function loadPosts() {
     const all = selected.value === filters[0]
     if (all) {
       allCount.value = total
-      reservedHeight.value = ''
+      reservedPixels.value = 0
     }
     posts.value = rows.map(post => {
-      const date = displayDate(post.updateTime) || displayDate(post.createTime)
       return {
         ...post,
         cardBadges: getPostCardBadges(post),
-        dateLabel: date,
+        date: displayDate(post.updateTime) ? post.updateTime : post.createTime,
         fallbackCover: pickCover(post.id),
       }
     })
     if (posts.value.some(post => !post.cover)) ensureCovers()
   } catch {
-    if (request === requestNo) error.value = true
+    if (request === requestNo) {
+      reservedPixels.value = 0
+      error.value = true
+    }
   } finally {
-    if (request === requestNo) isLoading.value = false
+    if (request === requestNo) {
+      loadingHeight.value = 0
+      isLoading.value = false
+    }
   }
 }
 
@@ -178,7 +231,18 @@ async function loadCovers() {
   }
 }
 
-onMounted(loadPosts)
+onMounted(() => {
+  loadPosts()
+  if (typeof ResizeObserver !== 'undefined') {
+    feedResize = new ResizeObserver(onFeedResize)
+    feedResize.observe(feed.value)
+  }
+})
+onBeforeUnmount(() => {
+  requestNo++
+  clearTimeout(sizeTimer)
+  feedResize?.disconnect()
+})
 </script>
 
 <style scoped>
@@ -232,5 +296,9 @@ small { display:inline-block; vertical-align:middle; padding:0 6px; margin-right
   h3 { font-size:15px; }
   .text p, .summary svg { display:none; }
   time { font-size:12px; }
+}
+@media (max-width: 400px) {
+  header:lang(en):has(a + a) { flex-wrap: wrap; row-gap: 4px; }
+  header:lang(en):has(a + a) h2 { flex-basis: 100%; }
 }
 </style>

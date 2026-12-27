@@ -440,13 +440,11 @@ body:has(.cv-modal[open]) {overflow:hidden}
   .cv-labels span {padding-inline:5px}
   .cv-picks button {padding-inline:6px;font-size:13px}
 }
-@media (max-width:620px) {
+@media (max-width:680px) {
   .cv-nav:has(.cv-actions) .cv-brand {font-size:16px}
-  .cv-nav:has(.cv-actions) .cv-brand span {max-width:6em}
-}
-@media (max-width:530px) {
+  .cv-nav:has(.cv-actions) .cv-brand span:lang(zh) {max-width:6em}
   .resume-header .bar {column-gap:10px}
-  .resume-header .bar>nav {gap:9px}
+  .resume-header .bar>nav {gap:6px}
   .cv-brand {font-size:17px;gap:6px}
   .cv-brand img {width:28px;height:28px}
   .cv-nav .cv-link span {display:none}
@@ -454,7 +452,7 @@ body:has(.cv-modal[open]) {overflow:hidden}
   .cv-nav .cv-actions {gap:4px}
   .cv-nav .cv-btn {padding:0 8px}
 }
-@media (max-width:410px) {
+@media (max-width:500px) {
   .cv-nav .cv-btn span {display:none}
   .cv-nav .cv-btn {width:40px;font-size:17px}
 }
@@ -481,4 +479,33 @@ body:has(.cv-modal[open]) {overflow:hidden}
   .cv-brand img {display:none}
   .cv-popular {column-gap:6px}
   .cv-popular svg {display:none}
+}
+
+/* 预留语言、主题和账号入口空间，避免与简历导航重叠。 */
+@media (920px < width < 1024px), (1500px <= width < 1700px) {
+  .resume-header .bar {column-gap:12px}
+  .cv-nav:has(.cv-actions) .cv-brand {font-size:18px}
+  .cv-nav nav {margin-left:0;--tab-gap:16px}
+  .cv-nav .cv-actions {gap:10px}
+  .cv-nav .cv-link span {display:none}
+}
+@media (width < 414px) {
+  .cv-nav:has(.cv-actions) .cv-brand span {display:none}
+  .cv-nav:has(.cv-actions) .cv-brand img {display:block}
+  .cv-nav nav:lang(en) {--tab-gap:8px;font-size:14px}
+  .cv-topics:lang(en) {display:flex;justify-content:flex-start;column-gap:12px}
+  .cv-topics:lang(en) button {font-size:13px}
+}
+.cv-categories:lang(en) button {flex-direction:column;gap:4px;padding-block:8px}
+.cv-categories:lang(en) img {width:32px}
+.cv-categories:lang(en) span {justify-items:center;white-space:normal}
+.cv-categories:lang(en) b {font-size:clamp(13px,1.3vw,16px)}
+.cv-popular:lang(en),.cv-topics:lang(en) {flex-wrap:wrap}
+@media (width < 500px) {
+  .cv-hero:lang(en) {flex-wrap:wrap}
+  .cv-hero:lang(en) form {flex-basis:100%}
+  .cv-gallery:lang(en) .cv-btn {flex-basis:100%;max-width:none}
+  .cv-filters:lang(en) .cv-search {grid-column:1/-1}
+  .cv-filters:lang(en)>.cv-actions {grid-template-columns:1fr auto}
+  .cv-sort:lang(en) select {width:100%}
 }

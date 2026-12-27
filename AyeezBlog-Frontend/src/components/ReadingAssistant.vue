@@ -102,7 +102,7 @@ function original(quote, heading) {
   const node = start?.nodeType===3 ? start.parentElement : start
   const section = node ? nodes.filter(h => h.contains(node) || (h.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)).at(-1)
     : nodes.find(h => h.textContent.trim()===heading)
-  return { node:node || section || root, label:section?.textContent || (node?'所选片段':'文章开头') }
+  return { node:node || section || root, label:section?.textContent, fallback:node?'所选片段':'文章开头' }
 }
 async function locate(turn) {
   if (narrow.matches) emit('close')
@@ -131,7 +131,7 @@ async function ask(action) {
   busy.value = true
   issue.value = ''
   highlight(quote?.range)
-  turns.value.push({ text, quote })
+  turns.value.push({ text, quote, action })
   const turn = turns.value.at(-1)
   if (action==='ask') question.value = ''
   selected.value = null
@@ -185,57 +185,57 @@ function sendKey(e) {
 </script>
 
 <template>
-  <dialog ref="dialog" class="assistant" data-lenis-prevent aria-label="AI 阅读助手" @cancel.prevent="emit('close')"
+  <dialog ref="dialog" class="assistant" data-lenis-prevent :aria-label="$t('AI 阅读助手')" @cancel.prevent="emit('close')"
     @keydown.esc.prevent="emit('close')">
     <header>
-      <strong><i>✦</i> AI 阅读助手</strong>
-      <button aria-label="新对话" title="新对话" :disabled="busy" @click="reset"><Icon name="plus" /></button>
-      <button aria-label="关闭阅读助手" @click="emit('close')"><Icon name="close" /></button>
+      <strong><i>✦</i> {{ $t('AI 阅读助手') }}</strong>
+      <button :aria-label="$t('新对话')" :title="$t('新对话')" :disabled="busy" @click="reset"><Icon name="plus" /></button>
+      <button :aria-label="$t('关闭阅读助手')" @click="emit('close')"><Icon name="close" /></button>
     </header>
     <div class="quick">
-      <button :disabled="!active" @click="ask('summary')"><Icon name="file" />总结全文</button>
-      <button :disabled="!active || (!selected && !hasCode)" @click="ask('code')"><Icon name="code" />解释代码</button>
+      <button :disabled="!active" @click="ask('summary')"><Icon name="file" />{{ $t('总结全文') }}</button>
+      <button :disabled="!active || (!selected && !hasCode)" @click="ask('code')"><Icon name="code" />{{ $t('解释代码') }}</button>
     </div>
-    <div class="history" ref="history" role="log" aria-label="阅读问答">
+    <div class="history" ref="history" role="log" :aria-label="$t('阅读问答')">
       <div v-if="!turns.length" class="hint">
         <i>✦</i>
-        <strong>{{ site.publicAi ? '想了解文章的哪一部分？' : '站长暂未开放 AI 服务' }}</strong>
-        <p v-if="site.publicAi">选中正文或代码提问，也可以直接总结全文。提问时会将文章内容、问题和上轮问答发送给站点配置的模型。</p>
-        <p v-else>开启后可总结文章、解释代码或针对原文提问。</p>
+        <strong>{{ site.publicAi ? $t('想了解文章的哪一部分？') : $t('站长暂未开放 AI 服务') }}</strong>
+        <p v-if="site.publicAi">{{ $t('选中正文或代码提问，也可以直接总结全文。提问时会将文章内容、问题和上轮问答发送给站点配置的模型。') }}</p>
+        <p v-else>{{ $t('开启后可总结文章、解释代码或针对原文提问。') }}</p>
       </div>
       <section v-for="(turn,index) in turns" :key="index">
         <div class="question">
           <pre v-if="turn.quote">{{ turn.quote.text }}</pre>
-          <small v-if="turn.quote?.truncated">已截取前 1000 字</small>
-          {{ turn.text }}
+          <small v-if="turn.quote?.truncated">{{ $t('已截取前 1000 字') }}</small>
+          {{ turn.action === 'ask' ? turn.text : $t(turn.text) }}
         </div>
-        <strong class="by"><i>✦</i> AI 阅读助手</strong>
-        <p v-if="!turn.answer" class="waiting" role="status">正在阅读文章…</p>
+        <strong class="by"><i>✦</i> {{ $t('AI 阅读助手') }}</strong>
+        <p v-if="!turn.answer" class="waiting" role="status">{{ $t('正在阅读文章…') }}</p>
         <template v-else>
           <div class="answer" v-html="turn.html"></div>
-          <small v-if="turn.sampled">长文已节选，回答基于部分原文。</small>
-          <button class="source" @click="locate(turn)"><Icon name="book" />原文 · {{ turn.source.label }} ↗</button>
+          <small v-if="turn.sampled">{{ $t('长文已节选，回答基于部分原文。') }}</small>
+          <button class="source" @click="locate(turn)"><Icon name="book" />{{ $t('原文 ·') }} {{ turn.source.label || $t(turn.source.fallback) }} ↗</button>
           <div class="tools">
-            <button title="复制回答" aria-label="复制回答" @click="copy(turn)"><Icon name="copy" /></button>
-            <router-link v-if="!member" to="/account"><Icon name="bookmark" />登录后保存笔记</router-link>
+            <button :title="$t('复制回答')" :aria-label="$t('复制回答')" @click="copy(turn)"><Icon name="copy" /></button>
+            <router-link v-if="!member" to="/account"><Icon name="bookmark" />{{ $t('登录后保存笔记') }}</router-link>
             <button v-else-if="allowed('notes')" :disabled="turn.saving || turn.saved" @click="note(turn)">
-              <Icon :name="turn.saved?'check':'bookmark'" />{{ turn.saved?'已保存':turn.saving?'保存中…':'保存到笔记' }}
+              <Icon :name="turn.saved?'check':'bookmark'" />{{ turn.saved?$t('已保存'):turn.saving?$t('保存中…'):$t('保存到笔记') }}
             </button>
-            <small role="status"><span v-if="turn.feedback">{{ turn.feedback }}</span></small>
+            <small role="status"><span v-if="turn.feedback">{{ $t(turn.feedback) }}</span></small>
           </div>
         </template>
       </section>
-      <p v-if="issue" role="alert">{{ issue }}</p>
+      <p v-if="issue" role="alert">{{ $t(issue) }}</p>
     </div>
     <form @submit.prevent="ask('ask')">
       <div v-if="selected" class="quote">
-        <span>{{ selected.truncated?'已截取前 1000 字 · ':'' }}{{ selected.text }}</span>
-        <button aria-label="移除选区" @click="clearQuote" type="button"><Icon name="close" /></button>
+        <span>{{ selected.truncated?$t('已截取前 1000 字 · '):'' }}{{ selected.text }}</span>
+        <button :aria-label="$t('移除选区')" @click="clearQuote" type="button"><Icon name="close" /></button>
       </div>
       <div class="entry">
-        <textarea v-model="question" rows="1" maxlength="500" ref="input" aria-label="针对本文提问"
-          placeholder="针对本文提问…" :disabled="!active" @keydown="sendKey"></textarea>
-        <button class="send" aria-label="发送问题" :disabled="!active || !question.trim()"><Icon name="send" /></button>
+        <textarea v-model="question" rows="1" maxlength="500" ref="input" :aria-label="$t('针对本文提问')"
+          :placeholder="$t('针对本文提问…')" :disabled="!active" @keydown="sendKey"></textarea>
+        <button class="send" :aria-label="$t('发送问题')" :disabled="!active || !question.trim()"><Icon name="send" /></button>
       </div>
     </form>
   </dialog>

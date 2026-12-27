@@ -37,19 +37,19 @@ function submit() {
 </script>
 
 <template>
-  <SkillDialog title="导入技能" @close="$emit('close')">
-    <p>选择或粘贴 SKILL.md。仅在本页读取英文标识、描述和正文，忽略其他元数据。</p>
+  <SkillDialog :title="$t('导入技能')" @close="$emit('close')">
+    <p>{{$t('选择或粘贴 SKILL.md。仅在本页读取英文标识、描述和正文，忽略其他元数据。')}}</p>
     <label class="drop" @dragover.prevent @drop.prevent="read($event.dataTransfer.files[0])">
       <input type="file" accept=".md" :disabled="loading" @change="read($event.target.files[0])" />
-      <ToolIcon n="file-import" :s="24" />{{ loading ? '正在读取…' : '选择文件或拖到这里' }}
+      <ToolIcon n="file-import" :s="24" />{{ loading ? $t('正在读取…') : $t('选择文件或拖到这里') }}
     </label>
-    <textarea v-model="raw" rows="7" aria-label="粘贴 SKILL.md" :disabled="loading"
-      :placeholder="'---\nname: weekly-report\ndescription: 根据工作记录整理周报\n---\n\n## 执行步骤'"
+    <textarea v-model="raw" rows="7" :aria-label="$t('粘贴 SKILL.md')" :disabled="loading"
+      :placeholder="$t('---\nname: weekly-report\ndescription: 根据工作记录整理周报\n---\n\n## 执行步骤')"
       @input="error = ''"></textarea>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="error" class="error" role="alert">{{$t(error)}}</p>
     <div class="actions bottom">
-      <button class="btn" @click="$emit('close')">取消</button>
-      <button class="btn primary" :disabled="!raw.trim() || loading" @click="submit">继续编辑<ToolIcon n="arrow-right" :s="16" /></button>
+      <button class="btn" @click="$emit('close')">{{$t('取消')}}</button>
+      <button class="btn primary" :disabled="!raw.trim() || loading" @click="submit">{{$t('继续编辑')}}<ToolIcon n="arrow-right" :s="16" /></button>
     </div>
   </SkillDialog>
 </template>

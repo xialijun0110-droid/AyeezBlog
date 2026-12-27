@@ -62,10 +62,15 @@ export function downloadMarkdown(doc: Pick<ResumeContent, 'title' | 'body'>) {
   link.click()
   setTimeout(()=>URL.revokeObjectURL(file),2000)
 }
-export function modified(time: number) {
+export function modified(time: number, locale='zh-CN') {
   const mins=Math.floor((Date.now()/1000-time)/60)
+  if (locale==='en' && mins<1440) {
+    if (mins<1) return 'Just now'
+    const amount=mins<60?mins:Math.floor(mins/60)
+    return new Intl.RelativeTimeFormat('en').format(-amount,mins<60?'minute':'hour')
+  }
   if (mins<1) return '刚刚'
   if (mins<60) return mins+' 分钟前'
   if (mins<1440) return Math.floor(mins/60)+' 小时前'
-  return new Date(time*1000).toLocaleDateString('zh-CN')
+  return new Date(time*1000).toLocaleDateString(locale)
 }

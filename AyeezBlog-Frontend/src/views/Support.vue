@@ -9,7 +9,7 @@ const codes = ref(null)
 const failed = ref(false)
 const selected = ref(null)
 const viewer = ref(null)
-const author = computed(() => site.owner || site.name)
+const author = computed(() => site.displayOwner || site.displayName)
 const channels = { wechat: '微信支付', alipay: '支付宝' }
 const payments = computed(() => Object.entries(channels)
   .filter(([id]) => codes.value?.[id]?.enabled)
@@ -34,62 +34,62 @@ onMounted(load)
   <section class="support page-width">
     <header class="intro">
       <span class="section-label">SUPPORT</span>
-      <h1>感谢支持</h1>
+      <h1>{{ $t('感谢支持') }}</h1>
       <p>{{ site.showcase.supportText }}</p>
-      <nav aria-label="作者与作品">
+      <nav :aria-label="$t('作者与作品')">
         <a v-if="site.github" :href="'https://github.com/' + site.github" title="GitHub" aria-label="GitHub"
           target="_blank" rel="noopener"><i class="github" /></a>
-        <router-link to="/archive" title="文章归档" aria-label="文章归档"><i class="articles" /></router-link>
-        <router-link v-if="site.menu.includes('projects')" to="/projects" title="项目" aria-label="项目"><i class="projects" /></router-link>
-        <router-link to="/open-source" title="开源" aria-label="开源"><i class="source" /></router-link>
-        <router-link v-if="site.menu.includes('about')" to="/about" title="关于我" aria-label="关于我"><i class="about" /></router-link>
+        <router-link to="/archive" :title="$t('文章归档')" :aria-label="$t('文章归档')"><i class="articles" /></router-link>
+        <router-link v-if="site.menu.includes('projects')" to="/projects" :title="$t('项目')" :aria-label="$t('项目')"><i class="projects" /></router-link>
+        <router-link to="/open-source" :title="$t('我的开源')" :aria-label="$t('我的开源')"><i class="source" /></router-link>
+        <router-link v-if="site.menu.includes('about')" to="/about" :title="$t('关于我')" :aria-label="$t('关于我')"><i class="about" /></router-link>
       </nav>
     </header>
 
     <div class="author">
       <img :src="site.logo || '/mark.svg'" alt="" width="72" height="72">
-      <p>我是 <strong>{{ author }}</strong>。{{ site.bio && site.bio !== '技术笔记与开源项目' ? site.bio
-        : '我喜欢做小工具，也喜欢把开发中遇到的问题和解决办法写下来。这里放着我的技术笔记、开源项目，还有一些生活随笔。' }}</p>
+      <p>{{ $t('我是') }} <strong>{{ author }}</strong>{{ $t('。', '. ') }}{{ site.bio && site.bio !== '技术笔记与开源项目' ? site.bio
+        : $t('我喜欢做小工具，也喜欢把开发中遇到的问题和解决办法写下来。这里放着我的技术笔记、开源项目，还有一些生活随笔。', 'I build small tools and write about the problems I run into and how I solve them. Here you’ll find my technical notes, open source projects and occasional journal entries.') }}</p>
     </div>
 
     <section class="panel">
-      <h2>🎉 支持作者</h2>
-      <p v-if="payments.length">如果文章或项目对你有帮助，欢迎请我喝杯咖啡。</p>
-      <p v-if="failed" role="alert">收款码暂时无法加载。<button type="button" @click="load">重新加载</button></p>
-      <p v-else-if="!codes" role="status">正在加载收款码…</p>
-      <ul v-else-if="payments.length" class="payments" data-no-trail aria-label="扫码支持作者">
+      <h2>{{ $t('🎉 支持作者') }}</h2>
+      <p v-if="payments.length">{{ $t('如果文章或项目对你有帮助，欢迎请我喝杯咖啡。') }}</p>
+      <p v-if="failed" role="alert">{{ $t('收款码暂时无法加载。') }}<button type="button" @click="load">{{ $t('重新加载') }}</button></p>
+      <p v-else-if="!codes" role="status">{{ $t('正在加载收款码…') }}</p>
+      <ul v-else-if="payments.length" class="payments" data-no-trail :aria-label="$t('扫码支持作者')">
         <li v-for="payment in payments" :key="payment.id">
-          <button class="code" type="button" :aria-label="'查看' + payment.name + '收款码原图'" @click="enlarge(payment)">
-            <svg :viewBox="payment.viewBox" role="img" :aria-label="payment.name + '收款码'">
+          <button class="code" type="button" :aria-label="$t('查看', 'View ') + $t(payment.name) + $t('收款码原图')" @click="enlarge(payment)">
+            <svg :viewBox="payment.viewBox" role="img" :aria-label="$t(payment.name) + $t('收款码')">
               <image :href="payment.image" :width="payment.width" :height="payment.height" />
             </svg>
           </button>
-          <a :href="payment.image" :download="payment.name + '收款码.' + (payment.image.startsWith('data:image/png') ? 'png' : 'jpg')"
-             :aria-label="'保存' + payment.name + '收款码'" title="保存收款码">{{ payment.name }} <i class="download" /></a>
+          <a :href="payment.image" :download="$t(payment.name) + $t('收款码.') + (payment.image.startsWith('data:image/png') ? 'png' : 'jpg')"
+             :aria-label="$t('保存', 'Save ') + $t(payment.name) + $t('收款码')" :title="$t('保存收款码')">{{ $t(payment.name) }} <i class="download" /></a>
         </li>
       </ul>
-      <img v-if="site.showcase.supportImage" class="extra" data-no-trail :src="site.showcase.supportImage" alt="支持作者" referrerpolicy="no-referrer">
+      <img v-if="site.showcase.supportImage" class="extra" data-no-trail :src="site.showcase.supportImage" :alt="$t('支持作者')" referrerpolicy="no-referrer">
       <a v-if="site.showcase.supportUrl" :href="site.showcase.supportUrl" target="_blank" rel="noopener noreferrer">
         {{ site.showcase.supportLabel }} ↗
       </a>
       <div class="thanks">
-        <h3>💌 感谢每一位支持者</h3>
-        <p>谢谢你的阅读、分享和反馈。</p>
-        <router-link v-if="comments" to="/comments">给我留言 ↗</router-link>
+        <h3>{{ $t('💌 感谢每一位支持者') }}</h3>
+        <p>{{ $t('谢谢你的阅读、分享和反馈。') }}</p>
+        <router-link v-if="comments" to="/comments">{{ $t('给我留言 ↗') }}</router-link>
       </div>
     </section>
 
     <div class="links">
-      <div v-if="sectionEnabled('sharing')"><strong>分享 {{ site.name }}</strong><ShareLink path="/" /></div>
-      <router-link v-if="sectionEnabled('sharing')" to="/archive">挑一篇文章分享 <span>浏览文章 ↗</span></router-link>
-      <a v-if="site.github" :href="'https://github.com/'+site.github" target="_blank" rel="noopener">在 GitHub 关注我 <span>@{{ site.github }} ↗</span></a>
-      <router-link to="/open-source">支持开源作者 <span>项目仓库 ↗</span></router-link>
+      <div v-if="sectionEnabled('sharing')"><strong>{{ $t('分享') }} {{ site.displayName }}</strong><ShareLink path="/" /></div>
+      <router-link v-if="sectionEnabled('sharing')" to="/archive">{{ $t('挑一篇文章分享') }} <span>{{ $t('浏览文章 ↗') }}</span></router-link>
+      <a v-if="site.github" :href="'https://github.com/'+site.github" target="_blank" rel="noopener">{{ $t('在 GitHub 关注我') }} <span>@{{ site.github }} ↗</span></a>
+      <router-link to="/open-source">{{ $t('支持开源作者') }} <span>{{ $t('项目仓库 ↗') }}</span></router-link>
     </div>
 
-    <dialog ref="viewer" data-no-trail aria-label="收款码原图" @click.self="viewer.close()" @close="selected = null">
+    <dialog ref="viewer" data-no-trail :aria-label="$t('收款码原图')" @click.self="viewer.close()" @close="selected = null">
       <template v-if="selected">
-        <button type="button" aria-label="关闭原图" @click="viewer.close()">×</button>
-        <img :src="selected.image" :alt="selected.name + '收款码原图'">
+        <button type="button" :aria-label="$t('关闭原图')" @click="viewer.close()">×</button>
+        <img :src="selected.image" :alt="$t(selected.name) + $t('收款码原图')">
       </template>
     </dialog>
   </section>

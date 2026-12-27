@@ -110,27 +110,27 @@ function confirmCrop(){
 
 <template>
   <input ref="input" type="file" hidden accept="image/jpeg,image/png,image/webp" @change="select"/>
-  <Modal v-if="visible" :title="source?'调整头像':'简历头像'" @close="close">
-    <p v-if="loading" role="status" class="cv-actions"><span class="motion-busy" aria-hidden="true"></span>正在读取图片…</p>
+  <Modal v-if="visible" :title="source?$t('调整头像'):$t('简历头像')" @close="close">
+    <p v-if="loading" role="status" class="cv-actions"><span class="motion-busy" aria-hidden="true"></span>{{$t('正在读取图片…')}}</p>
     <div v-if="source || photo" class="photo-frame" :class="{round}">
-      <canvas v-if="source" ref="canvas" width="252" height="330" aria-label="拖动图片调整头像位置"
+      <canvas v-if="source" ref="canvas" width="252" height="330" :aria-label="$t('拖动图片调整头像位置')"
         @pointerdown="start" @pointermove="move" @lostpointercapture="drag=null"/>
-      <img v-else :src="photo" alt="当前简历头像"/>
+      <img v-else :src="photo" :alt="$t('当前简历头像')"/>
     </div>
     <div v-if="source" class="adjust">
-      <label>缩放<input type="range" min="1" max="4" step=".01" v-model.number="zoom" :aria-valuetext="Math.round(zoom*100)+'%'"/>
+      <label>{{$t('缩放')}}<input type="range" min="1" max="4" step=".01" v-model.number="zoom" :aria-valuetext="Math.round(zoom*100)+'%'"/>
         <span class="zoom" aria-hidden="true">{{Math.round(zoom*100)}}%</span>
       </label>
-      <label>水平<input type="range" min="0" max="100" :disabled="!canPan('width')" v-model.number="x"/></label>
-      <label>垂直<input type="range" min="0" max="100" :disabled="!canPan('height')" v-model.number="y"/></label>
-      <div class="cv-between"><span>放大后可拖动图片调整位置</span><button @click="reset">重置</button></div>
+      <label>{{$t('水平')}}<input type="range" min="0" max="100" :disabled="!canPan('width')" v-model.number="x"/></label>
+      <label>{{$t('垂直')}}<input type="range" min="0" max="100" :disabled="!canPan('height')" v-model.number="y"/></label>
+      <div class="cv-between"><span>{{$t('放大后可拖动图片调整位置')}}</span><button @click="reset">{{$t('重置')}}</button></div>
     </div>
-    <p v-else>头像仅用于当前简历，不会更改账号头像。</p>
-    <p v-if="error" class="cv-error" role="alert">{{error}}</p>
+    <p v-else>{{$t('头像仅用于当前简历，不会更改账号头像。')}}</p>
+    <p v-if="error" class="cv-error" role="alert">{{$t(error)}}</p>
     <div class="cv-actions">
-      <button v-if="photo && !source" class="remove" :disabled="loading" @click="apply('')"><Icon name="trash"/>移除头像</button>
-      <button class="cv-btn" :class="{hot:!source}" :disabled="loading" @click="input.click()">{{source?'重新选择':photo?'更换头像':'选择图片'}}</button>
-      <button v-if="source" class="cv-btn hot" :disabled="loading" @click="confirmCrop">使用头像</button>
+      <button v-if="photo && !source" class="remove" :disabled="loading" @click="apply('')"><Icon name="trash"/>{{$t('移除头像')}}</button>
+      <button class="cv-btn" :class="{hot:!source}" :disabled="loading" @click="input.click()">{{source?$t('重新选择'):photo?$t('更换头像'):$t('选择图片')}}</button>
+      <button v-if="source" class="cv-btn hot" :disabled="loading" @click="confirmCrop">{{$t('使用头像')}}</button>
     </div>
   </Modal>
 </template>

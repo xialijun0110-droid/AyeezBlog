@@ -139,13 +139,13 @@ defineExpose({selection,replace,pageBreak,scrollElements,restoreCaret})
 <template>
   <section class="cv-pane">
     <div class="cv-pane-head cv-between">
-      <div class="cv-mode" role="group" aria-label="编辑方式">
+      <div class="cv-mode" role="group" :aria-label="$t('编辑方式')">
         <button :aria-pressed="!visual" @click="setFormMode(false)">Markdown</button>
-        <button :aria-pressed="visual" @click="setFormMode(true)">表单</button>
+        <button :aria-pressed="visual" @click="setFormMode(true)">{{$t('表单')}}</button>
       </div>
       <div class="cv-actions">
-        <button class="cv-icon" aria-label="撤销" title="撤销" :disabled="!undo.length" @click="history(true)"><Icon name="undo"/></button>
-        <button class="cv-icon" aria-label="重做" title="重做" :disabled="!redo.length" @click="history(false)"><Icon name="redo"/></button>
+        <button class="cv-icon" :aria-label="$t('撤销','Undo')" :title="$t('撤销','Undo')" :disabled="!undo.length" @click="history(true)"><Icon name="undo"/></button>
+        <button class="cv-icon" :aria-label="$t('重做')" :title="$t('重做')" :disabled="!redo.length" @click="history(false)"><Icon name="redo"/></button>
       </div>
     </div>
     <ResumeForm v-if="visual" ref="form" v-model:section="section" :text="text" @change="value=>change(value,0)"
@@ -158,7 +158,7 @@ defineExpose({selection,replace,pageBreak,scrollElements,restoreCaret})
         </div>
       </div>
       <textarea ref="box" :value="text" wrap="soft" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="60000"
-        placeholder="# 姓名 - 求职意向&#10;&#10;## 教育背景&#10;&#10;## 工作经历&#10;&#10;## 项目经历&#10;&#10;## 专业技能" aria-label="Markdown 简历正文"
+        :placeholder="$t('# 姓名 - 求职意向\n\n## 教育背景\n\n## 工作经历\n\n## 项目经历\n\n## 专业技能')" :aria-label="$t('Markdown 简历正文')"
         @input="change($event.target.value,$event.target.selectionStart,true)" @keydown="keys" @scroll="scroll" @select="position" @click="position" @keyup="position"
         @selectionchange="emit('caret-change',$event.target)"/>
     </div>

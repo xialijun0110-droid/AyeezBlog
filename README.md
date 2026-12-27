@@ -20,7 +20,7 @@
   </a>
   <a href="https://github.com/ayeez757/AyeezBlog/blob/master/LICENSE"><img alt="许可证" src="https://img.shields.io/github/license/ayeez757/AyeezBlog"></a>
   <!-- Spring Boot 版本（从 parent.version 手动获取） -->
-  <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-4.0.9-6DB33F?logo=spring">
+  <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-4.2.1-6DB33F?logo=spring">
   <!-- Java 版本（从 properties.java.version 手动获取） -->
   <img alt="Java" src="https://img.shields.io/badge/Java-21-007396?logo=java">
 </p>
@@ -54,10 +54,10 @@
 
 | 层次              | 技术                                                                        | 说明         |
 | --------------- | ------------------------------------------------------------------------- | ---------- |
-| **前端**          | Vue 3 + Vite + Vue Router + Axios                                         | 前台展示界面     |
-| **管理端**         | Vue 3 + Element Plus + ECharts                                            | 后台管理界面     |
-| **后端**          | Java 21 + Spring Boot 4.0.9 + JWT + BCrypt + MyBatis + Spring AI（可选 DeepSeek） | 业务逻辑与数据接口  |
-| **数据库**         | MySQL                                                                     | 持久化存储      |
+| **前端**          | Vue 3 + JavaScript / TypeScript + Vite + Vue Router + Axios | 前台展示界面 |
+| **管理端**         | Vue 3 + JavaScript / TypeScript + Element Plus + ECharts | 后台管理界面 |
+| **后端**          | Java 21 + Spring Boot 4.2.1 + JWT + BCrypt + MyBatis + Spring AI 2.1.1（可选 DeepSeek） | 业务逻辑与数据接口 |
+| **数据库**         | MySQL + Flyway（独立命令） | 持久化存储 |
 | **部署**          | Docker + Docker Compose + Nginx                                           | 容器化部署，反向代理 |
 | **服务器（当前实际部署）** | ubantu22.04                                                               | 服务器系统      |
 | **其他第三方工具**     | twikoo（评论）                                                                |            |
@@ -125,7 +125,7 @@
 
 - **Maven** 3.6+
 
-- **MySQL** 8.0+
+- **MySQL** 8.0.16+
 
 - **Git**
 
@@ -159,7 +159,9 @@ cd AyeezBlog
 
 - 创建数据库：`ayeezblog`（字符集建议 `utf8mb4`）。
 
-- 执行建表脚本 [db/schema.sql](./db/schema.sql)。
+- 全新空库执行 [db/schema.sql](./db/schema.sql) 一次。新库已包含认证、会员和简历等表，请勿重复执行历史迁移。
+- Compose 及 Railway MySQL 镜像默认沿用 9.6.0。新环境可将 Compose 环境变量或 Railway 镜像构建参数设为 `AYEEZ_MYSQL_VERSION=9.7.4`。已有数据卷请先备份并在副本上验证升级。
+- 可选用 Docker 独立管理版本。设置 `FLYWAY_HOST`、`FLYWAY_USER`、`FLYWAY_PASSWORD`，按需设置 `FLYWAY_NETWORK` 和 `FLYWAY_PORT`。从仓库根目录运行 `bash db/flyway/run.sh info` 核对目标库。全新空库可直接用 `migrate` 代替手工导入。已初始化的库须先备份、按历史迁移补齐并核对 V1 结构，才能用 `baseline` 登记版本。后续增量放在 `db/flyway/V2__描述.sql` 等新文件中，保持 V1 快照不变。应用启动不会自动执行迁移。
 
 需要登录管理端时，先用 `htpasswd -nBC 12 admin` 交互生成自己的 BCrypt 哈希。将输出中 `admin:` 后的部分填入下方 SQL，在 `ayeezblog` 库执行一次。
 

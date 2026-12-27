@@ -1,3 +1,5 @@
+import { watch } from 'vue'
+import { locale, t } from '../i18n/index.js'
 import { site } from '../studio'
 const SITE_ORIGIN = location.origin
 const JSON_LD_SCRIPT_ID = 'ayeez-page-jsonld';
@@ -54,7 +56,19 @@ export function setJsonLd(data) {
 /**
  * 统一更新当前路由的 SEO Meta、Canonical 与结构化数据（无任何页面视觉副作用）
  */
-export function updatePageSeo({
+export function updatePageSeo(options = {}) {
+  currentSeo = options
+  renderSeo(options)
+}
+
+// 详情页可覆盖路由标题。切换语言只重绘当前元数据，避免覆盖正文标题或移除 JSON-LD。
+let currentSeo
+watch(locale, () => {
+  if (currentSeo?.localize || currentSeo?.siteName) renderSeo(currentSeo)
+})
+
+function renderSeo({
+  localize,
   title,
   siteName = site.name,
   description,
@@ -64,6 +78,11 @@ export function updatePageSeo({
 } = {}) {
   if (typeof document === 'undefined') return;
 
+  if (localize) {
+    title = t(title)
+    description = t(description)
+  }
+  if (siteName !== site.name || site.offline) siteName = t(siteName)
   const DEFAULT_DESCRIPTION = site.bio || siteName
   const trimmedTitle = title ? String(title).trim() : '';
   document.title = trimmedTitle

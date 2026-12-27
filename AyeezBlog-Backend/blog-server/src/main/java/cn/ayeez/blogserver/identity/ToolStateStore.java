@@ -10,7 +10,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.IntUnaryOperator;
 
 import static cn.ayeez.blogserver.identity.AuthPolicy.now;
 import static cn.ayeez.blogserver.identity.AuthPolicy.require;
@@ -30,7 +32,11 @@ class ToolStateStore {
             "github.frontend-design", "github.baseline-ui", "github.fixing-motion-performance",
             "github.create-adaptable-composable", "github.fixing-accessibility", "github.fixing-metadata");
     private static final Set<String> CATEGORIES = Set.of("开发编程", "办公效率", "内容创作", "数据分析", "设计创意");
-    private static final Set<String> LABS = Set.of("vue", "java", "redis");
+    // 与前端实验引擎的参数范围、步长、故障原因选项和回放时长保持一致。
+    private static final Map<String, LabRule> LAB_RULES = Map.of(
+            "vue", new LabRule(300, 1000, 20, 1, value -> value + 60),
+            "java", new LabRule(300, 900, 50, 2, value -> value + 1420),
+            "redis", new LabRule(600, 1800, 200, 0, value -> Math.ceilDiv(value, 500) * 100 + 100));
     private final JdbcTemplate db;
     private final ObjectMapper json;
 
@@ -122,12 +128,20 @@ class ToolStateStore {
         checkFavorites(state.get("favorites"), ids);
     }
 
+    private record LabRule(int min, int max, int step, int culprit, IntUnaryOperator duration) {
+        int checkedDuration(int value) {
+            require(value >= min && value <= max && value % step == 0, 400, "实验参数超出范围");
+            return duration.applyAsInt(value);
+        }
+    }
+
     private static void checkLab(JsonNode state) {
         fields(state, "records", "bookmarks");
-        checkFavorites(state.get("bookmarks"), LABS);
+        var ids = LAB_RULES.keySet();
+        checkFavorites(state.get("bookmarks"), ids);
         JsonNode records = state.get("records");
-        require(records.isObject() && LABS.containsAll(records.propertyNames()), 400, "实验场景无效");
-        for (var entry : records.properties()) checkRun(entry.getKey(), entry.getValue());
+        require(records.isObject() && ids.containsAll(records.propertyNames()), 400, "实验场景无效");
+        for (var entry : records.properties()) checkRun(LAB_RULES.get(entry.getKey()), entry.getValue());
     }
 
     private static boolean flag(JsonNode run, String name) {
@@ -135,25 +149,13 @@ class ToolStateStore {
         return run.get(name).booleanValue();
     }
 
-    private static void checkRun(String id, JsonNode run) {
+    private static void checkRun(LabRule rule, JsonNode run) {
         fields(run, "value", "phase", "time", "playing", "speed", "diagnosed", "hint", "hintOpen",
                 "pick", "rejected", "misses", "attempt", "watched", "completed");
         JsonNode param = run.get("value"), time = run.get("time"), speed = run.get("speed");
         require(param.isIntegralNumber() && param.canConvertToInt() && time.isNumber() && speed.isNumber(),
                 400, "回放参数无效");
-        int value = param.intValue();
-        // 参数范围、步长和总时长与实验引擎一致，不接受伪造的请求明细或日志。
-        boolean valid = switch (id) {
-            case "vue" -> value >= 300 && value <= 1000 && value % 20 == 0;
-            case "java" -> value >= 300 && value <= 900 && value % 50 == 0;
-            default -> value >= 600 && value <= 1800 && value % 200 == 0;
-        };
-        require(valid, 400, "实验参数超出范围");
-        int total = switch (id) {
-            case "vue" -> value + 60;
-            case "java" -> value + 1420;
-            default -> Math.ceilDiv(value, 500) * 100 + 100;
-        };
+        int total = rule.checkedDuration(param.intValue());
         double position = time.doubleValue();
         boolean playing = flag(run, "playing");
         require(position >= 0 && position <= total && !(playing && position == total)
@@ -176,7 +178,7 @@ class ToolStateStore {
         require(pick.isNull() || (choosing && pick.isIntegralNumber() && pick.canConvertToInt()
                 && pick.intValue() >= 0 && pick.intValue() <= 2), 400, "实验选项无效");
         if (rejected) {
-            int answer = diagnosed ? 0 : switch (id) { case "vue" -> 1; case "java" -> 2; default -> 0; };
+            int answer = diagnosed ? 0 : rule.culprit();
             require(!pick.isNull() && pick.intValue() != answer
                     && ((diagnosed ? "2-" : "1-") + pick.intValue()).equals(attempt.stringValue(null)),
                     400, "实验反馈无效");

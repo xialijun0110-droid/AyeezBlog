@@ -53,6 +53,7 @@ spring:
   ai:
     # 简介只使用对话模型，其余 OpenAI 模型不参与启动。
     model:
+      decision: none
       embedding: none
       image: none
       audio:

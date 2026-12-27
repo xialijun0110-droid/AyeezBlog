@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { t } from '../i18n/index.js'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 
 export function useDocument(repo,id,render){
@@ -50,7 +51,7 @@ export function useDocument(repo,id,render){
     return pending
   }
   async function leave(){
-    return discard || !dirty.value || await flush() || confirm('还有改动没有保存，确定离开吗？')
+    return discard || !dirty.value || await flush() || confirm(t('还有改动没有保存，确定离开吗？'))
   }
   function warn(event){
     if(dirty.value){

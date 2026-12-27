@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n/index.js'
 import { settings, saveSettings } from '../center/member'
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -33,7 +34,7 @@ function cycle() {
   mode.value = choices[(choices.indexOf(mode.value) + 1) % choices.length]
   try {
     localStorage.setItem(key, mode.value)
-    saveSettings({trail:mode.value}).catch(e => window.alert(e.message))
+    saveSettings({trail:mode.value}).catch(e => window.alert(t(e.message)))
   } catch { /* 禁用本地存储时只在当前页面生效 */ }
 }
 
@@ -107,7 +108,7 @@ onBeforeUnmount(() => media.removeEventListener('change', syncMedia))
 
 <template>
   <button v-if="available && showSwitch" type="button" class="trail-switch" :data-mode="mode"
-    :aria-label="'切换鼠标拖尾，当前 ' + mode" title="切换鼠标拖尾 · 设计 / 技术 / 渐变 / 关闭" @click="cycle">
+    :aria-label="$t('切换鼠标拖尾，当前 ') + mode" :title="$t('切换鼠标拖尾 · 设计 / 技术 / 渐变 / 关闭')" @click="cycle">
     {{ mode }}
   </button>
   <Teleport to="body">

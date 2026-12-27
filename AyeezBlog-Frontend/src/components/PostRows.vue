@@ -13,7 +13,7 @@ defineProps({ posts: { type: Array, required: true }, cards: Boolean })
         <strong>{{ post.title }}</strong>
         <small>{{ post.topics.slice(0, 4).join(' · ') || post.description }}</small>
       </span>
-      <time>{{ displayDate(post.date) }}</time>
+      <time>{{ displayDate(post.date, $locale) }}</time>
       <b aria-hidden="true">↗</b>
     </router-link>
   </div>

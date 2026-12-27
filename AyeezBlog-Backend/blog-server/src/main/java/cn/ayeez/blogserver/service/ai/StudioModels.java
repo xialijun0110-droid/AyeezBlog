@@ -6,7 +6,6 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
-import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -15,6 +14,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Semaphore;
@@ -27,8 +27,8 @@ public class StudioModels {
     public record State(Model model, boolean ready) {}
     public record Status(String active, List<State> options) {}
 
-    private static final List<Model> DEFAULTS = List.of(new Model("OpenAI", "gpt-4.1-mini", ""),
-            new Model("DeepSeek", "deepseek-flash", ""), new Model("Qwen", "qwen-plus", ""));
+    private static final List<Model> DEFAULTS = Arrays.stream(ModelProvider.values())
+            .map(ModelProvider::defaultModel).toList();
     private static final Map<String, String> WRITING = Map.of(
             "title", "返回一个简明中文标题，只输出标题",
             "summary", "写一段不超过180字的中文摘要，只输出摘要",
@@ -49,37 +49,21 @@ public class StudioModels {
         this.directory = directory;
     }
 
-    static URI endpoint(Model m) {
-        if (m == null || m.provider() == null || m.model() == null || !m.model().matches("[a-zA-Z0-9._:/-]{1,100}")) {
-            throw new IllegalArgumentException("请指定有效的模型名称");
-        }
-        return switch (m.provider()) {
-            case "OpenAI" -> URI.create("https://api.openai.com/v1/chat/completions");
-            case "DeepSeek" -> URI.create("https://api.deepseek.com/chat/completions");
-            case "Qwen" -> {
-                String ws = m.workspace() == null ? "" : m.workspace();
-                if (!ws.matches("[a-zA-Z0-9-]{0,63}")) throw new IllegalArgumentException("百炼工作空间 ID 无效");
-                String host = ws.isEmpty() ? "dashscope.aliyuncs.com" : ws + ".cn-beijing.maas.aliyuncs.com";
-                yield URI.create("https://" + host + "/compatible-mode/v1/chat/completions");
-            }
-            default -> throw new IllegalArgumentException("不支持的服务商");
-        };
-    }
-
     private State state(Model fallback) {
         Model m = settings.read("model-" + fallback.provider(), Model.class, fallback);
         return new State(m, Files.isRegularFile(directory.resolve(fallback.provider())));
     }
 
     public Status status() {
-        return new Status(settings.read("active", Selection.class, new Selection("OpenAI")).provider(),
-                DEFAULTS.stream().map(this::state).toList());
+        var fallback = new Selection(ModelProvider.OPEN_AI.defaultModel().provider());
+        var active = settings.read("active", Selection.class, fallback);
+        return new Status(active.provider(), DEFAULTS.stream().map(this::state).toList());
     }
 
     // 凭据单独写入用户私有目录，接口只返回是否存在，不进入数据库、浏览器存储或版本历史。
     public synchronized Status configure(Input input) throws IOException {
         Model m = input.model();
-        endpoint(m);
+        ModelProvider.resolve(m);
         Path file = directory.resolve(m.provider());
         if (input.remove()) {
             Files.deleteIfExists(file);
@@ -113,10 +97,10 @@ public class StudioModels {
         Status s = status();
         Model m = s.options().stream().filter(o -> o.ready() && o.model().provider().equals(s.active()))
                 .findFirst().orElseThrow(() -> new IllegalArgumentException("当前模型未配置，请在管理端设置 API Key")).model();
-        URI uri = endpoint(m);
+        var adapter = ModelProvider.resolve(m);
         if (!permits.tryAcquire()) throw new IllegalArgumentException("模型忙，请稍后重试");
         try {
-            return complete(uri, m.model(), Files.readString(directory.resolve(m.provider())), instruction, content, maxTokens);
+            return complete(adapter, Files.readString(directory.resolve(m.provider())), instruction, content, maxTokens);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalArgumentException("模型请求已中止");
@@ -127,23 +111,13 @@ public class StudioModels {
         }
     }
 
-    String complete(URI uri, String model, String key, String instruction, String content, int maxTokens)
+    String complete(ChatCompletionsAdapter adapter, String key, String instruction, String content, int maxTokens)
             throws IOException, InterruptedException {
-        var body = Map.of("model", model, "messages", List.of(
-                Map.of("role", "system", "content", instruction),
-                Map.of("role", "user", "content", content)), "max_completion_tokens", maxTokens);
-        var values = new java.util.HashMap<String,Object>(body);
-        if (!"api.openai.com".equals(uri.getHost())) {
-            values.remove("max_completion_tokens");
-            values.put("max_tokens", maxTokens);
-        }
-        var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(85))
+        var body = adapter.body(instruction, content, maxTokens);
+        var request = HttpRequest.newBuilder(adapter.endpoint()).timeout(Duration.ofSeconds(85))
                 .header("Content-Type", "application/json").header("Authorization", "Bearer " + key)
-                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(values))).build();
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build();
         var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() != 200) throw new IllegalArgumentException("模型服务返回 HTTP " + response.statusCode());
-        String answer = json.readTree(response.body()).path("choices").path(0).path("message").path("content").asText("");
-        if (answer.isBlank()) throw new IllegalArgumentException("模型没有返回正文，请检查模型或重试");
-        return answer.strip();
+        return adapter.answer(json, response.statusCode(), response.body());
     }
 }

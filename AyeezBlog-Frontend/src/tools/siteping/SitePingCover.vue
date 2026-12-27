@@ -5,8 +5,8 @@ defineProps({ detail: Boolean })
 <template>
   <div class="tool-poster siteping" :class="{ expanded: detail }" aria-hidden="true" data-no-trail>
     <div v-if="detail" class="slogan">
-      圈出问题，<br>
-      <span>说清改法。<svg viewBox="0 0 240 17">
+      {{ $t('圈出问题，') }}<br>
+      <span>{{ $t('说清改法。') }}<svg viewBox="0 0 240 17">
         <path fill="currentColor" d="M3 12Q80 -3 229 3C237 4 242 7 235 8Q103 6 8 16Q-3 17 3 12Z" />
       </svg></span>
     </div>
@@ -32,6 +32,8 @@ defineProps({ detail: Boolean })
         <path stroke-width="26" d="M515 297H697" />
         <path stroke-width="17" d="M511 348H684M511 386H646" />
         <rect x="503" y="427" width="157" height="53" rx="25" stroke-width="10" fill="#ffbc08" />
+        <rect class="selection" x="481" y="259" width="245" height="155" rx="8"
+          stroke="#2866ed" stroke-width="9" fill="#2866ed" fill-opacity=".16" />
       </g>
       <path stroke-width="13" d="M76 144L42 118M131 102L111 61M803 291L858 271M814 338L852 343" />
       <path fill="#ffbc08" stroke-width="10" d="M822 55Q826 108 879 120Q826 124 811 172Q806 126 756 111Q813 107 822 55Z" />
@@ -60,6 +62,32 @@ defineProps({ detail: Boolean })
 }
 .slogan span { position:relative; }
 .slogan svg { position:absolute; width:83%; left:0; bottom:-.27em; }
+.selection { opacity:0; transform-origin:481px 259px; }
+@media screen and (prefers-reduced-motion:no-preference) {
+  html:not([data-motion="off"],[data-motion="reduced"]) :is(
+    .works-grid .tile:is(:hover,:has(:focus-visible)) .art[data-playing],
+    .works-grid .art[data-preview], .expanded:hover, .gallery:has(:focus-visible) .expanded
+  ) .illustration {
+    /* 指针依次移动到旋转后选框的左上和右下角，框选结束再落下编号。 */
+    & .pointer { animation:mark 1.2s ease-in-out; }
+    & .selection { animation:select-area 1.2s ease-in-out; }
+    & .pin { transform-origin:404px 262px; animation:drop-pin 1.2s ease-out; }
+  }
+}
+@keyframes mark {
+  24% { transform:translate(-137px,-126px); }
+  58%,74% { transform:translate(121px,7px); }
+}
+@keyframes select-area {
+  0%,24% { opacity:1; transform:scale(0); }
+  58%,80% { opacity:1; transform:scale(1); }
+  100% { opacity:0; }
+}
+@keyframes drop-pin {
+  14%,58% { scale:0; }
+  75% { scale:1.12; }
+  85% { scale:.96; }
+}
 @media (prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine) {
   html:not([data-motion="off"],[data-motion="reduced"]) .illustration {
     & .pin {

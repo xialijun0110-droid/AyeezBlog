@@ -267,103 +267,103 @@ function showShare(){
 
 <template>
   <div v-if="!doc && failure" class="cv-empty" role="status">
-    <PageBack :fallback="resumePage('ResumeMine',$route)" fallback-label="返回我的简历"/>
-    {{failure}}<button @click="load">重试</button>
-    <router-link :to="resumeLogin($route)">前往登录</router-link>
+    <PageBack :fallback="resumePage('ResumeMine',$route)" :fallback-label="$t('返回我的简历')"/>
+    {{$t(failure)}}<button @click="load">{{$t('重试')}}</button>
+    <router-link :to="resumeLogin($route)">{{$t('前往登录')}}</router-link>
   </div>
   <div class="cv-editor" v-else-if="doc" @keydown.ctrl.s.prevent="flush" @keydown.meta.s.prevent="flush">
     <div class="cv-between cv-heading">
       <div class="cv-actions">
-        <PageBack icon-only :fallback="resumePage('ResumeMine',$route)" fallback-label="返回我的简历"/>
-        <input ref="title" v-model="doc.title" :style="{width:Math.min(18,Math.max(4,Array.from(doc.title).reduce((sum,c)=>sum+(c.charCodeAt(0)>255?1:.58),0)+.55))+'em'}" aria-label="简历名称" maxlength="80" @keydown.enter="$event.target.blur()"/>
-        <button aria-label="重命名" @click="title.select()"><Icon name="edit"/></button>
-        <small role="status" :class="{failed:failure}"><Icon :name="failure?'close':'cloud'"/>{{status}}</small>
+        <PageBack icon-only :fallback="resumePage('ResumeMine',$route)" :fallback-label="$t('返回我的简历')"/>
+        <input ref="title" v-model="doc.title" :style="{width:Math.min(18,Math.max(4,Array.from(doc.title).reduce((sum,c)=>sum+(c.charCodeAt(0)>255?1:.58),0)+.55))+'em'}" :aria-label="$t('简历名称')" maxlength="80" @keydown.enter="$event.target.blur()"/>
+        <button :aria-label="$t('重命名')" @click="title.select()"><Icon name="edit"/></button>
+        <small role="status" :class="{failed:failure}"><Icon :name="failure?'close':'cloud'"/>{{$t(status)}}</small>
       </div>
       <div class="cv-actions">
-        <button class="cv-btn cv-photo-trigger" :disabled="busy" title="支持 8 MB 以内的 JPG、PNG、WebP 图片" @click="photo.open()">
+        <button class="cv-btn cv-photo-trigger" :disabled="busy" :title="$t('支持 8 MB 以内的 JPG、PNG、WebP 图片')" @click="photo.open()">
           <img v-if="layout.photo" :src="layout.photo" alt="" width="22" height="22"/>
           <svg v-else width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 6h3l2-3h6l2 3h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/>
           </svg>
-          {{layout.photo?'编辑头像':'上传头像'}}
+          {{layout.photo?$t('编辑头像','Edit photo'):$t('上传头像','Add photo')}}
         </button>
         <button class="cv-btn" @click="showShare" :disabled="busy" :aria-busy="action==='share'">
-          <span v-if="action==='share'" class="motion-busy" aria-hidden="true"></span><Icon v-else name="share"/>分享
+          <span v-if="action==='share'" class="motion-busy" aria-hidden="true"></span><Icon v-else name="share"/>{{$t('分享')}}
         </button>
-        <button class="cv-btn hot" :disabled="busy" :aria-busy="action==='print'" @click="checkResume" title="在打印窗口选择另存为 PDF，A4 纸张、100% 缩放">
-          {{action==='print'?'准备打印…':'导出 PDF ↓'}}
+        <button class="cv-btn hot" :disabled="busy" :aria-busy="action==='print'" @click="checkResume" :title="$t('在打印窗口选择另存为 PDF，A4 纸张、100% 缩放')">
+          {{action==='print'?$t('准备打印…'):$t('导出 PDF ↓')}}
         </button>
       </div>
     </div>
     <div class="cv-tools" data-lenis-prevent>
-      <label><Icon name="file"/><select v-model="layout.template" aria-label="模板" @change="layout.color=theme($event.target.value).color"><option v-for="t in layouts" :key="t.id" :value="t.id">{{t.name}}</option></select></label>
-      <label>Aa<select v-model="layout.font" aria-label="字体"><option value="sans">无衬线</option><option value="serif">宋体</option><option value="mono">等宽</option></select></label>
-      <label>字号<select v-model="layout.size" aria-label="字号"><option v-for="n in sizes" :key="n" :value="n">{{n}}</option></select></label>
-      <label>行距<select v-model="layout.spacing" aria-label="行距"><option v-for="n in spacingOptions" :key="n" :value="n">{{n}}</option></select></label>
-      <label>页边距<select v-model="layout.margin" aria-label="页边距"><option v-for="n in 16" :key="n" :value="n+9">{{n+9}} mm</option></select></label>
-      <label><input type="color" v-model="layout.color" aria-label="主题色"/>主题色</label>
-      <button class="cv-smart" :class="{chosen:layout.smart}" :aria-pressed="layout.smart" @click="layout.smart=!layout.smart"><Icon :name="layout.smart?'check':'file'"/>智能一页</button>
-      <button @click="pageBreak" title="在光标位置手动分页">插入分页</button>
-      <button @click="error='';modal='project'" :disabled="busy"><Icon name="plus"/>项目经历</button>
-      <button class="cv-ai" :disabled="busy" @click="openAi"><Icon name="magic"/>AI 优化</button>
-      <button class="cv-icon" :disabled="busy" aria-label="更多设置" title="照片、页码、历史与 Markdown 下载" @click="modal='more'">•••</button>
+      <label><Icon name="file"/><select v-model="layout.template" :aria-label="$t('模板')" @change="layout.color=theme($event.target.value).color"><option v-for="t in layouts" :key="t.id" :value="t.id">{{$t(t.name)}}</option></select></label>
+      <label>Aa<select v-model="layout.font" :aria-label="$t('字体')"><option value="sans">{{$t('无衬线')}}</option><option value="serif">{{$t('宋体','Songti')}}</option><option value="mono">{{$t('等宽')}}</option></select></label>
+      <label>{{$t('字号')}}<select v-model="layout.size" :aria-label="$t('字号')"><option v-for="n in sizes" :key="n" :value="n">{{n}}</option></select></label>
+      <label>{{$t('行距')}}<select v-model="layout.spacing" :aria-label="$t('行距')"><option v-for="n in spacingOptions" :key="n" :value="n">{{n}}</option></select></label>
+      <label>{{$t('页边距')}}<select v-model="layout.margin" :aria-label="$t('页边距')"><option v-for="n in 16" :key="n" :value="n+9">{{n+9}} mm</option></select></label>
+      <label><input type="color" v-model="layout.color" :aria-label="$t('主题色')"/>{{$t('主题色')}}</label>
+      <button class="cv-smart" :class="{chosen:layout.smart}" :aria-pressed="layout.smart" @click="layout.smart=!layout.smart"><Icon :name="layout.smart?'check':'file'"/>{{$t('智能一页')}}</button>
+      <button @click="pageBreak" :title="$t('在光标位置手动分页')">{{$t('插入分页')}}</button>
+      <button @click="error='';modal='project'" :disabled="busy"><Icon name="plus"/>{{$t('项目经历')}}</button>
+      <button class="cv-ai" :disabled="busy" @click="openAi"><Icon name="magic"/>{{$t('AI 优化')}}</button>
+      <button class="cv-icon" :disabled="busy" :aria-label="$t('更多设置')" :title="$t('照片、页码、历史与 Markdown 下载')" @click="modal='more'">•••</button>
     </div>
-    <div v-if="failure" class="cv-error cv-actions" role="alert">{{failure}}<button @click="flush">重试</button><button @click="copy">另存副本</button></div>
-    <div v-if="error" class="cv-error cv-actions" role="alert">{{error}}<button @click="error=''">关闭</button></div>
-    <div class="cv-mobile" role="group" aria-label="切换编辑与预览"><button :aria-pressed="!preview" :class="{chosen:!preview}" @click="preview=false">编辑</button><button :aria-pressed="preview" :class="{chosen:preview}" @click="preview=true">预览 · {{doc.pages}} 页</button></div>
+    <div v-if="failure" class="cv-error cv-actions" role="alert">{{$t(failure)}}<button @click="flush">{{$t('重试')}}</button><button @click="copy">{{$t('另存副本')}}</button></div>
+    <div v-if="error" class="cv-error cv-actions" role="alert">{{$t(error)}}<button @click="error=''">{{$t('关闭')}}</button></div>
+    <div class="cv-mobile" role="group" :aria-label="$t('切换编辑与预览')"><button :aria-pressed="!preview" :class="{chosen:!preview}" @click="preview=false">{{$t('编辑')}}</button><button :aria-pressed="preview" :class="{chosen:preview}" @click="preview=true">{{$t('预览 ·')}} {{doc.pages}} {{$t('页',doc.pages===1?'page':'pages')}}</button></div>
     <div class="cv-work" :class="{'cv-view':preview}">
       <MarkdownInput ref="editor" :resume-id="props.id" v-model="doc.body" v-model:section="formSection" @editor-scroll="onPanelScroll" @caret-change="rememberCaret"/>
       <section class="cv-pane cv-output" :class="{'cv-full':full}">
-        <div class="cv-pane-head cv-between"><strong>实时预览</strong>
-          <label v-if="!full" class="cv-scroll-sync" title="同步滚动">
-            <input :checked="syncScroll" type="checkbox" role="switch" aria-label="同步滚动" @change="setScrollSync($event.target.checked)"/>
-            <span>同步滚动</span>
+        <div class="cv-pane-head cv-between"><strong>{{$t('实时预览')}}</strong>
+          <label v-if="!full" class="cv-scroll-sync" :title="$t('同步滚动')">
+            <input :checked="syncScroll" type="checkbox" role="switch" :aria-label="$t('同步滚动')" @change="setScrollSync($event.target.checked)"/>
+            <span>{{$t('同步滚动')}}</span>
           </label>
           <div class="cv-actions">
-            <button class="cv-check" :disabled="busy" @click="checkResume">投递检查</button>
-            <button class="cv-icon" aria-label="缩小" :disabled="scaleValue<=minZoom" @click="scale(-10)">−</button>
-            <button class="cv-fit" title="适应窗口" :aria-label="'适应窗口，当前缩放 '+scaleValue+'%'" :aria-pressed="!zoom" @click="setZoom(0)">{{scaleValue}}%</button>
-            <button class="cv-icon" aria-label="放大" :disabled="scaleValue>=maxZoom" @click="scale(10)">+</button>
-            <button class="cv-icon" :aria-label="full?'退出全屏':'全屏预览'" @click="toggleFull"><Icon :name="full?'close':'expand'"/></button>
+            <button class="cv-check" :disabled="busy" @click="checkResume">{{$t('投递检查')}}</button>
+            <button class="cv-icon" :aria-label="$t('缩小')" :disabled="scaleValue<=minZoom" @click="scale(-10)">−</button>
+            <button class="cv-fit" :title="$t('适应窗口')" :aria-label="$t('适应窗口，当前缩放 ')+scaleValue+'%'" :aria-pressed="!zoom" @click="setZoom(0)">{{scaleValue}}%</button>
+            <button class="cv-icon" :aria-label="$t('放大')" :disabled="scaleValue>=maxZoom" @click="scale(10)">+</button>
+            <button class="cv-icon" :aria-label="full?$t('退出全屏'):$t('全屏预览')" @click="toggleFull"><Icon :name="full?'close':'expand'"/></button>
           </div>
         </div>
-        <div v-if="notes" class="cv-notes" role="status">{{notes}}</div>
+        <div v-if="notes" class="cv-notes" role="status">{{$t(notes)}}</div>
         <div ref="stage" class="cv-stage" data-lenis-prevent @scroll.passive="onPanelScroll($event.target)">
           <Paper ref="paper" :doc="doc" :zoom="scaleValue" @pages="onPages"/>
         </div>
       </section>
     </div>
-    <div class="cv-between cv-foot"><span>{{doc.body.length}} 字 · A4 · {{doc.pages}} 页</span><span>导出时选择「另存为 PDF」 · A4 · 100%</span></div>
+    <div class="cv-between cv-foot"><span>{{doc.body.length}} {{$t('字 · A4 ·')}} {{doc.pages}} {{$t('页',doc.pages===1?'page':'pages')}}</span><span>{{$t('导出时选择「另存为 PDF」 · A4 · 100%')}}</span></div>
     <PhotoPicker ref="photo" :photo="layout.photo" :round="['jade','ocean'].includes(layout.template)" @apply="setPhoto"/>
     <ProjectExperience v-if="modal==='project'" :busy="busy" :error="error" @close="modal='';error=''" @insert="addProject"/>
     <Screening v-if="modal==='screen'" :report="report" :busy="busy" @close="modal=''" @print="printResume()"/>
-    <Modal v-if="modal==='unsaved'" title="改动尚未同步" @close="modal=''">
-      <p>{{failure}}。仅导出当前内容时，其他设备上仍是上次保存的版本。</p>
+    <Modal v-if="modal==='unsaved'" :title="$t('改动尚未同步')" @close="modal=''">
+      <p>{{$t(failure)}}{{$t('。仅导出当前内容时，其他设备上仍是上次保存的版本。')}}</p>
       <div class="cv-actions">
-        <button class="cv-btn" :disabled="busy" @click="printResume(true)">仅导出当前内容</button>
-        <button class="cv-btn hot" :disabled="busy" @click="printResume()">重试保存并导出</button>
+        <button class="cv-btn" :disabled="busy" @click="printResume(true)">{{$t('仅导出当前内容')}}</button>
+        <button class="cv-btn hot" :disabled="busy" @click="printResume()">{{$t('重试保存并导出')}}</button>
       </div>
     </Modal>
-    <Modal v-if="modal==='more'" title="文档设置" @close="modal=''">
+    <Modal v-if="modal==='more'" :title="$t('文档设置')" @close="modal=''">
       <div class="cv-options">
-        <label><input type="checkbox" v-model="layout.numbers"/> 纸面显示页码</label>
-        <button @click="modal='';photo.open()"><Icon name="upload"/>{{layout.photo?'编辑简历头像':'上传简历头像'}}</button>
-        <button :disabled="busy" @click="browse"><span v-if="action==='history'" class="motion-busy" aria-hidden="true"></span><Icon v-else name="clock"/>版本历史</button>
-        <button @click="downloadMarkdown(doc)"><Icon name="download"/>下载 Markdown 正文</button>
-        <button @click="copy" :disabled="busy"><span v-if="action==='copy'" class="motion-busy" aria-hidden="true"></span><Icon v-else name="copy"/>另存副本</button>
+        <label><input type="checkbox" v-model="layout.numbers"/> {{$t('纸面显示页码')}}</label>
+        <button @click="modal='';photo.open()"><Icon name="upload"/>{{layout.photo?$t('编辑简历头像'):$t('上传简历头像')}}</button>
+        <button :disabled="busy" @click="browse"><span v-if="action==='history'" class="motion-busy" aria-hidden="true"></span><Icon v-else name="clock"/>{{$t('版本历史')}}</button>
+        <button @click="downloadMarkdown(doc)"><Icon name="download"/>{{$t('下载 Markdown 正文')}}</button>
+        <button @click="copy" :disabled="busy"><span v-if="action==='copy'" class="motion-busy" aria-hidden="true"></span><Icon v-else name="copy"/>{{$t('另存副本')}}</button>
       </div>
-      <p>标题用 # 或 ##，列表用 - 。左右对齐的内容分别用 ::: left 和 ::: right 开始，单独一行 ::: 结束。删除分页符即可恢复自动分页。</p>
-      <p class="cv-error" v-if="error">{{error}}</p>
+      <p>{{$t('标题用 # 或 ##，列表用 - 。左右对齐的内容分别用 ::: left 和 ::: right 开始，单独一行 ::: 结束。删除分页符即可恢复自动分页。')}}</p>
+      <p class="cv-error" v-if="error">{{$t(error)}}</p>
     </Modal>
-    <Modal v-if="modal==='history'" title="版本历史" :wide="!!restore" @close="modal=''">
+    <Modal v-if="modal==='history'" :title="$t('版本历史')" :wide="!!restore" @close="modal=''">
       <div v-if="restore" class="cv-scroll"><Paper :doc="restore"/></div>
       <div class="cv-options" v-else-if="history.length">
-        <button v-for="row in history" :key="row.version" :disabled="busy" @click="operation(async()=>{restore=await repo.history(id,row.version)},'version')">v{{row.version}} · {{new Date(row.saved*1000).toLocaleString()}}</button>
+        <button v-for="row in history" :key="row.version" :disabled="busy" @click="operation(async()=>{restore=await repo.history(id,row.version)},'version')">v{{row.version}} · {{new Date(row.saved*1000).toLocaleString($locale)}}</button>
       </div>
-      <p v-else>暂无历史版本</p>
-      <p v-if="action==='version'" role="status">正在载入版本…</p>
-      <p v-if="error" class="cv-error" role="alert">{{error}}</p>
-      <div v-if="restore" class="cv-actions"><button :disabled="busy" @click="restore=null">返回</button><button class="cv-btn hot" :disabled="busy" @click="restoreVersion">{{action==='restore'?'恢复中…':'恢复此版本'}}</button></div>
+      <p v-else>{{$t('暂无历史版本')}}</p>
+      <p v-if="action==='version'" role="status">{{$t('正在载入版本…')}}</p>
+      <p v-if="error" class="cv-error" role="alert">{{$t(error)}}</p>
+      <div v-if="restore" class="cv-actions"><button :disabled="busy" @click="restore=null">{{$t('返回')}}</button><button class="cv-btn hot" :disabled="busy" @click="restoreVersion">{{action==='restore'?$t('恢复中…'):$t('恢复此版本')}}</button></div>
     </Modal>
     <AiDialog v-if="modal==='ai'" v-bind="selection" :signed="signed" @apply="apply" @close="modal=''"/>
     <Share v-if="modal==='share'" :row="{id,version,title:doc.title}" :cloud="repo.cloud" @close="modal=''"/>

@@ -92,8 +92,8 @@ export function nextId(id, existing) {
 }
 
 const templates = [
-  [/周报|周总结|工作总结/, 'weekly-report'],
-  [/会议|纪要|例会/, 'meeting-notes'],
+  [/周报|周总结|工作总结|weekly report/i, 'weekly-report'],
+  [/会议|纪要|例会|meeting notes/i, 'meeting-notes'],
   [/简历|求职/, 'resume-polish'],
   [/excel|表格|数据清洗/i, 'excel-analysis'],
   [/sql|慢查询/i, 'sql-tuning'],

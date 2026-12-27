@@ -1,21 +1,21 @@
 <template>
   <div class="album-detail-page">
     <div class="album-detail-inner page-width">
-      <PageBack fallback="/albums" fallback-label="返回相册" />
+      <PageBack fallback="/albums" :fallback-label="$t('返回相册')" />
 
-      <p v-if="isLoading" role="status"><span class="motion-busy" aria-hidden="true"></span> 正在加载照片…</p>
-      <p v-else-if="failed" role="alert">相册加载失败。<button @click="loadAlbum">重试</button></p>
+      <p v-if="isLoading" role="status"><span class="motion-busy" aria-hidden="true"></span> {{ $t('正在加载照片…') }}</p>
+      <p v-else-if="failed" role="alert">{{ $t('相册加载失败。') }}<button @click="loadAlbum">{{ $t('重试') }}</button></p>
       <div v-else-if="album" class="album-content">
-        <h1 class="album-name">{{ album.title }}</h1>
-        <p class="album-intro">{{ album.description }}</p>
+        <h1 class="album-name">{{ album.id === 'covers' ? $t(album.title) : album.title }}</h1>
+        <p class="album-intro">{{ album.id === 'covers' ? $t(album.description, album.photos.length + ' covers · Click a title to read the post') : album.description }}</p>
 
-        <p v-if="!album.photos?.length">暂无照片</p>
+        <p v-if="!album.photos?.length">{{ $t('暂无照片') }}</p>
         <div v-else class="photo-grid">
           <figure v-for="(photo,index) in album.photos" :key="photo.id" ref="cards" class="photo-card">
-            <button class="thumbnail" :aria-label="'预览 ' + (photo.caption || (index+1))" @click="openPreview(index)">
+            <button class="thumbnail" :aria-label="$t('预览 ') + (photo.caption || (index+1))" @click="openPreview(index)">
               <img
               :src="mediaCardUrl(photo.imageUrl)"
-              :alt="photo.caption || 'album photo'"
+              :alt="photo.caption || $t('照片')"
               loading="lazy"
               data-magnetic-cursor
               decoding="async"
@@ -30,19 +30,19 @@
       </div>
 
       <div v-else class="empty-state">
-        未找到该相册，可能已删除或链接无效。
+        {{ $t('未找到该相册，可能已删除或链接无效。') }}
       </div>
 
-      <dialog ref="viewer" data-lenis-prevent class="viewer" aria-label="照片预览" @click.self="$refs.viewer.close()"
+      <dialog ref="viewer" data-lenis-prevent class="viewer" :aria-label="$t('照片预览')" @click.self="$refs.viewer.close()"
         @keydown.left.prevent="step(-1)" @keydown.right.prevent="step(1)">
         <template v-if="currentPhoto">
-          <img class="image-preview-img" :src="currentPhoto.imageUrl" :alt="currentPhoto.caption || '照片'" />
+          <img class="image-preview-img" :src="currentPhoto.imageUrl" :alt="currentPhoto.caption || $t('照片')" />
           <div class="viewer-controls">
-            <button v-if="album.photos.length > 1" @click="step(-1)">上一张</button>
+            <button v-if="album.photos.length > 1" @click="step(-1)">{{ $t('上一张') }}</button>
             <span aria-live="polite">{{ previewIndex+1 }} / {{ album.photos.length }}</span>
-            <button v-if="album.photos.length > 1" @click="step(1)">下一张</button>
+            <button v-if="album.photos.length > 1" @click="step(1)">{{ $t('下一张') }}</button>
           </div>
-          <button class="image-preview-close" aria-label="关闭预览" @click="$refs.viewer.close()">×</button>
+          <button class="image-preview-close" :aria-label="$t('关闭预览')" @click="$refs.viewer.close()">×</button>
         </template>
       </dialog>
     </div>

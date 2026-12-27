@@ -1,6 +1,5 @@
 <template>
   <section class="article-list page-card" :aria-busy="loading">
-    <span class="edition">WRITING</span>
     <header>
       <h1>
         文章管理 <small v-if="!failed && (!loading || articles.length)">{{ total }} 篇</small>
@@ -186,7 +185,8 @@ article,
   gap: 16px;
 }
 header {
-  margin: 12px 0 20px;
+  margin: 0 0 12px;
+  flex-wrap: wrap;
   justify-content: space-between;
 }
 h1 small {
@@ -197,7 +197,7 @@ h1 small {
 article,
 .empty {
   border-top: 1px solid var(--thin);
-  padding: 20px 0;
+  padding: 12px 0;
 }
 .cover-img {
   width: 102px;
@@ -211,7 +211,7 @@ article,
   overflow-wrap: anywhere;
 }
 h2 {
-  font: 600 19px/1.4 var(--serif);
+  font: 600 16px/1.45 var(--el-font-family);
 }
 .time,
 .badges {

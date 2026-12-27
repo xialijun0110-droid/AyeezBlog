@@ -17,24 +17,24 @@ const posterEvents = usePosterMotion()
     <div class="poster">
       <div class="intro-copy">
         <h1>
-          {{ resumeNameLines[0] }}<br />
-          <span>{{ resumeNameLines[1] }}<svg aria-hidden="true" viewBox="0 0 240 17">
+          {{ $t(resumeNameLines[0]) }}<br />
+          <span>{{ $t(resumeNameLines[1]) }}<svg aria-hidden="true" viewBox="0 0 240 17">
             <path fill="currentColor" d="M3 12Q80 -3 229 3C237 4 242 7 235 8Q103 6 8 16Q-3 17 3 12Z" />
           </svg></span>
         </h1>
-        <p>挑个模板，写下你的经历。<br />随时预览，换模板也不用重填。</p>
+        <p>{{$t('挑个模板，写下你的经历。')}}<br />{{$t('随时预览，换模板也不用重填。')}}</p>
         <router-link :to="{ name: 'ResumeHome' }" target="_blank" rel="noopener"
-          :aria-label="`开始制作简历，打开「${resumeName}」（新标签页）`">
-          开始制作简历 <Icon name="send" />
+          :aria-label="$t(`开始制作简历，打开「${resumeName}」（新标签页）`, 'Open the resume builder in a new tab')">
+          {{$t('开始制作简历')}} <Icon name="send" />
         </router-link>
       </div>
       <ResumeCat eager />
     </div>
     <ul>
-      <li><Icon name="edit" />表单编辑</li>
+      <li><Icon name="edit" />{{$t('表单编辑')}}</li>
       <li><Icon name="code" />Markdown</li>
-      <li><Icon name="magic" />AI 润色</li>
-      <li><Icon name="download" />PDF 导出</li>
+      <li><Icon name="magic" />{{$t('AI 润色')}}</li>
+      <li><Icon name="download" />{{$t('PDF 导出')}}</li>
     </ul>
   </article>
 </template>
@@ -70,6 +70,7 @@ h1 {
   line-height: 1.24;
   margin: 0;
 }
+:lang(en) h1 { font-size: clamp(28px, 4.4vw, 52px); }
 h1 span { position: relative; }
 h1 svg { position: absolute; width: 83%; left: 0; bottom: -.27em; }
 p { font-size: clamp(16px, 1.7vw, 18px); line-height: 1.8; margin: 1.9em 0 1.5em; }
@@ -134,6 +135,7 @@ a:active { background: #40382e; }
   .resume-intro { margin-bottom: 22px; border-radius: 18px; }
   .poster { grid-template-columns: minmax(0, 1fr); text-align: center; padding: 32px 12px 18px; }
   h1 { font-size: clamp(35px, 10.5vw, 48px); padding-left: .45em; }
+  :lang(en) h1 { font-size: clamp(25px, 8vw, 44px); padding-left: 0; }
   p { font-size: 15px; margin: 1.65em 0 1.2em; }
   a { min-height: 46px; font-size: 15px; gap: 14px; padding: 0 20px; }
   .poster .resume-cat { width: min(72%, 264px); margin: 22px auto 0; }

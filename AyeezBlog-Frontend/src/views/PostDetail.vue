@@ -6,11 +6,11 @@
       class="reader-overlay"
       data-lenis-prevent
       role="dialog"
-      aria-label="阅读模式"
+      :aria-label="$t('阅读模式')"
       @keydown.esc="exitReadingMode"
       aria-modal="true"
     >
-      <button ref="exitReader" class="reader-exit" type="button" @click="exitReadingMode">退出阅读</button>
+      <button ref="exitReader" class="reader-exit" type="button" @click="exitReadingMode">{{ $t('退出阅读') }}</button>
       <button
         v-if="headings.length"
         class="reader-toc-mobile-toggle"
@@ -18,7 +18,7 @@
         type="button"
         @click="toggleMobileReaderToc"
       >
-        目录
+        {{ $t('目录') }}
       </button>
 
       <div class="reader-shell">
@@ -29,7 +29,7 @@
           :class="{ 'reader-toc--mobile-open': isMobileReaderTocOpen }"
           ref="readerToc"
         >
-          <div class="reader-toc-title">目录</div>
+          <div class="reader-toc-title">{{ $t('目录') }}</div>
           <div class="reader-toc-content" ref="readerTocContent">
             <ul class="reader-toc-list">
               <li
@@ -68,9 +68,9 @@
               <h1 class="reader-title">{{ frontMatter.title || post.title }}</h1>
 
               <div class="reader-meta">
-                <p v-if="frontMatter.tags?.length">标签：{{ frontMatter.tags.join(', ') }}</p>
-                <p v-if="frontMatter.category?.length">分类：{{ frontMatter.category.join(', ') }}</p>
-                <p>更新于 {{ formatDate(frontMatter.updated || post.updateTime || '') }}</p>
+                <p v-if="frontMatter.tags?.length">{{ $t('标签：') }}{{ frontMatter.tags.join(', ') }}</p>
+                <p v-if="frontMatter.category?.length">{{ $t('分类：') }}{{ frontMatter.category.join(', ') }}</p>
+                <p>{{ $t('更新于') }} {{ formatDate(frontMatter.updated || post.updateTime || '') }}</p>
               </div>
 
               <div v-if="frontMatter.description" class="reader-description">
@@ -91,26 +91,26 @@
       <div class="post-detail">
         <div class="post-links">
           <PageBack :fallback="column ? '/columns/' + column : '/archive'"
-            :fallback-label="column ? '返回技术专栏' : '返回文章归档'" />
-          <button type="button" v-if="post.id && !post.editing && !assistantOpen" class="ask" @click="setAssistantOpen(true)">✦ AI 阅读助手</button>
+            :fallback-label="column ? $t('返回技术专栏') : $t('返回文章归档')" />
+          <button type="button" v-if="post.id && !post.editing && !assistantOpen" class="ask" :aria-label="$t('打开 AI 阅读助手')" @click="setAssistantOpen(true)">{{ $t('✦ AI 阅读助手') }}</button>
         </div>
-        <div v-if="loadError" role="alert">文章加载失败。<button @click="loadPost(id)">重试</button></div>
+        <div v-if="loadError" role="alert">{{ $t('文章加载失败。') }}<button @click="loadPost(id)">{{ $t('重试') }}</button></div>
         <div v-else-if="postNotFound" class="post-not-found">
-          <h1>文章未找到</h1>
-          <p class="post-not-found-desc">该文章可能已下线或链接地址有误。</p>
-          <p><router-link to="/">返回首页</router-link> ｜ <router-link to="/archive">查看文章归档</router-link></p>
+          <h1>{{ $t('文章未找到') }}</h1>
+          <p class="post-not-found-desc">{{ $t('该文章可能已下线或链接地址有误。') }}</p>
+          <p><router-link to="/">{{ $t('返回首页') }}</router-link> ｜ <router-link to="/archive">{{ $t('查看文章归档') }}</router-link></p>
         </div>
-        <p v-else-if="!post.id" role="status">正在加载文章…</p>
+        <p v-else-if="!post.id" role="status">{{ $t('正在加载文章…') }}</p>
         <!-- 标题 -->
         <h1 v-if="post.id">{{ frontMatter.title || post.title }}</h1>
 
         <!-- 元信息 -->
         <div v-if="post.id" class="post-meta">
-          <p v-if="frontMatter.tags?.length">标签：<router-link v-for="name in frontMatter.tags" :key="name"
+          <p v-if="frontMatter.tags?.length">{{ $t('标签：') }}<router-link v-for="name in frontMatter.tags" :key="name"
             class="topic-link" :to="{path:'/archive',query:{topic:name}}">{{ name }}</router-link></p>
-          <p v-if="frontMatter.category?.length">分类：<router-link v-for="name in frontMatter.category" :key="name"
+          <p v-if="frontMatter.category?.length">{{ $t('分类：') }}<router-link v-for="name in frontMatter.category" :key="name"
             class="topic-link" :to="{path:'/archive',query:{topic:name}}">{{ name }}</router-link></p>
-          <p>更新于 {{ formatDate(frontMatter.updated || post.updateTime || '') }}</p>
+          <p>{{ $t('更新于') }} {{ formatDate(frontMatter.updated || post.updateTime || '') }}</p>
         </div>
 
         <!-- 描述 -->
@@ -128,7 +128,7 @@
         <ReadingLinks v-if="post.id && !post.editing" :id="post.id" />
         <!-- 文章评论区域（Twikoo） -->
         <section v-if="post.id && commentsEnabled" id="comments" class="post-comments">
-          <h2 class="post-comments-title">评论</h2>
+          <h2 class="post-comments-title">{{ $t('评论') }}</h2>
           <div class="post-comment-card">
             <TwikooEmbed id="tcomment-post" :path="'/posts/' + id" />
           </div>
@@ -148,7 +148,7 @@
       @blur="onMobileTocBlur"
       @wheel.passive="onTocWheel"
     >
-      <div class="toc-title">目录</div>
+      <div class="toc-title">{{ $t('目录') }}</div>
       <ul ref="tocList" class="toc-list">
         <li
           v-for="(h, index) in tocItems"
@@ -178,33 +178,33 @@
   </div>
 
     <!-- 文章操作共用一层玻璃，手机端随文章末尾收起。 -->
-    <div class="float-buttons" role="group" aria-label="文章工具" v-if="!isReadingMode && !assistantOpen && post.id">
+    <div class="float-buttons" role="group" :aria-label="$t('文章工具')" v-if="!isReadingMode && !assistantOpen && post.id">
       <div v-if="showReaderGuide" class="reader-guide" role="status" aria-live="polite">
         <button
           class="reader-guide__close"
           type="button"
-          aria-label="关闭阅读模式引导"
+          :aria-label="$t('关闭阅读模式引导')"
           @click="dismissReaderGuide"
         >
           ×
         </button>
-        <p class="reader-guide__title">推荐使用阅读模式</p>
-        <p class="reader-guide__desc">点击右侧「阅」按钮，全屏沉浸式阅读文章</p>
+        <p class="reader-guide__title">{{ $t('推荐使用阅读模式') }}</p>
+        <p class="reader-guide__desc">{{ $t('点击右侧「阅」按钮，全屏沉浸式阅读文章') }}</p>
       </div>
-      <button v-if="!post.editing" class="float-btn ai-toggle" type="button" aria-label="打开 AI 阅读助手" @click="setAssistantOpen(true)">AI</button>
-      <button v-if="commentsEnabled" class="float-btn" aria-label="查看评论" @click="scrollToComments">
-        评
+      <button v-if="!post.editing" class="float-btn ai-toggle" type="button" :aria-label="$t('打开 AI 阅读助手')" @click="setAssistantOpen(true)">AI</button>
+      <button v-if="commentsEnabled" class="float-btn" :aria-label="$t('查看评论')" @click="scrollToComments">
+        {{ $t('评') }}
       </button>
-      <button class="float-btn" aria-label="返回顶部" @click="scrollToTop">
-        顶
+      <button class="float-btn" :aria-label="$t('返回顶部')" @click="scrollToTop">
+        {{ $t('顶') }}
       </button>
       <!-- 按下按钮时保留目录焦点，避免 blur 先关闭、click 又重新打开。 -->
-      <button v-if="headings.length" ref="tocToggle" class="float-btn float-btn--toc" aria-label="文章目录"
+      <button v-if="headings.length" ref="tocToggle" class="float-btn float-btn--toc" :aria-label="$t('文章目录')"
         :aria-expanded="isMobileTocOpen" @pointerdown.prevent @click="toggleMobileToc">
-        目
+        {{ $t('目') }}
       </button>
-      <button ref="enterReader" aria-label="阅读模式" class="float-btn float-btn--reader" type="button" @click="toggleReadingMode">
-        阅
+      <button ref="enterReader" :aria-label="$t('阅读模式')" class="float-btn float-btn--reader" type="button" @click="toggleReadingMode">
+        {{ $t('阅') }}
       </button>
     </div>
   </div>
@@ -216,18 +216,15 @@ import PageBack from '@/components/PageBack.vue';
 import '@/assets/css/project-pages.css';
 import ReaderTools from '@/center/ReaderTools.vue';
 import ReadingLinks from '@/components/ReadingLinks.vue';
-import { timelineBeforeList } from '@/utils/requestTimeline';
+import { mayHaveMath } from '../../../AyeezBlog-AuthUI/articleRendering.mjs';
 import { postToc } from '@/utils/postToc';
 import { loadHighlighter } from '@/utils/postHighlight';
-import { names } from '@/utils/publications';
+import { createPostRenderer } from '@/utils/postRenderer';
 import { site, trackReading } from '../studio';
 import { fetchPostById } from '@/api';
 import TwikooEmbed from '@/components/TwikooEmbed.vue';
 import { getTwikooEnvId } from '@/utils/twikoo';
-import MarkdownIt from 'markdown-it';
 import { markRaw } from 'vue';
-import DOMPurify from 'dompurify';
-import fm from 'front-matter';
 import 'highlight.js/styles/github-dark.css';
 import { SmoothScroll, getLenis, prepareSmoothScroll, destroySmoothScroll, scrollOptions, scrollPageTo } from '@/plugins/smoothScroll';
 import { motionEnabled } from '@/utils/motion';
@@ -235,7 +232,7 @@ import { updatePageSeo, extractPlainTextExcerpt, buildCanonicalUrl } from '@/uti
 import { ensureAdsenseLoaded } from '@/utils/adsense';
 
 async function loadMath(content) {
-  if (content.indexOf('$') === content.lastIndexOf('$')) return null;
+  if (!mayHaveMath(content)) return null;
   // texmath 已内置对 KaTeX 的引用，额外导入 ESM 版会重复打包渲染引擎。
   const [plugin] = await Promise.all([
     import('markdown-it-texmath'), import('katex/dist/katex.min.css')
@@ -252,12 +249,10 @@ export default {
       post: {},
       assistantOpen: false,
       assistantPosition: null,
-      renderTools: {},
+      article: null,
       loadError: false,
       commentsEnabled: !!getTwikooEnvId(),
       postNotFound: false,
-      frontMatter: {},
-      headings: [],     // { level, title, anchor }
       collapsedMap: {}, // 折叠状态按标题顺序保存，普通目录和阅读模式共用。
       isMobileTocOpen: false,
       isReadingMode: false,
@@ -281,100 +276,23 @@ export default {
       const slug = this.$route.query.column;
       return typeof slug === 'string' && /^[a-z0-9-]{1,48}$/.test(slug) ? slug : '';
     },
+    frontMatter() {
+      return this.article?.frontMatter ?? {};
+    },
+    headings() {
+      return this.article?.headings ?? [];
+    },
     renderedMarkdown() {
-      const { hljs, math } = this.renderTools;
-      const md = new MarkdownIt({
-        // 禁用 Markdown 原生 HTML，降低 XSS 风险
-        html: false,
-        highlight: function (str, lang) {
-          if (lang && hljs?.getLanguage(lang)) {
-            try {
-              return hljs.highlight(str, { language: lang }).value;
-            } catch (_) {}
-          }
-          return ''; // 不高亮时走默认转义
-        }
-      });
-      if (math) md.use(math, { delimiters: 'dollars' });
-
-      md.renderer.rules.bullet_list_open = (tokens, index, options, env, self) => {
-        const chart = timelineBeforeList(tokens, index, md.utils.escapeHtml);
-        return chart + self.renderToken(tokens, index, options);
-      };
-
-      // 自定义代码块渲染：增加头部信息 & 复制按钮
-      md.renderer.rules.fence = (tokens, idx, options, env, self) => {
-        const token = tokens[idx];
-        const info = token.info ? token.info.trim() : '';
-        const lang = info.split(/\s+/g)[0] || '';
-        const rawCode = token.content;
-
-        let highlighted = '';
-        if (options.highlight) {
-          highlighted = options.highlight(rawCode, lang) || '';
-        }
-
-        const finalCode =
-          highlighted || md.utils.escapeHtml(rawCode || '');
-        const langLabel = md.utils.escapeHtml(lang || 'Text');
-
-        return `
-<div class="code-block">
-  <div class="code-block__header">
-    <span class="code-block__lang">${langLabel}</span>
-    <button class="code-block__copy" type="button">复制</button>
-  </div>
-  <pre class="code-block__body"><code class="hljs language-${langLabel.toLowerCase()}">${finalCode}</code></pre>
-</div>`;
-      };
-
-      // 自定义图片渲染规则
-      md.renderer.rules.image = function (tokens, idx) {
-        const token = tokens[idx];
-        const src = md.utils.escapeHtml(token.attrGet('src') || '');
-        const alt = md.utils.escapeHtml(token.content);
-        return `<img loading="lazy" decoding="async" src="${src}" alt="${alt}" style="max-width: 100%; height: auto; display: block; margin: 10px 0;" />`;
-      };
-
-      // 自定义标题渲染规则（添加锚点）
-      md.renderer.rules.heading_open = (tokens, idx) => {
-        const token = tokens[idx];
-        const level = token.tag.slice(1);
-        const nextToken = tokens[idx + 1];
-        const title = nextToken.content;
-        const anchor = title
-          .toLowerCase()
-          .replace(/\s+/g, '-')
-          .replace(/[^\w\-一-龥]/g, '');
-        return `<h${level} id="${anchor}">`;
-      };
-
-      // 解析 Front-matter 并分离正文
-      const article = this.post.id ? this.renderTools.article : null;
-      const { body, attributes } = article ?? fm(this.post.content || '');
-      this.frontMatter = {
-        ...attributes,
-        tags: names(attributes?.tags || this.post.tags),
-        category: names(attributes?.category || attributes?.categories || this.post.category)
-      };
-
-      const fmt = String(
-        attributes?.format ?? attributes?.contentFormat ?? ''
-      ).toLowerCase();
-
-      // 整篇 HTML：不经 Markdown 解析，避免 *、缩进等被当成 Markdown
-      if (fmt === 'html') {
-        const htmlWithAnchors = this.ensureHtmlHeadingAnchors(body || '');
-        const sanitizedHtml = DOMPurify.sanitize(htmlWithAnchors);
-        this.extractHeadingsFromHtml(sanitizedHtml);
-        return sanitizedHtml;
-      }
-
-      this.extractHeadingsFromMarkdown(body);
-      return DOMPurify.sanitize(md.render(body));
+      return this.article?.html ?? '';
     }
   },
   watch: {
+    $locale() {
+      // Markdown 中的代码工具由渲染器创建，只更新按钮，保留正文选区和阅读进度。
+      this.$el.querySelectorAll('.code-block__copy').forEach(btn => {
+        btn.textContent = this.$t('复制');
+      });
+    },
     renderedMarkdown() {
       this.$nextTick(() => {
         if (this.disposed) return;
@@ -466,7 +384,6 @@ export default {
     },
 
     headingElement(root, { anchor, occurrence }) {
-      if (!occurrence) return document.getElementById(anchor);
       return root?.querySelectorAll(`:is(h1,h2,h3,h4,h5,h6)[id="${CSS.escape(anchor)}"]`)[occurrence];
     },
 
@@ -486,123 +403,16 @@ export default {
       }
     },
 
-    _headingSlugFromText(text) {
-      return String(text || '')
-        .toLowerCase()
-        .replace(/\s+/g, '-')
-        .replace(/[^\w\-一-龥]/g, '');
-    },
-
-    _htmlHeadingPlainText(inner) {
-      return String(inner || '')
-        .replace(/<[^>]+>/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-    },
-
-    /** 为无 id 的 h1~h6 注入 id，与 Markdown 目录逻辑一致 */
-    ensureHtmlHeadingAnchors(html) {
-      if (!html || typeof html !== 'string') return '';
-      const used = new Set();
-
-      let index = 0;
-      return html.replace(
-        /<h([1-6])([^>]*)>([\s\S]*?)<\/h\1>/gi,
-        (full, level, attrs, inner) => {
-          const attrStr = attrs || '';
-          if (/\bid\s*=/i.test(attrStr)) {
-            const idMatch = attrStr.match(/\bid\s*=\s*["']([^"']+)["']/i);
-            if (idMatch) used.add(idMatch[1]);
-            return full;
-          }
-
-          index += 1;
-          let base = this._headingSlugFromText(this._htmlHeadingPlainText(inner));
-          if (!base) base = `heading-${index}`;
-
-          let id = base;
-          let n = 0;
-          while (used.has(id)) {
-            n += 1;
-            id = `${base}-${n}`;
-          }
-          used.add(id);
-
-          const a = attrStr.trim();
-          const openCore = a ? `${a} id="${id}"` : `id="${id}"`;
-          return `<h${level} ${openCore}>${inner}</h${level}>`;
-        }
-      );
-    },
-
-    extractHeadingsFromHtml(html) {
-      const headings = [];
-      if (!html) {
-        this.headings = [];
-        return;
-      }
-      const re = /<h([1-6])([^>]*)>([\s\S]*?)<\/h\1>/gi;
-      let m;
-      while ((m = re.exec(html)) !== null) {
-        const level = parseInt(m[1], 10);
-        const attrs = m[2] || '';
-        const inner = m[3];
-        const idMatch = attrs.match(/\bid\s*=\s*["']([^"']+)["']/i);
-        const title = this._htmlHeadingPlainText(inner);
-        const anchor =
-          (idMatch && idMatch[1]) ||
-          this._headingSlugFromText(title) ||
-          `heading-${headings.length + 1}`;
-
-        headings.push({
-          level,
-          title: title || anchor,
-          anchor
-        });
-      }
-      this.headings = headings;
-    },
-
-    // 提取标题：按 # 的真实数量作为层级（H1~H6），排除代码块中的 #
-    extractHeadingsFromMarkdown(markdown) {
-      const headings = [];
-      const lines = (markdown || '').split('\n');
-      let inCodeBlock = false;
-
-      lines.forEach(line => {
-        const trimmed = line.trim();
-
-        // 代码块内部不解析标题
-        if (trimmed.startsWith('```')) {
-          inCodeBlock = !inCodeBlock;
-          return;
-        }
-        if (inCodeBlock) return;
-
-        // 匹配行首 # 标题，1~6 个 #
-        const m = trimmed.match(/^(#{1,6})\s+(.+)$/);
-        if (!m) return;
-
-        const level = m[1].length; // 1 ~ 6
-        const title = m[2].trim();
-        const anchor = this._headingSlugFromText(title);
-
-        headings.push({ level, title, anchor });
-      });
-
-      this.headings = headings;
-    },
-
     // 折叠 / 展开某个标题
     toggleCollapse(index) {
       this.collapsedMap[index] = !this.collapsedMap[index];
     },
 
     formatDate(dateString) {
-      if (!dateString) return '未知时间';
+      if (!dateString) return this.$t('未知时间');
       const date = new Date(dateString);
-      if (isNaN(date.getTime())) return '无效日期';
-      return date.toLocaleDateString('zh-CN');
+      if (isNaN(date.getTime())) return this.$t('无效日期');
+      return date.toLocaleDateString(this.$locale);
     },
 
     // 滚动到页面顶部
@@ -794,7 +604,7 @@ export default {
 
         btn.dataset.bound = 'true';
         btn.setAttribute('aria-live', 'polite');
-        const label = btn.textContent;
+        btn.textContent = this.$t('复制');
         let reset;
         btn.addEventListener('click', async () => {
           const codeEl = block.querySelector('pre code');
@@ -819,14 +629,14 @@ export default {
                 btn.focus({ preventScroll: true });
               }
             }
-            btn.textContent = '已复制';
+            btn.textContent = this.$t('已复制');
             btn.classList.add('code-block__copy--success');
           } catch {
-            btn.textContent = '复制失败';
+            btn.textContent = this.$t('复制失败');
           } finally {
             btn.ariaBusy = 'false';
             reset = setTimeout(() => {
-              btn.textContent = label;
+              btn.textContent = this.$t('复制');
               btn.classList.remove('code-block__copy--success');
             }, 2000);
           }
@@ -834,9 +644,10 @@ export default {
       });
     },
 
-    applyPostSeo(postData) {
+    applyPostSeo(postData, parsedAttrs = {}) {
       if (!postData || !postData.id) {
         updatePageSeo({
+          localize: true,
           title: '文章未找到',
           description: '请求的文章不存在或已下线。',
           canonicalPath: `/posts/${this.id || ''}`,
@@ -844,12 +655,6 @@ export default {
         });
         return;
       }
-
-      let parsedAttrs = {};
-      try {
-        const parsed = fm(postData.content || '');
-        parsedAttrs = parsed?.attributes || {};
-      } catch (_) {}
 
       const title = parsedAttrs.title || postData.title || '文章详情';
       const description =
@@ -912,22 +717,25 @@ export default {
         const data = response?.data;
         if (!data || !data.id) {
           this.post = {};
+          this.article = null;
           this.postNotFound = true;
           this.applyPostSeo(null);
           return;
         }
-        const article = fm(data.content || '');
-        const format = article.attributes.format ?? article.attributes.contentFormat;
-        const body = String(format).toLowerCase() === 'html' ? '' : article.body;
-        const [hljs, math] = await Promise.all([loadHighlighter(body), loadMath(body)]);
+        const renderer = createPostRenderer(data);
+        const [hljs, math] = await Promise.all([loadHighlighter(renderer.markdown), loadMath(renderer.markdown)]);
         if (stale()) return;
-        this.renderTools = markRaw({ hljs, math, article });
+        // 沿用原统计口径，资源就绪后、正文排版前启动计时，编辑中的文章不计入。
         this.stopReading?.();
-        if (!data.editing) this.stopReading = trackReading(data.id);
+        this.stopReading = data.editing ? null : trackReading(data.id);
+        this.article = markRaw(renderer.render({ hljs, math }));
         this.post = data;
-        this.applyPostSeo(data);
+        this.applyPostSeo(data, this.article.frontMatter);
       } catch (error) {
         if (stale()) return;
+        // 排版或后续展示失败时结束本次计时，重试不能留下重复的上报任务。
+        this.stopReading?.();
+        this.stopReading = null;
         if (error.response?.status === 404) {
           this.postNotFound = true;
           this.applyPostSeo(null);
@@ -935,6 +743,7 @@ export default {
         }
         console.error('加载文章失败:', error);
         this.post = {};
+        this.article = null;
         this.loadError = true;
       }
     }
@@ -1400,6 +1209,7 @@ export default {
   cursor: pointer;
 }
 
+.float-btn:lang(en) { font-size: 12px; }
 .float-btn:not(.ai-toggle):is(:hover, :focus-visible, :active) {
   background: color-mix(in srgb, var(--ink) 9%, transparent);
 }
@@ -2041,6 +1851,8 @@ export default {
   border-radius:15px; font:15px/1.6 -apple-system,BlinkMacSystemFont,sans-serif;
 }
 .with-assistant :deep(.request-timing div) { display:grid; grid-template-columns:18% 1fr 64px; gap:15px; align-items:center; color:var(--ink); }
+.with-assistant :deep(.request-timing div > span:first-child::before) { content: '请求 '; }
+.with-assistant:lang(en) :deep(.request-timing div > span:first-child::before) { content: 'Request '; }
 .with-assistant :deep(.request-timing b) { position:relative; height:3px; background:var(--track); }
 .with-assistant :deep(.request-timing i) { position:absolute; height:100%; background:currentColor; color:var(--note); }
 .with-assistant :deep(.request-timing div:nth-child(even) i) { color:var(--mint); }

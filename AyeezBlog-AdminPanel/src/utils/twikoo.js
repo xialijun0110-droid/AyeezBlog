@@ -1,3 +1,7 @@
+import { fetchTwikooComments, forEachCommentUrl, htmlToText, mapCommentPathToPagePath } from '../../../AyeezBlog-AuthUI/twikoo.mjs'
+
+export { htmlToText, mapCommentPathToPagePath }
+
 let commentsUrl = ''
 export function setCommentsUrl(url) {
   commentsUrl = url
@@ -6,24 +10,7 @@ function getTwikooEnvId() {
   return commentsUrl || import.meta.env.VITE_TWIKOO_URL || ''
 }
 
-export function htmlToText(html) {
-  const s = (html || '').toString()
-  if (!s) return ''
-  if (typeof document === 'undefined') return s
-  // 评论来自第三方，只在惰性的模板中解析 HTML，避免触发资源事件。
-  const template = document.createElement('template')
-  template.innerHTML = s
-  return template.content.textContent.trim()
-}
-
-export function mapCommentPathToPagePath(raw) {
-  const s = (raw || '').toString()
-  if (!s) return s
-  // 友链页：Twikoo 历史评论聚合在 /link，但实际页面是 /links
-  if (s === '/link') return '/links'
-  return s
-}
-
+// 工作台先检查两个相对地址，再检查完整网址，保持历史评论优先顺序。
 export function twikooKeysForUrl(rawUrl) {
   const pagePath = mapCommentPathToPagePath(rawUrl)
   const origin = window.location.origin
@@ -41,23 +28,48 @@ export function twikooKeysForUrl(rawUrl) {
 }
 
 export async function twikooCommentGet({ url, before }) {
-  if (!getTwikooEnvId()) return { data: [], count: 0 }
-  const payload = { event: 'COMMENT_GET', url }
-  if (before) payload.before = before
   const envId = getTwikooEnvId()
+  if (!envId) return { data: [], count: 0 }
+  return fetchTwikooComments(envId, { url, before })
+}
 
-  const r = await fetch(envId, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
-
-  if (!r.ok) {
-    let detail = ''
-    try {
-      detail = await r.text()
-    } catch (_) {}
-    throw new Error(`Twikoo 请求失败：${r.status}${detail ? ` ${detail}` : ''}`)
+// 工作台只查每个地址的第一页顶层评论，每个页面最多保留 3 条。
+async function fetchTopCommentsForUrl(rawUrl, disposed, limit = 3) {
+  const dedup = new Map()
+  for (const url of twikooKeysForUrl(rawUrl)) {
+    if (disposed() || dedup.size >= limit) break
+    const response = await twikooCommentGet({ url })
+    const data = Array.isArray(response?.data) ? response.data : []
+    for (const comment of data) {
+      if (!comment?.id || dedup.has(comment.id)) continue
+      dedup.set(comment.id, {
+        id: comment.id,
+        nick: comment.nick || '匿名',
+        created: comment.created,
+        page: mapCommentPathToPagePath(rawUrl),
+        text: comment.commentText || comment.text || htmlToText(comment.comment),
+      })
+    }
   }
-  return await r.json()
+  return Array.from(dedup.values()).slice(0, limit)
+}
+
+export async function fetchLatestComments(posts, disposed = () => false) {
+  const urls = ['/comments', '/link', ...posts.slice(0, 8).map(post => `/posts/${post.id}`)]
+  const comments = new Map()
+  let failedPages = 0
+  await forEachCommentUrl(urls, async url => {
+    try {
+      const items = await fetchTopCommentsForUrl(url, disposed)
+      // 页内保留最先命中的记录，跨页重复 ID 以最后完成的页面为准。
+      for (const item of items) comments.set(item.id, item)
+    } catch (error) {
+      failedPages++
+      console.warn('拉取评论失败:', url, error)
+    }
+  }, disposed)
+  const items = Array.from(comments.values())
+    .sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0))
+    .slice(0, 10)
+  return { items, failed: failedPages === urls.length }
 }

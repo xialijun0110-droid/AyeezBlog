@@ -150,17 +150,17 @@ onBeforeUnmount(() => {
 <template>
   <div class="surface scope">
     <div class="row control-strip">
-      <h2><ToolIcon n="activity" :s="19" />请求链路</h2>
+      <h2><ToolIcon n="activity" :s="19" />{{ $t('请求链路') }}</h2>
       <div class="actions controls">
-        <button class="square" :aria-label="title" :title="title" @click="$emit('play')">
+        <button class="square" :aria-label="$t(title)" :title="$t(title)" @click="$emit('play')">
           <ToolIcon :n="playing ? 'player-pause' : ended ? 'rotate-clockwise' : 'player-play'" :s="17" />
         </button>
-        <button class="speed" title="切换回放速度" :aria-label="'回放速度 ' + speed + ' 倍'" @click="$emit('speed')">
+        <button class="speed" :title="$t('切换回放速度')" :aria-label="$t(`回放速度 ${speed} 倍`, `Playback speed ${speed}×`)" @click="$emit('speed')">
           {{ speed }}×
         </button>
       </div>
     </div>
-    <section class="chain" :class="{ 'active-flow': playing }" aria-label="调用链路">
+    <section class="chain" :class="{ 'active-flow': playing }" :aria-label="$t('调用链路')">
       <div class="nodes">
         <template v-for="(label, i) in lab.names" :key="label">
           <span v-if="i > 0" class="flow"><ToolIcon n="arrow-right" :s="19" /></span>
@@ -170,25 +170,25 @@ onBeforeUnmount(() => {
             :aria-pressed="node === i"
             @click="node = node === i ? null : i"
           >
-            <ToolIcon :n="lab.icons[i]" :s="23" /><strong>{{ label }}</strong
+            <ToolIcon :n="lab.icons[i]" :s="23" /><strong :title="$t(label)">{{ label === '连接池' ? $t(label, 'Pool') : $t(label) }}</strong
             ><small>{{ frame.stats[i] }}</small>
           </button>
         </template>
       </div>
-      <div v-if="node !== null" class="node-note"><ToolIcon n="info-circle" :s="15" />{{ frame.detail[node] }}</div>
+      <div v-if="node !== null" class="node-note"><ToolIcon n="info-circle" :s="15" />{{ $t(frame.detail[node]) }}</div>
     </section>
     <div class="graph">
       <div class="row">
-        <strong>{{ lab.chart }}</strong
-        ><small v-if="lab.id === 'vue'">横轴为发出后的时间</small
-        ><small v-else class="legend"><b>占用</b><b>排队</b></small>
+        <strong>{{ $t(lab.chart) }}</strong
+        ><small v-if="lab.id === 'vue'">{{ $t('横轴为发出后的时间') }}</small
+        ><small v-else class="legend"><b>{{ $t('占用') }}</b><b>{{ $t('排队') }}</b></small>
       </div>
-      <canvas ref="canvas" :aria-label="lab.chart + '，具体数字见请求明细'" role="img" @click="point" />
+      <canvas ref="canvas" :aria-label="$t(lab.chart) + $t('，具体数字见请求明细')" role="img" @click="point" />
     </div>
     <div class="timecontrol">
       <input
         type="range"
-        aria-label="回放时间"
+        :aria-label="$t('回放时间')"
         min="0"
         :max="run.total"
         step="1"

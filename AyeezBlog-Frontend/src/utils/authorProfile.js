@@ -6,7 +6,7 @@ export const authorTabs = [
   { name: 'resume', label: '个人简历', menu: 'about' },
   { name: 'Journey', label: '毕业以后', menu: 'about' },
   { name: 'projects', label: '个人作品', menu: 'projects' },
-  { name: 'opensource', label: '开源项目', menu: 'open-source' },
+  { name: 'opensource', label: '我的开源', menu: 'open-source' },
 ]
 
 export const isAuthorPage = name => authorTabs.some(tab => tab.name === name)
@@ -29,6 +29,39 @@ export function shortBio(bio) {
 
 export function currentNotes(profile) {
   return (profile?.now || '').split('\n').map(line => line.trim()).filter(Boolean)
+}
+
+// 归档按主题原名精确筛选。别名只决定跳转目标，不把不同标签的文章篇数相加。
+const skillAliases = [
+  ['vue 3', 'vue3', 'vue', 'vue.js', 'vuejs'],
+  ['spring boot', 'springboot', 'spring-boot'],
+  ['mybatis-plus', 'mybatis plus', 'mybatisplus'],
+  ['react', 'react.js', 'reactjs'],
+  ['node.js', 'nodejs'],
+  ['typescript', 'ts'],
+  ['javascript', 'js'],
+]
+
+export function createSkillTopicLookup(topics) {
+  const exact = new Map()
+  const folded = new Map()
+  for (const topic of topics) {
+    exact.set(topic.name, topic)
+    const key = topic.name.toLowerCase()
+    // 例如同时存在 Java 和 JAVA 时，只有原名匹配才允许跳转。
+    folded.set(key, folded.has(key) ? null : topic)
+  }
+  return name => {
+    if (exact.has(name)) return exact.get(name)
+    const key = name.toLowerCase()
+    if (folded.has(key)) return folded.get(key)
+    const aliases = skillAliases.find(group => group.includes(key))
+    for (const alias of aliases || []) {
+      const topic = folded.get(alias)
+      if (topic) return topic
+    }
+    return null
+  }
 }
 
 export function publicContact(profile) {

@@ -1,4 +1,5 @@
 <script setup>
+import { locale, t } from '../i18n/index.js'
 import { computed, watch, ref, nextTick, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -116,12 +117,20 @@ watch(inboxPage, async (next, previous, onCleanup) => {
 const messageGroups = computed(() => {
   const groups = new Map()
   for (const item of messages.value) {
-    const day = item.stamp ? new Date(Number(item.stamp) * 1000).toLocaleDateString('zh-CN') : '其他'
+    const day = item.stamp ? new Date(Number(item.stamp) * 1000).toLocaleDateString(locale.value) : t('其他')
     if (!groups.has(day)) groups.set(day, [])
     groups.get(day).push(item)
   }
   return groups
 })
+// 只翻译系统通知的固定前缀，保留文章标题和应用名称。
+function messageTitle(item) {
+  if (item.item.startsWith('event-')) return eventLabel(item.title)
+  if (item.item.startsWith('notice-')) {
+    return item.postId && item.title === '你的评论收到了一条回复' ? t(item.title) : item.title
+  }
+  return item.title?.replace(/^(文章更新|收藏更新|已授权应用)(?= · )/, title => t(title))
+}
 function mark(item) {
   run(async () => {
     await center('read', { item })
@@ -135,7 +144,7 @@ function mark(item) {
   <slot v-else-if="recovery || !profile" />
   <div v-else class="member-space mc page-width" :class="{ 'show-menu': menu }">
     <aside>
-      <h1 class="mobile-title">个人中心</h1>
+      <h1 class="mobile-title">{{ $t('个人中心') }}</h1>
       <div class="who">
         <Avatar :user="member || profile" :size="46" />
         <div>
@@ -143,9 +152,9 @@ function mark(item) {
           ><small>@{{ profile.username }}</small>
         </div>
       </div>
-      <router-link v-if="attention" class="mobile-title" to="/account?tab=security">请查看账号安全提示 ↗</router-link>
-      <p v-if="error" class="mobile-title" role="alert">{{ error }} <button @click="load">重试</button></p>
-      <nav aria-label="个人中心">
+      <router-link v-if="attention" class="mobile-title" to="/account?tab=security">{{ $t('请查看账号安全提示 ↗') }}</router-link>
+      <p v-if="error" class="mobile-title" role="alert">{{ $t(error) }} <button @click="load">{{ $t('重试') }}</button></p>
+      <nav :aria-label="$t('个人中心')">
         <router-link
           v-for="(label, key) in tabs"
           :key="key"
@@ -156,38 +165,38 @@ function mark(item) {
           <span class="menu-symbol" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path :d="icons[key]" /></svg>
           </span>
-          {{ label }} <b v-if="key === 'inbox' && unread">{{ unread }}</b>
+          {{ $t(label) }} <b v-if="key === 'inbox' && unread">{{ unread }}</b>
         </router-link>
         <router-link class="menu-item library" to="/tools/resume/mine">
           <span class="menu-symbol" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM9 11h6M9 15h5"/></svg></span>
-          我的简历
+          {{ $t('我的简历') }}
         </router-link>
         <a v-if="ready && adminHref" class="menu-item admin" :href="adminHref">
           <span class="menu-symbol" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z"/></svg>
           </span>
-          进入后台管理
+          {{ $t('进入后台管理') }}
         </a>
         <router-link v-if="publicPage" class="visit-home" :to="publicPage"
           ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6L9 15m1-10H5a1 1 0 0 0-1 1v13q0 1 1 1h13q1 0 1-1v-5"/></svg>
-          查看主页</router-link
+          {{ $t('查看主页') }}</router-link
         >
       </nav>
     </aside>
     <div class="workspace" :data-tab="tab">
-      <a class="center-back" href="/account" @click.exact.prevent="backToMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>个人中心</a>
+      <a class="center-back" href="/account" @click.exact.prevent="backToMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>{{ $t('个人中心') }}</a>
       <header class="row">
-        <Transition name="member-title"><h1 :key="tab">{{ tabs[tab] }}</h1></Transition>
+        <Transition name="member-title"><h1 :key="tab">{{ $t(tabs[tab]) }}</h1></Transition>
         <template v-if="ready && tab === 'profile'">
-          <router-link v-if="publicPage" :to="publicPage">预览主页 ↗</router-link>
-          <router-link v-else-if="settings.public !== '1'" to="/account?tab=preferences">主页未公开 · 设置可见范围 ↗</router-link>
+          <router-link v-if="publicPage" :to="publicPage">{{ $t('预览主页 ↗') }}</router-link>
+          <router-link v-else-if="settings.public !== '1'" to="/account?tab=preferences">{{ $t('主页未公开 · 设置可见范围 ↗') }}</router-link>
         </template>
       </header>
-      <p v-if="error" role="alert">{{ error }} <button @click="load">重试</button></p>
+      <p v-if="error" role="alert">{{ $t(error) }} <button @click="load">{{ $t('重试') }}</button></p>
       <p v-if="attention && tab !== 'security'">
-        <router-link to="/account?tab=security">请查看账号安全提示 ↗</router-link>
+        <router-link to="/account?tab=security">{{ $t('请查看账号安全提示 ↗') }}</router-link>
       </p>
-      <div v-if="!ready && busy" class="member-loading" role="status">正在读取个人设置…</div>
+      <div v-if="!ready && busy" class="member-loading" role="status">{{ $t('正在读取个人设置…') }}</div>
       <template v-if="ready">
         <EditProfile v-if="tab === 'profile'" :admin="Number(profile.role) === 1" />
         <Bookshelf v-if="tab === 'library'" />
@@ -195,14 +204,14 @@ function mark(item) {
         <Preferences v-if="tab === 'preferences'" />
         <section v-if="tab === 'inbox'" class="panel inbox-panel">
           <div class="row inbox-tools">
-            <label><input type="checkbox" role="switch" :checked="onlyUnread" @change="filterMessages($event.target.checked)" />只看未读 <b>{{ unread }}</b></label>
-            <button :disabled="busy || !unread" @click="mark('all')">全部已读</button>
+            <label><input type="checkbox" role="switch" :checked="onlyUnread" @change="filterMessages($event.target.checked)" />{{ $t('只看未读') }} <b>{{ unread }}</b></label>
+            <button :disabled="busy || !unread" @click="mark('all')">{{ $t('全部已读') }}</button>
           </div>
-          <div v-if="(busy || inboxLoading) && !messages.length" class="member-loading" role="status">正在读取消息…</div>
-          <p v-else-if="inboxError" role="alert">{{ inboxError }} <button @click="changePage(inboxTarget)">重试</button></p>
+          <div v-if="(busy || inboxLoading) && !messages.length" class="member-loading" role="status">{{ $t('正在读取消息…') }}</div>
+          <p v-else-if="inboxError" role="alert">{{ $t(inboxError) }} <button @click="changePage(inboxTarget)">{{ $t('重试') }}</button></p>
           <div v-else-if="!messages.length && !error" class="settings-group center-empty">
-            <span aria-hidden="true"></span>暂无{{ onlyUnread ? '未读' : '' }}消息
-            <button v-if="onlyUnread && messageTotal" @click="filterMessages(false)">查看全部消息</button>
+            <span aria-hidden="true"></span>{{ $t(onlyUnread ? '暂无未读消息' : '暂无消息') }}
+            <button v-if="onlyUnread && messageTotal" @click="filterMessages(false)">{{ $t('查看全部消息') }}</button>
           </div>
           <div v-if="messages.length" ref="messageList" class="inbox-list" :aria-busy="inboxLoading">
             <section v-for="[day, items] in messageGroups" :key="day" class="message-group">
@@ -211,27 +220,25 @@ function mark(item) {
                 <div class="line item-row" v-for="m in items" :key="m.item" :class="{ unread: !Number(m.seen) }">
                   <span class="item-symbol" :data-kind="m.item.split('-')[0]" aria-hidden="true"></span>
                   <div class="item-copy">
-                    <router-link v-if="m.postId" :to="article(m.postId)" @click="mark(m.item)">{{ m.title }} ↗</router-link>
-                    <span v-else :title="m.item.startsWith('event-') ? m.title : undefined">{{
-                      m.item.startsWith('event-') ? eventLabel(m.title) : m.title
-                    }}</span>
+                    <router-link v-if="m.postId" :to="article(m.postId)" @click="mark(m.item)">{{ messageTitle(m) }} ↗</router-link>
+                    <span v-else :title="m.item.startsWith('event-') ? m.title : undefined">{{ messageTitle(m) }}</span>
                     <small>
-                      {{ m.item.startsWith('event-') ? '账号活动' : m.item.startsWith('grant-') ? '应用授权' : m.postId ? '文章动态' : '站内通知' }}
+                      {{ m.item.startsWith('event-') ? $t('账号活动') : m.item.startsWith('grant-') ? $t('应用授权') : m.postId ? $t('文章动态') : $t('站内通知') }}
                       · {{ m.stamp ? stamp(m.stamp).split(' ').pop() : '—' }}
                     </small>
                   </div>
-                  <button v-if="!Number(m.seen)" :disabled="busy" @click="mark(m.item)">标为已读</button>
+                  <button v-if="!Number(m.seen)" :disabled="busy" @click="mark(m.item)">{{ $t('标为已读') }}</button>
                 </div>
               </div>
             </section>
           </div>
-          <nav v-if="pages > 1" class="inbox-pages" aria-label="消息分页">
-            <button :disabled="page === 1" @click="changePage(page - 1)">上一页</button>
-            <select aria-label="选择消息页码" :value="page" @change="changePage(Number($event.target.value))">
+          <nav v-if="pages > 1" class="inbox-pages" :aria-label="$t('消息分页')">
+            <button :disabled="page === 1" @click="changePage(page - 1)">{{ $t('上一页') }}</button>
+            <select :aria-label="$t('选择消息页码')" :value="page" @change="changePage(Number($event.target.value))">
               <option v-for="n in pages" :key="n" :value="n">{{ n }} / {{ pages }}</option>
             </select>
-            <button :disabled="page === pages" @click="changePage(page + 1)">下一页</button>
-            <span v-if="inboxLoading && messages.length && page !== inboxPage" class="motion-loading" role="status" aria-label="正在翻页">
+            <button :disabled="page === pages" @click="changePage(page + 1)">{{ $t('下一页') }}</button>
+            <span v-if="inboxLoading && messages.length && page !== inboxPage" class="motion-loading" role="status" :aria-label="$t('正在翻页')">
               <span class="motion-busy" aria-hidden="true"></span>
             </span>
           </nav>

@@ -1,7 +1,9 @@
 <script setup>
+import { useAuthTranslate } from './useAuthTranslate'
 import { ref } from 'vue'
 import AuthField from './AuthField.vue'
 
+const t = useAuthTranslate()
 defineProps({ showCount: Boolean, challenge: Object, busy: Boolean, refreshing: Boolean, retry: String })
 defineEmits(['refresh'])
 const answer = defineModel({ type: String, required: true })
@@ -15,20 +17,20 @@ defineExpose({ focus: () => field.value?.focus(), reportValidity: () => field.va
 
 <template>
   <div class="captcha">
-    <AuthField :show-count="showCount" id="verify-image" ref="field" v-model="answer" icon="image" label="图形验证码"
+    <AuthField :show-count="showCount" id="verify-image" ref="field" v-model="answer" icon="image" :label="t('图形验证码')"
       maxlength="4" minlength="4" pattern="[0-9]{4}" required :disabled="!!retry || busy"
       aria-describedby="captcha-hint" spellcheck="false" autocomplete="off" inputmode="numeric"
       @input.capture="sanitize" />
-    <button type="button" aria-label="换一张图形验证码" :aria-busy="refreshing"
+    <button type="button" :aria-label="t('换一张图形验证码')" :aria-busy="refreshing"
       :disabled="busy || !!retry" @click="$emit('refresh')">
-      <img v-if="challenge" :src="challenge.image" alt="图形验证码" width="152" height="48" />
-      <span v-else>{{ retry || (busy ? '加载中…' : '重新加载') }}</span>
+      <img v-if="challenge" :src="challenge.image" :alt="t('图形验证码')" width="152" height="48" />
+      <span v-else>{{ retry || (busy ? t('加载中…') : t('重新加载')) }}</span>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M3 10a9 9 0 0 1 15-5l3 3m0-6v6h-6M21 14a9 9 0 0 1-15 5l-3-3m0 6v-6h6"/>
       </svg>
     </button>
     <small id="captcha-hint" :class="{ warning: retry }">
-      {{ retry ? '输错次数已达上限，倒计时结束后可重新验证。' : '2 分钟内有效，连续输错 5 次需等 10 分钟。' }}
+      {{ retry ? t('输错次数已达上限，倒计时结束后可重新验证。') : t('2 分钟内有效，连续输错 5 次需等 10 分钟。') }}
     </small>
   </div>
 </template>

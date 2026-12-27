@@ -6,6 +6,7 @@ const props = defineProps({
   label: { type: String, required: true },
   limit: { type: Number, required: true },
   initial: { type: String, default: '' },
+  placeholder: String,
   required: Boolean,
 })
 const emit = defineEmits(['cancel', 'confirm'])
@@ -18,10 +19,10 @@ onMounted(() => dialog.value.showModal())
   <dialog ref="dialog" :aria-label="label" @cancel.prevent="emit('cancel')">
     <form @submit.prevent="emit('confirm', value)">
       <slot />
-      <CountedInput v-model="value" :label="label" :limit="limit" :required="required" autofocus />
+      <CountedInput v-model="value" :label="label" :placeholder="placeholder" :limit="limit" :required="required" autofocus />
       <div class="actions">
-        <button type="button" @click="emit('cancel')">取消</button>
-        <button class="primary">确认</button>
+        <button type="button" @click="emit('cancel')">{{ $t('取消') }}</button>
+        <button class="primary">{{ $t('确认') }}</button>
       </div>
     </form>
   </dialog>

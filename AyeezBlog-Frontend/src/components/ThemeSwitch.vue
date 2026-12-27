@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n/index.js'
 import { computed, ref, onBeforeUnmount, watch } from 'vue'
 import { applyTheme } from '../../../AyeezBlog-AuthUI/theme'
 import { rememberTheme, saveSettings, syncTheme, theme } from '../center/member'
@@ -13,7 +14,7 @@ function followSystem() {
 function toggle() {
   const next = dark.value ? 'light' : 'dark'
   rememberTheme(next)
-  saveSettings({ theme: next }).catch(e => window.alert(e.message))
+  saveSettings({ theme: next }).catch(e => window.alert(t(e.message)))
 }
 system.addEventListener('change', followSystem)
 window.addEventListener('storage', syncTheme)
@@ -24,7 +25,7 @@ onBeforeUnmount(() => {
 watch(dark, applyTheme, { immediate: true })
 </script>
 <template>
-  <button type="button" class="theme-switch" aria-label="切换明暗主题" :aria-pressed="dark" @click="toggle">
+  <button type="button" class="theme-switch" :aria-label="$t('切换明暗主题')" :aria-pressed="dark" @click="toggle">
     <span :class="{ selected: !dark }"
       ><svg viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="4" />

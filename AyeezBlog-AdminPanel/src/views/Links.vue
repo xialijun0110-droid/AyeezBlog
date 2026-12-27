@@ -1,6 +1,6 @@
 <template>
   <div class="links-manage-page page-card">
-    <el-tabs v-model="activeTab">
+    <el-tabs v-model="activeTab" v-fade-on-change:tabs="activeTab">
       <el-tab-pane label="友链分类管理" name="class">
         <div class="page-toolbar">
           <ListSearch v-if="activeTab === 'class'" v-model="classKeyword" placeholder="请输入分类名称"
@@ -137,7 +137,7 @@
 <script>
 import { ElImage, ElInputNumber, ElOption, ElSelect, ElTabPane, ElTable, ElTableColumn, ElTabs } from 'element-plus'
 import ListSearch from '@/components/ListSearch.vue'
-import { readPageState, savePageState } from '@/utils/navigation'
+import { readPageState, savePageState, vFadeOnChange } from '@/utils/navigation'
 import MediaUpload from '@/components/MediaUpload.vue'
 import {
   addLink,
@@ -151,6 +151,7 @@ import {
 } from '@/api'
 
 export default {
+  directives: { fadeOnChange: vFadeOnChange },
   components: { ElImage, ElInputNumber, ElOption, ElSelect, ElTabPane, ElTable, ElTableColumn, ElTabs, ListSearch, MediaUpload },
   data() {
     const saved = readPageState()
@@ -395,10 +396,6 @@ export default {
 </script>
 
 <style scoped>
-.links-manage-page {
-  padding: 16px;
-}
-
 .toolbar-select {
   width: 200px;
 }

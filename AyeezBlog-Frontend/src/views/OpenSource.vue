@@ -71,37 +71,39 @@ const sparkline = computed(() => {
   <section class="project-page projects-index page-width">
     <header class="page-head">
       <div>
-        <h1>开源</h1>
-        <p>{{ showRepos ? '我的公开仓库与开源项目。' : '搭建本站用到的开源项目。' }}</p>
+        <h1>{{ $t('我的开源') }}</h1>
+        <p>{{ showRepos ? $t('我的公开仓库与开源项目。') : $t('搭建本站用到的开源项目。') }}
+          <router-link v-if="site.menu.includes('open-source')" :to="{ name: 'OpenSourcePicks' }" class="picks">{{ $t('开源推荐 →') }}</router-link>
+        </p>
       </div>
       <a v-if="showRepos" class="github" :href="'https://github.com/'+site.github+'?tab=repositories'"
-        target="_blank" rel="noopener" :aria-label="'查看 @'+site.github+' 的 GitHub 仓库'">GitHub ↗</a>
+        target="_blank" rel="noopener" :aria-label="$t('查看 @')+site.github+$t(' 的 GitHub 仓库')">GitHub ↗</a>
     </header>
     <section v-if="showRepoSection">
-      <p v-if="loading" class="status" role="status">正在同步 GitHub…</p>
-      <p v-else-if="error" class="status" role="alert">{{ error }} <button @click="load">重试</button></p>
-      <p v-if="catalog?.stale" class="status">GitHub 同步暂时不可用，仓库信息以上次成功同步为准。</p>
+      <p v-if="loading" class="status" role="status">{{ $t('正在同步 GitHub…') }}</p>
+      <p v-else-if="error" class="status" role="alert">{{ $t(error) }} <button @click="load">{{ $t('重试') }}</button></p>
+      <p v-if="catalog?.stale" class="status">{{ $t('GitHub 同步暂时不可用，仓库信息以上次成功同步为准。') }}</p>
       <div v-if="projects.length" class="stats">
-        <div class="tile project-glass" title="公开原创仓库 · 近 28 周按最后更新日期分布（UTC）">
-          <h2><i class="book"></i>公开仓库</h2>
+        <div class="tile project-glass" :title="$t('公开原创仓库 · 近 28 周按最后更新日期分布（UTC）')">
+          <h2><i class="book"></i>{{ $t('公开仓库') }}</h2>
           <strong>{{ projects.length }}</strong>
           <div class="heat" aria-hidden="true">
             <i v-for="(n,i) in updates" :key="i" :style="n ? { background: 'var(--mint)', opacity: Math.min(1,.45+n*.18) } : null"></i>
           </div>
         </div>
-        <div class="tile project-glass languages" title="按各仓库的主要语言统计仓库数量占比">
-          <h2><span aria-hidden="true">&lt;/&gt;</span>主要语言</h2>
+        <div class="tile project-glass languages" :title="$t('按各仓库的主要语言统计仓库数量占比')">
+          <h2><span aria-hidden="true">&lt;/&gt;</span>{{ $t('主要语言') }}</h2>
           <div class="bar">
             <span v-for="g in languages" :key="g.name" :style="{flex:g.count, background:g.color}"></span>
           </div>
           <div class="legend">
-            <span v-for="g in languages" :key="g.name"><i :style="{background:g.color}"></i>{{ g.name }} {{ +(100*g.count/projects.length).toFixed(1) }}%</span>
-            <span v-if="!languages.length">暂无语言数据</span>
+            <span v-for="g in languages" :key="g.name"><i :style="{background:g.color}"></i>{{ $t(g.name) }} {{ +(100*g.count/projects.length).toFixed(1) }}%</span>
+            <span v-if="!languages.length">{{ $t('暂无语言数据') }}</span>
           </div>
         </div>
-        <div class="tile project-glass" title="按仓库最近更新顺序逐个累加 Stars，非历史趋势">
-          <h2><i class="star"></i>累计 Stars</h2>
-          <strong>{{ stars.toLocaleString() }}</strong>
+        <div class="tile project-glass" :title="$t('按仓库最近更新顺序逐个累加 Stars，非历史趋势')">
+          <h2><i class="star"></i>{{ $t('累计 Stars') }}</h2>
+          <strong>{{ stars.toLocaleString($locale) }}</strong>
           <svg viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
             <polyline :points="stars ? sparkline : '0,55 300,55'" pathLength="1" vector-effect="non-scaling-stroke" />
           </svg>
@@ -109,32 +111,32 @@ const sparkline = computed(() => {
       </div>
       <template v-if="projects.length">
         <header class="list-head">
-          <h2>仓库列表<small role="status" v-if="query.trim()"> · {{ visible.length }} 个</small></h2>
+          <h2>{{ $t('仓库列表') }}<small role="status" v-if="query.trim()"> · {{ visible.length }} {{ $t('个', visible.length === 1 ? 'repo' : 'repos') }}</small></h2>
           <div class="controls search-filters">
             <label class="search-count">
-              <input v-model="query" type="search" maxlength="120" placeholder="搜索仓库" aria-label="按名称、技术栈或主题搜索仓库">
+              <input v-model="query" type="search" maxlength="120" :placeholder="$t('搜索仓库')" :aria-label="$t('按名称、技术栈或主题搜索仓库')">
               <span class="input-count">{{ query.length }} / 120</span>
             </label>
-            <select v-model="sort" aria-label="仓库排序"><option value="updated">最近更新</option><option value="stars">Stars 最多</option></select>
+            <select v-model="sort" :aria-label="$t('仓库排序')"><option value="updated">{{ $t('最近更新') }}</option><option value="stars">{{ $t('Stars 最多') }}</option></select>
           </div>
         </header>
         <a class="repo project-glass" v-for="repo in visible" :key="repo.name" :href="repo.url" target="_blank" rel="noopener">
           <i class="book"></i>
           <div><strong>{{ repo.name }}</strong><p>{{ repo.description || repo.topics.join(' · ') }}</p></div>
-          <span><i :style="{background:languageColor(repo.language)}"></i>{{ repo.language || '未标注' }}</span>
+          <span><i :style="{background:languageColor(repo.language)}"></i>{{ repo.language || $t('未标注') }}</span>
           <span><i class="star"></i>{{ repo.stars }}</span>
-          <time :datetime="repo.updatedAt">{{ displayDate(repo.updatedAt) }}</time>
+          <time :datetime="repo.updatedAt">{{ displayDate(repo.updatedAt, $locale) }}</time>
           <b class="glass-arrow" aria-hidden="true">↗</b>
         </a>
-        <p v-if="!visible.length" class="status">没有匹配的仓库。<button @click="query=''">清空搜索</button></p>
+        <p v-if="!visible.length" class="status">{{ $t('没有匹配的仓库。') }}<button @click="query=''">{{ $t('清空搜索') }}</button></p>
       </template>
     </section>
     <section v-if="featured.length">
-      <header class="list-head"><h2>精选项目</h2><router-link to="/projects">全部项目 ↗</router-link></header>
-      <ProjectCards :cards="featured" label="精选项目" />
+      <header class="list-head"><h2>{{ $t('精选项目') }}</h2><router-link to="/projects">{{ $t('全部项目 ↗') }}</router-link></header>
+      <ProjectCards :cards="featured" :label="$t('精选项目')" />
     </section>
-    <p v-if="!tools.length && !featured.length && !showRepoSection" class="status">暂未展示开源项目。<router-link to="/projects">查看项目 ↗</router-link></p>
-    <header v-if="tools.length" class="list-head"><h2>本站用到的开源项目</h2><router-link to="/projects">项目展示 ↗</router-link></header>
+    <p v-if="!tools.length && !featured.length && !showRepoSection" class="status">{{ $t('暂未展示开源项目。') }}<router-link to="/projects">{{ $t('查看项目 ↗') }}</router-link></p>
+    <header v-if="tools.length" class="list-head"><h2>{{ $t('本站用到的开源项目') }}</h2><router-link to="/projects">{{ $t('项目展示 ↗') }}</router-link></header>
     <a class="repo tool project-glass" v-for="{name,repo,description} in tools" :key="repo" :href="'https://github.com/'+repo" target="_blank" rel="noopener">
       <i class="book"></i><div><strong>{{ name }}</strong><p>{{ description }}</p></div><small>{{ repo }}</small><b class="glass-arrow" aria-hidden="true">↗</b>
     </a>
@@ -142,6 +144,8 @@ const sparkline = computed(() => {
 </template>
 <style scoped>
 .page-head + section > .list-head:first-child { margin-top: 0; }
+.page-head .picks { margin-left:6px; color:var(--note); white-space:nowrap; }
+.picks:is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:4px; }
 .stats { display:grid; grid-template-columns: 1.15fr 1.16fr .96fr; gap:16px; }
 .tile { display:flex; flex-direction:column; padding:20px; min-height:186px; gap:10px; --glow-strength:24%; }
 .stats .tile:first-child { --glow:#6edabe; }
@@ -178,6 +182,8 @@ polyline { fill:none; stroke:var(--mint); stroke-width:1.6; }
 .controls { display:flex; gap:12px; }
 .search-count { max-width:255px; }
 .search-count:not(:focus-within) .input-count { visibility:hidden; }
+.controls:lang(en) { flex-wrap: wrap; }
+.controls:lang(en) .search-count { flex: 1 1 200px; min-width: 0; }
 .repo {
   display:grid;
   grid-template-columns:20px minmax(0,1fr) 14% 10% 100px 28px;
@@ -190,6 +196,9 @@ polyline { fill:none; stroke:var(--mint); stroke-width:1.6; }
   --glass-depth:0 7px 18px -12px;
 }
 .repo + .repo { margin-top:12px; }
+@media (min-width: 701px) {
+  .repo:not(.tool):lang(en) { grid-template-columns:20px minmax(0,1fr) max(110px, 14%) 10% 100px 28px; }
+}
 .tool { grid-template-columns:20px minmax(0,1fr) 26% 28px; }
 .repo strong { font-size:17px; font-weight:550; }
 .repo p, small, time { font-size:14px; color:var(--quiet); }
@@ -212,6 +221,7 @@ polyline { fill:none; stroke:var(--mint); stroke-width:1.6; }
   .tile strong { font-size:25px; }
   .heat,.tile svg { gap:1px; height:38px; }
   .controls { width:100%; gap:8px; }
+  .controls:lang(en) select { flex-grow: 1; }
   .search-count { flex:1; min-width:0; max-width:none; --count-space:8px; }
   .controls :is(input,select) { min-height:44px; }
   .input-count { display:none; }

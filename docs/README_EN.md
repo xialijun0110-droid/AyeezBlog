@@ -16,7 +16,7 @@ Progress demo: https://dev-blog.ayeez.cn
   <a href="https://github.com/ayeez757/AyeezBlog/blob/master/LICENSE">
     <img alt="License" src="https://img.shields.io/github/license/ayeez757/AyeezBlog">
   </a>
-  <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-4.0.9-6DB33F?logo=spring">
+  <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-4.2.1-6DB33F?logo=spring">
   <img alt="Java" src="https://img.shields.io/badge/Java-21-007396?logo=java">
 </p>
 
@@ -46,10 +46,10 @@ Core page features:
 
 | Layer | Technology | Description |
 | --- | --- | --- |
-| **Frontend** | Vue 3 + Vite + Vue Router + Axios | Public-facing site |
-| **Admin Panel** | Vue 3 + Element Plus + ECharts | Admin management UI |
-| **Backend** | Java 21 + Spring Boot 4.0.9 + JWT + BCrypt + MyBatis + Spring AI (optional DeepSeek) | Business logic and APIs |
-| **Database** | MySQL | Persistent storage |
+| **Frontend** | Vue 3 + JavaScript / TypeScript + Vite + Vue Router + Axios | Public-facing site |
+| **Admin Panel** | Vue 3 + JavaScript / TypeScript + Element Plus + ECharts | Admin management UI |
+| **Backend** | Java 21 + Spring Boot 4.2.1 + JWT + BCrypt + MyBatis + Spring AI 2.1.1 (optional DeepSeek) | Business logic and APIs |
+| **Database** | MySQL + optional standalone Flyway | Persistent storage |
 | **Deployment** | Docker + Docker Compose + Nginx | Containerized deployment and reverse proxy |
 | **CI/CD** | GitHub Actions | Automated testing and builds |
 | **Server (current deployment)** | Ubuntu 22.04 | Runtime environment |
@@ -106,7 +106,7 @@ Core page features:
 - **Node.js** 22.12+
 - **JDK** 21+
 - **Maven** 3.6+
-- **MySQL** 8.0+
+- **MySQL** 8.0.16+
 - **Git**
 
 ### Local Development
@@ -119,7 +119,9 @@ cd AyeezBlog
 
 #### 2. Initialize database
 - Create database: `ayeezblog` (recommended charset: `utf8mb4`)
-- Run the database schema script at `db/schema.sql`.
+- Import `db/schema.sql` once into an empty database. It already includes the legacy migrations.
+- Compose and the Railway MySQL image default to 9.6.0. For new installations set `AYEEZ_MYSQL_VERSION=9.7.4` as a Compose environment variable or a Railway image build argument. Back up existing volumes and rehearse upgrades on a copy.
+- For standalone Flyway, set `FLYWAY_HOST`, `FLYWAY_USER`, `FLYWAY_PASSWORD` and optionally `FLYWAY_NETWORK` and `FLYWAY_PORT`. Check the target with `bash db/flyway/run.sh info`. On an empty database, use `migrate` instead of importing the snapshot. Before running `baseline` on an existing database, back it up and reconcile its schema with V1. Keep the snapshot unchanged and add future migrations under `db/flyway/` starting with `V2__description.sql`. App startup never triggers migrations.
 - Create the administrator with your own BCrypt password hash. See the [database initialization steps](../README.md#2-初始化数据库).
 
 #### 3. Start backend (`blog-server`)

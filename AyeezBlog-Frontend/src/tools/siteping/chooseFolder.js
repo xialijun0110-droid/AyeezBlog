@@ -1,3 +1,4 @@
+import { locale, t } from '../../i18n/index.js'
 import { LocalError, requestLocal } from './localConnection.js'
 
 // 使用连接器独立来源的选择页。外层工作台只接收完成通知，绑定/发送由服务端消费一次性选择。
@@ -9,12 +10,13 @@ export async function chooseFolder(pair, mode, page, signal) {
   const origin = 'http://127.0.0.1:' + pair.port
   const dialog = document.createElement('dialog')
   const frame = document.createElement('iframe')
-  dialog.setAttribute('aria-label', '选择本地项目目录')
+  dialog.setAttribute('aria-label', t('选择本地项目目录'))
   dialog.className = 'sp-folder-dialog'
-  frame.title = '选择项目目录'
+  frame.title = t('选择项目目录')
   frame.referrerPolicy = 'origin'
   frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms')
-  frame.src = origin + result.picker
+  // 片段仅供选择页读取，不改变连接器核验的一次性地址。
+  frame.src = origin + result.picker + (locale.value === 'en' ? '#en' : '')
   dialog.append(frame)
   document.body.append(dialog)
   try {

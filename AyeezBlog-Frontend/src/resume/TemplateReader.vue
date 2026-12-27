@@ -24,7 +24,7 @@ function adjust(step){
 </script>
 
 <template>
-  <section ref="reader" class="reader" :aria-label="source?'Markdown 源码':'简历预览'">
+  <section ref="reader" class="reader" :aria-label="source?$t('Markdown 源码'):$t('简历预览')">
     <pre v-if="source">{{doc.body}}</pre>
     <template v-else>
       <div class="reader-scroll" :tabindex="scale>fit ? 0 : undefined">
@@ -34,11 +34,11 @@ function adjust(step){
         </div>
       </div>
       <Teleport defer to="#template-zoom">
-        <div class="reader-tools" role="group" aria-label="预览缩放">
-          <button class="cv-icon" aria-label="缩小" :disabled="scale<=minZoom" @click="adjust(-10)">−</button>
-          <button class="reader-percent" title="恢复到 100%" :aria-label="'恢复到 100%，当前缩放 '+scale+'%'" @click="zoom=100">{{scale}}%</button>
-          <button class="cv-icon" aria-label="放大" :disabled="scale>=maxZoom" @click="adjust(10)">+</button>
-          <button class="reader-fit" :aria-pressed="!zoom" @click="zoom=0">适应宽度</button>
+        <div class="reader-tools" role="group" :aria-label="$t('预览缩放')">
+          <button class="cv-icon" :aria-label="$t('缩小')" :disabled="scale<=minZoom" @click="adjust(-10)">−</button>
+          <button class="reader-percent" :title="$t('恢复到 100%')" :aria-label="$t('恢复到 100%，当前缩放 ')+scale+'%'" @click="zoom=100">{{scale}}%</button>
+          <button class="cv-icon" :aria-label="$t('放大')" :disabled="scale>=maxZoom" @click="adjust(10)">+</button>
+          <button class="reader-fit" :aria-pressed="!zoom" @click="zoom=0">{{$t('适应宽度')}}</button>
         </div>
       </Teleport>
     </template>

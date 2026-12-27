@@ -33,17 +33,17 @@ async function printResume(){
 </script>
 <template>
   <div class="cv-public">
-    <p v-if="busy" role="status">正在打开简历…</p>
-    <p v-if="error" class="cv-error" role="alert">{{error}}</p>
+    <p v-if="busy" role="status">{{$t('正在打开简历…')}}</p>
+    <p v-if="error" class="cv-error" role="alert">{{$t(error)}}</p>
     <form v-if="entry?.locked" @submit.prevent="read" class="cv-actions">
-      <input class="cv-control" placeholder="请输入访问码" aria-label="访问码" v-model.trim="code" :readonly="busy" required maxlength="20"/>
-      <button class="cv-btn hot" :disabled="busy">查看简历</button>
+      <input class="cv-control" :placeholder="$t('请输入访问码')" :aria-label="$t('访问码')" v-model.trim="code" :readonly="busy" required maxlength="20"/>
+      <button class="cv-btn hot" :disabled="busy">{{$t('查看简历')}}</button>
     </form>
     <template v-if="entry?.document">
       <div class="cv-between">
         <h2>{{entry.document.title}}</h2>
         <button v-if="entry.download" class="cv-btn hot" :disabled="printing" :aria-busy="printing" @click="printResume">
-          <span v-if="printing" class="motion-busy" aria-hidden="true"></span>{{printing?'准备打印…':'导出 PDF ↓'}}
+          <span v-if="printing" class="motion-busy" aria-hidden="true"></span>{{printing?$t('准备打印…'):$t('导出 PDF ↓')}}
         </button>
       </div>
       <Paper :doc="entry.document" ref="paper"/>

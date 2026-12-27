@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n/index.js'
 import { ref, shallowRef, watch, nextTick, onUnmounted } from 'vue'
 import { member, center, useAction, applyMemberChange } from './member'
 import { getDiscSource } from '../views/accountGalaxy'
@@ -86,7 +87,7 @@ function draw() {
 }
 watch([zoom, x, y], draw)
 function save(action) {
-  if (action === 'delete' && !confirm('确定移除当前' + label + '？')) return
+  if (action === 'delete' && !confirm(t('确定移除当前' + label + '？'))) return
   run(async () => {
     const url = 'media/' + props.kind
     let data
@@ -110,7 +111,7 @@ function save(action) {
 </script>
 <template>
   <fieldset class="photo" :class="[kind, { cropping: source }]" :disabled="busy">
-    <legend>{{ label }}</legend>
+    <legend>{{ $t(label) }}</legend>
     <template v-if="source">
       <canvas
         ref="canvas"
@@ -118,12 +119,12 @@ function save(action) {
         :height="avatar ? 384 : 400"
         :class="{ round: avatar }"
       ></canvas>
-      <label>缩放<input type="range" min="1" max="4" step=".02" v-model.number="zoom" /></label>
-      <label>水平位置<input type="range" v-model.number="x" /></label>
-      <label>垂直位置<input type="range" v-model.number="y" /></label>
+      <label>{{ $t('缩放') }}<input type="range" min="1" max="4" step=".02" v-model.number="zoom" /></label>
+      <label>{{ $t('水平位置') }}<input type="range" v-model.number="x" /></label>
+      <label>{{ $t('垂直位置') }}<input type="range" v-model.number="y" /></label>
       <div class="actions">
-        <button type="button" class="primary" @click="save('upload')">保存{{ label }}</button
-        ><button type="button" @click="clear">取消</button>
+        <button type="button" class="primary" @click="save('upload')">{{ $t('保存' + label) }}</button
+        ><button type="button" @click="clear">{{ $t('取消') }}</button>
       </div>
     </template>
     <template v-else>
@@ -131,23 +132,21 @@ function save(action) {
         <Avatar :user="member" :size="82" />
         <div class="profile-name">
           <strong>{{ member.nickname || member.username }}</strong>
-          <small>加入于 {{ String(member.joined || '—').slice(0, 10) }}</small>
+          <small>{{ $t('加入于') }} {{ String(member.joined || '—').slice(0, 10) }}</small>
         </div>
       </template>
-      <img v-else-if="member.cover" :src="member.cover" alt="个人封面" />
+      <img v-else-if="member.cover" :src="member.cover" :alt="$t('个人封面')" />
       <canvas v-else v-cover class="cover-placeholder" width="1200" height="400" aria-hidden="true" />
       <div class="actions">
         <input ref="picker" type="file" hidden accept="image/png,image/jpeg,image/webp" @change="select" />
         <button type="button" class="upload" @click="$refs.picker.click()">
-          {{ member[kind] ? '更换' : '上传' }}{{ label }}
+          {{ $t((member[kind] ? '更换' : '上传') + label) }}
         </button>
-        <button type="button" v-if="avatar && member.hasGithub" @click="save('github')">使用 GitHub</button>
-        <button type="button" v-if="member[kind]" @click="save('delete')">移除</button>
+        <button type="button" v-if="avatar && member.hasGithub" @click="save('github')">{{ $t('使用 GitHub') }}</button>
+        <button type="button" v-if="member[kind]" @click="save('delete')">{{ $t('移除') }}</button>
       </div>
     </template>
-    <small role="alert" v-if="error">{{ error }}</small><small v-if="status" role="status">{{
-      status
-    }}</small>
+    <small role="alert" v-if="error">{{ $t(error) }}</small><small v-if="status" role="status">{{ $t(status) }}</small>
   </fieldset>
 </template>
 <style scoped>

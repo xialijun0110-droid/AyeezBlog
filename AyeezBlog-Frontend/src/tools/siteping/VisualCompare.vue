@@ -101,57 +101,57 @@ function pick(side, input) {
 </script>
 
 <template>
-  <section id="sp-visual-compare" ref="panel" aria-label="页面效果对比" @dragover.stop.prevent @drop.stop.prevent>
+  <section id="sp-visual-compare" ref="panel" :aria-label="$t('页面效果对比')" @dragover.stop.prevent @drop.stop.prevent>
     <div class="compare-head">
-      <strong>页面效果对比</strong>
-      <div v-if="ready" class="group" role="group" aria-label="对比方式"
+      <strong>{{ $t('页面效果对比') }}</strong>
+      <div v-if="ready" class="group" role="group" :aria-label="$t('对比方式')"
         :style="{ '--n': 3, '--shift': Object.keys(modes).indexOf(mode) * 100 + '%' }">
         <button v-for="(label, key) in modes" :key="key" type="button" :aria-pressed="key === mode"
-          @click="select(key)">{{ label }}</button>
+          @click="select(key)">{{ $t(label) }}</button>
       </div>
     </div>
-    <p v-if="processing && preview" class="muted" role="status">正在截取写入前后的本地预览…</p>
+    <p v-if="processing && preview" class="muted" role="status">{{ $t('正在截取写入前后的本地预览…') }}</p>
     <p v-else-if="replaced" class="muted">
-      已手动换图。<button type="button" class="quiet" :disabled="disabled" @click="clear()">恢复自动对比</button>
+      {{ $t('已手动换图。') }}<button type="button" class="quiet" :disabled="disabled" @click="clear()">{{ $t('恢复自动对比') }}</button>
     </p>
     <p v-else-if="pair" class="muted" role="status">
-      已自动刷新并截图。<template v-if="pair.unchanged">两张截图相同，请核对预览地址和构建状态。</template>
-      <template v-else>点击图片可放大查看。</template>
+      {{ $t('已自动刷新并截图。') }}<template v-if="pair.unchanged">{{ $t('两张截图相同，请核对预览地址和构建状态。') }}</template>
+      <template v-else>{{ $t('点击图片可放大查看。') }}</template>
     </p>
     <p v-else-if="applied && comparison?.warning && !ready" class="warning" role="alert">
-      代码已写入，无需重复写入。{{ comparison.warning }}
+      {{ $t('代码已写入，无需重复写入。') }}{{ $t(comparison.warning) }}
     </p>
     <p v-else-if="!applied && preview" class="muted">
-      确认后将自动截取修改前后的{{ preview.mobile ? '手机' : '电脑' }}画面（{{ preview.width }} × {{ preview.height }}）。
-      独立本地预览不会使用浏览器的登录状态。
+      {{ $t(`确认后将自动截取修改前后的${preview.mobile ? '手机' : '电脑'}画面（${preview.width} × ${preview.height}）。 独立本地预览不会使用浏览器的登录状态。`,
+        `After approval, before and after screenshots will be captured automatically on ${preview.mobile ? 'mobile' : 'desktop'} (${preview.width} × ${preview.height}). The local preview uses a separate session without your login.`) }}
     </p>
-    <p v-else-if="!ready" class="muted">{{ applied ? '请刷新目标页面，保持相同窗口尺寸和滚动位置，再添加修改后截图。' :
-      '可先留一张修改前截图。截取标签页只取一帧，对比图仅在本页查看。' }}</p>
+    <p v-else-if="!ready" class="muted">{{ applied ? $t('请刷新目标页面，保持相同窗口尺寸和滚动位置，再添加修改后截图。') :
+      $t('可先留一张修改前截图。截取标签页只取一帧，对比图仅在本页查看。') }}</p>
     <div class="sources">
       <div v-for="(label, side) in visibleNames" :key="side" class="source-row"
         @drop.stop.prevent="$event.dataTransfer.files[0] && load(side, $event.dataTransfer.files[0])">
-        <b>{{ label }}</b>
-        <span v-if="busy === side" class="muted" role="status">正在读取…</span>
+        <b>{{ $t(label) }}</b>
+        <span v-if="busy === side" class="muted" role="status">{{ $t('正在读取…') }}</span>
         <label class="plain pick">
-          <PingIcon name="image" />{{ images[side] ? '换图' : '选图' }}
+          <PingIcon name="image" />{{ images[side] ? $t('换图') : $t('选图') }}
           <input :id="'sp-visual-' + side" type="file" accept="image/png,image/jpeg,image/webp" :disabled="disabled"
-            :aria-label="'选择' + label + '截图'" @change="pick(side, $event.target)">
+            :aria-label="$t(`选择${label}截图`, `Select screenshot · ${$t(label)}`)" @change="pick(side, $event.target)">
         </label>
         <button v-if="canCapture" type="button" class="quiet" :disabled="disabled"
-          :aria-label="'截取' + label + '标签页'" @click="load(side)"><PingIcon name="pc" />截取标签页</button>
+          :aria-label="$t(`截取${label}标签页`, `Capture tab · ${$t(label)}`)" @click="load(side)"><PingIcon name="pc" />{{ $t('截取标签页') }}</button>
       </div>
     </div>
-    <p v-if="error" class="warning" role="alert">{{ error }}</p>
+    <p v-if="error" class="warning" role="alert">{{ $t(error) }}</p>
     <div v-if="images.before || images.after" class="frames" data-lenis-prevent
       :class="{ paired: sides.length === 2, zoom }">
       <figure v-for="side in sides" :key="side">
-        <figcaption>{{ names[side] }}</figcaption>
-        <button v-if="images[side]" type="button" :aria-label="(zoom ? '适应宽度' : '查看原图') + '，' + names[side]"
+        <figcaption>{{ $t(names[side]) }}</figcaption>
+        <button v-if="images[side]" type="button" :aria-label="(zoom ? $t('适应宽度') : $t('查看原图')) + $t('，', ', ') + $t(names[side])"
           @click="toggleZoom(side)">
-          <img :src="images[side]" :alt="names[side] + '截图'" draggable="false"
+          <img :src="images[side]" :alt="$t(`${names[side]}截图`, `${$t(names[side])} screenshot`)" draggable="false"
             :style="pair && preview && !shots[side] ? { aspectRatio: 'auto ' + preview.width + ' / ' + preview.height } : null">
         </button>
-        <span v-else class="placeholder muted">待添加截图</span>
+        <span v-else class="placeholder muted">{{ $t('待添加截图') }}</span>
       </figure>
     </div>
   </section>
@@ -161,6 +161,10 @@ function pick(side, input) {
 #sp-visual-compare { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); scroll-margin-top: 100px; }
 .compare-head, .sources, .source-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .compare-head { justify-content: space-between; font-size: 14px; }
+.compare-head .group { max-width: 100%; }
+@container sp (max-width: 360px) {
+  #sp-visual-compare .compare-head .group button { padding-inline: 3px; white-space: normal; text-align: center; }
+}
 .sources { gap: 4px 18px; }
 .source-row { flex: 1 1 250px; }
 .source-row b { font-weight: 500; margin-right: auto; }

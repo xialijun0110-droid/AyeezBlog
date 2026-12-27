@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { createNavLens } from '../utils/navLens'
 
-const props = defineProps({ disabled: Boolean })
+const props = defineProps({ disabled: Boolean, pendingLink: HTMLAnchorElement })
 const route = useRoute()
 const nav = ref(null)
 const glass = ref(null)
@@ -22,9 +22,10 @@ function queueAlignment() {
 function alignMarker(instant = false) {
   const el = nav.value
   if (!el || !lens) return
-  const preview = hover.matches && previewLink?.parentElement === el && previewLink.offsetWidth
+  const visibleLink = link => link?.parentElement === el && link.offsetWidth ? link : null
   const link = el.querySelector(':scope > a:focus-visible') ||
-    (preview && previewLink) ||
+    (hover.matches && visibleLink(previewLink)) ||
+    visibleLink(props.pendingLink) ||
     el.querySelector(':scope > a:is(.router-link-exact-active, .active, .chosen)')
   if (props.disabled || !link?.offsetWidth) return lens.hide()
   const gap = parseFloat(getComputedStyle(el).columnGap)
@@ -106,7 +107,6 @@ nav {
 .nav-glass::before {
   inset: 0;
   background: linear-gradient(115deg, transparent 25%, #fff3 49%, transparent 70%);
-  transform: translateX(var(--glint));
 }
 .nav-glass::after {
   inset: auto 34% 3px;
@@ -116,11 +116,16 @@ nav {
 }
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-motion="off"], [data-motion="reduced"]) .nav-glass {
-    transition: scale .24s var(--motion-pop);
+    /* 按下只影响 scale，避免点击时把尚未完成的滑动也缩短到 90ms。 */
+    transition: translate var(--slide-time) cubic-bezier(.27, .4, .24, 1) -8ms,
+      transform var(--slide-time) var(--motion-out) -8ms,
+      scale var(--press-time, .24s) var(--motion-pop);
+    /* 断点变化时也要取消同一帧焦点更新刚触发的位移。 */
+    &[data-instant] { transition-property: scale; }
   }
   html:not([data-motion="off"], [data-motion="reduced"]) nav:has(> a:active) .nav-glass {
     scale: .96 .94;
-    transition-duration: .09s;
+    --press-time: .09s;
   }
 }
 </style>

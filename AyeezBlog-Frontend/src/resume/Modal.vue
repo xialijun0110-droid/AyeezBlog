@@ -12,7 +12,7 @@ onBeforeUnmount(()=>dialog.value?.close())
 
 <template>
   <dialog class="cv-modal" :class="{'cv-wide':wide}" :aria-labelledby="heading" ref="dialog" data-lenis-prevent @cancel.prevent="$emit('close')">
-    <div class="cv-between modal-head"><h2 :id="heading">{{title}}</h2><button type="button" class="cv-icon" aria-label="关闭" @click="$emit('close')"><Icon name="close"/></button></div>
+    <div class="cv-between modal-head"><h2 :id="heading">{{title}}</h2><button type="button" class="cv-icon" :aria-label="$t('关闭')" @click="$emit('close')"><Icon name="close"/></button></div>
     <slot/>
   </dialog>
 </template>

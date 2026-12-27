@@ -1,7 +1,7 @@
 import { notes } from './notes.js'
 
 // 时钟以毫秒为单位。正常、故障和修复沿用同一串请求，只改变故障参数或处理策略。
-export const labs = [
+const definitions = [
   {
     id: 'vue',
     name: 'Vue 搜索结果错乱',
@@ -22,7 +22,8 @@ export const labs = [
     icons: ['search', 'cloud', 'arrows-exchange', 'list'],
     aliases: '异步 乱序 浏览器 防抖 竞态',
     chart: '搜索请求时序',
-    metric: 3
+    metric: 3,
+    strategy: { language: 'JavaScript', simulate: browser, duration: (p) => p + 60 }
   },
   {
     id: 'java',
@@ -44,7 +45,8 @@ export const labs = [
     icons: ['api', 'plug-connected', 'database', 'cloud'],
     aliases: '慢查询 数据库 超时 HikariCP',
     chart: '池内连接与排队请求',
-    metric: 2
+    metric: 2,
+    strategy: { language: 'Java', simulate: poolLab, duration: (p) => 1400 + 20 + p }
   },
   {
     id: 'redis',
@@ -66,15 +68,27 @@ export const labs = [
     icons: ['world', 'stack-2', 'arrows-exchange', 'database'],
     aliases: '数据库 回源 热键',
     chart: '数据库并发与排队请求',
-    metric: 1
+    metric: 1,
+    strategy: { language: '伪代码', simulate: cacheLab, duration: (p) => Math.ceil(p / 500) * 100 + 100 }
   }
-].map((v, i) => ({ ...v, number: '0' + (i + 1), language: ['JavaScript', 'Java', '伪代码'][i], ...notes[v.id] }))
+]
+
+// 场景按 ID 选择策略。展示数据不携带函数，恢复进度时只计算时长，不重建请求明细。
+const scenarios = Object.fromEntries(definitions.map(({ id, strategy }) => [id, strategy]))
+export const labs = definitions.map(({ strategy, ...lab }, i) => ({
+  ...lab,
+  number: '0' + (i + 1),
+  language: strategy.language,
+  ...notes[lab.id]
+}))
 
 const m = (label, value, unit = '', bad = false) => ({ label, value, unit, bad })
 const count = (rows, fn) => rows.reduce((n, r) => n + Number(fn(r)), 0)
 const peak = (rows, fn) => rows.reduce((n, r) => Math.max(n, fn(r)), 0)
 const event = (at, text, level = 'INFO') => ({ at, text, level })
 const fmt = (v) => v.toLocaleString('en-US')
+// 只在界面读取回放帧时翻译动态文案，计算、进度恢复和离线测试沿用原始数据。
+const original = text => text
 
 function browser(p, phase, total) {
   const first = phase === 'base' ? 60 : p,
@@ -87,7 +101,7 @@ function browser(p, phase, total) {
   if (phase === 'base') logs.push(event(first, '#1 返回 200 · 列表更新为「v」'))
   else if (fixed) logs.push(event(first, '#1 返回 200 · 请求序号已过期，忽略结果', 'OK'))
   else logs.push(event(first, '#1 返回 200 · 列表又被更新为「v」', 'WARN'))
-  const frame = (t) => {
+  const frame = (t, translate = original) => {
     const wrong = phase === 'fault' && t >= first
     const current = t < 80 ? 'v' : 'vue'
     const shown = wrong ? 'v' : t >= 200 ? 'vue' : t >= first ? 'v' : '—'
@@ -100,12 +114,12 @@ function browser(p, phase, total) {
         m('已返回', received, ' / 2'),
         m('过期写入', +wrong, '次', wrong)
       ],
-      stats: [current, sent + ' 次', received + ' 次', shown],
+      stats: [current, translate(sent + ' 次', String(sent)), translate(received + ' 次', String(received)), shown],
       detail: [
         t < 80 ? '用户输入了 v' : '用户已把关键词改为 vue',
-        sent + ' 个在途或已完成的搜索请求',
-        received + ' 个响应已经返回，接口均成功',
-        shown === '—' ? '等待响应' : '当前列表对应「' + shown + '」'
+        translate(sent + ' 个在途或已完成的搜索请求', `Search requests sent so far · ${sent}`),
+        translate(received + ' 个响应已经返回，接口均成功', `Successful responses received · ${received}`),
+        shown === '—' ? '等待响应' : translate('当前列表对应「' + shown + '」', `Showing results for “${shown}”`)
       ]
     }
   }
@@ -153,7 +167,7 @@ function poolLab(p, phase, total) {
       missed ? 'WARN' : 'OK'
     )
   )
-  function frame(t) {
+  function frame(t, translate = original) {
     const visible = lines.filter((r) => r.t <= t)
     const a = peak(visible, (r) => r.active),
       q = peak(visible, (r) => r.queued)
@@ -170,12 +184,12 @@ function poolLab(p, phase, total) {
         m('获取超时', err, '次', err > 0),
         m('连接持有', heldMs, 'ms', heldMs > 160)
       ],
-      stats: [sent + ' 次', '峰值 ' + a + '/8', '20 ms', Math.min(duration, Math.max(0, elapsed - 20)) + ' ms'],
+      stats: [translate(sent + ' 次', String(sent)), translate('峰值 ', 'Peak ') + a + '/8', '20 ms', Math.min(duration, Math.max(0, elapsed - 20)) + ' ms'],
       detail: [
-        '按 20 ms 间隔发出请求，已发出 ' + sent + ' 次',
-        '此刻有 ' + instant.active + ' 条连接在使用，另有 ' + instant.queued + ' 个请求排队',
+        translate(`按 20 ms 间隔发出请求，已发出 ${sent} 次`, `Requests sent at 20 ms intervals · ${sent}`),
+        translate(`此刻有 ${instant.active} 条连接在使用，另有 ${instant.queued} 个请求排队`, `Active connections · ${instant.active}. Queued requests · ${instant.queued}.`),
         '只读查询耗时始终为 20 ms',
-        '下游已完成 ' + done + ' 次调用，获取连接超时的请求未进入下游'
+        translate(`下游已完成 ${done} 次调用，获取连接超时的请求未进入下游`, `Completed calls · ${done}. Requests that timed out in the pool never reached this service.`)
       ]
     }
   }
@@ -231,7 +245,7 @@ function cacheLab(p, phase, total) {
       phase === 'fault' ? 'WARN' : 'OK'
     )
   )
-  function frame(t) {
+  function frame(t, translate = original) {
     const now = jobs.filter((r) => r.a <= t)
     const misses = count(now, (r) => !!r.miss),
       queries = count(now, (r) => r.s != null)
@@ -246,12 +260,17 @@ function cacheLab(p, phase, total) {
         m('排队峰值', q, '个', q > 0),
         m('最长耗时', longest, 'ms', longest > 100)
       ],
-      stats: [now.length + ' 次', misses + ' 次未命中', queries + ' 次', '峰值 ' + a + '/50'],
+      stats: [
+        translate(now.length + ' 次', String(now.length)),
+        translate(misses + ' 次未命中', `${misses} ${misses === 1 ? 'miss' : 'misses'}`),
+        translate(queries + ' 次', String(queries)),
+        translate('峰值 ', 'Peak ') + a + '/50'
+      ],
       detail: [
         '所有请求都在读取 item:42',
-        '已命中 ' + (now.length - misses) + ' 次，未命中 ' + misses + ' 次',
-        '已提交 ' + queries + ' 次查库任务，含排队中的任务',
-        '目前有 ' + visible.at(-1).active + ' 次查库在执行，峰值排队 ' + q + ' 次'
+        translate(`已命中 ${now.length - misses} 次，未命中 ${misses} 次`, `Hits · ${now.length - misses}. Misses · ${misses}.`),
+        translate(`已提交 ${queries} 次查库任务，含排队中的任务`, `Queries submitted, including queued requests · ${queries}`),
+        translate(`目前有 ${visible.at(-1).active} 次查库在执行，峰值排队 ${q} 次`, `Active queries · ${visible.at(-1).active}. Peak queue · ${q}.`)
       ]
     }
   }
@@ -276,12 +295,6 @@ function sample(rows, total) {
       queued: count(rows, (r) => r.a <= t && r.waitEnd > t)
     }))
 }
-// 同一组参数在各阶段共用时间轴。恢复进度时只需校验时长，无需重建请求明细。
-const scenarios = {
-  vue: { simulate: browser, duration: (p) => p + 60 },
-  java: { simulate: poolLab, duration: (p) => 1400 + 20 + p },
-  redis: { simulate: cacheLab, duration: (p) => Math.ceil(p / 500) * 100 + 100 }
-}
 
 export function simulate(id, p, phase) {
   const scenario = scenarios[id]
@@ -291,14 +304,20 @@ export function simulate(id, p, phase) {
   return run
 }
 
-export function formatMetric({ value, unit }) {
+export function metricUnit(unit, translate = original) {
+  return unit === '次' || unit === '个' ? translate(unit, '') : unit
+}
+
+export function formatMetric({ value, unit: rawUnit }, translate = original) {
+  const unit = metricUnit(rawUnit, translate)
   return String(value) + (unit ? ' ' + unit.trim() : '')
 }
 
-export function searchLabs(query) {
+export function searchLabs(query, translate = original) {
   const words = query.toLowerCase().trim().split(/\s+/)
   return labs.filter((lab) => {
-    const text = [lab.name, lab.tag, lab.topic, lab.summary, lab.level, lab.aliases, ...lab.names]
+    const fields = [lab.name, lab.tag, lab.topic, lab.summary, lab.level, lab.aliases, ...lab.names]
+    const text = fields.concat(fields.map(field => translate(field)))
       .join(' ')
       .toLowerCase()
     return words.every((word) => text.includes(word))

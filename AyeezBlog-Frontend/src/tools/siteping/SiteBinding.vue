@@ -64,27 +64,27 @@ async function manage(action) {
     <div v-if="site" class="flex">
       <span class="grow mono" :title="site">{{ site }}</span>
       <button class="quiet" :disabled="busy || disabled" @click="manage('show')" :aria-expanded="expanded">
-        {{ expanded ? '收起' : '项目绑定' }}<PingIcon :name="expanded ? 'up' : 'down'" />
+        {{ expanded ? $t('收起') : $t('项目绑定') }}<PingIcon :name="expanded ? 'up' : 'down'" />
       </button>
     </div>
     <div v-if="expanded" class="details">
       <div v-if="pending === 'choose'" class="flex">
-        <span class="smnote" role="status">请选择项目目录，也可以粘贴完整路径。</span>
-        <button class="quiet" @click="cancelChoice">取消选择</button>
+        <span class="smnote" role="status">{{ $t('请选择项目目录，也可以粘贴完整路径。') }}</span>
+        <button class="quiet" @click="cancelChoice">{{ $t('取消选择') }}</button>
       </div>
-      <p v-else-if="busy" role="status">正在连接本机…</p>
+      <p v-else-if="busy" role="status">{{ $t('正在连接本机…') }}</p>
       <template v-else>
-        <p v-if="project" class="mono" role="status">已绑定 {{ project.root }}</p>
-        <p v-else-if="!error">尚未绑定，首次发送时选择目录即可。</p>
+        <p v-if="project" class="mono" role="status">{{ $t('已绑定', 'Linked to') }} {{ project.root }}</p>
+        <p v-else-if="!error">{{ $t('尚未绑定，首次发送时选择目录即可。') }}</p>
         <div class="flex">
-          <button id="sp-bind" class="plain" :disabled="disabled" @click="manage('choose')">{{ project ? '更换目录' : '选择目录' }}</button>
-          <button v-if="project" id="sp-unbind" class="quiet" :disabled="disabled" @click="manage('forget')">解除绑定</button>
+          <button id="sp-bind" class="plain" :disabled="disabled" @click="manage('choose')">{{ project ? $t('更换目录') : $t('选择目录') }}</button>
+          <button v-if="project" id="sp-unbind" class="quiet" :disabled="disabled" @click="manage('forget')">{{ $t('解除绑定') }}</button>
         </div>
-        <p v-if="error" role="alert" class="warning">{{ error }}</p>
+        <p v-if="error" role="alert" class="warning">{{ $t(error) }}</p>
       </template>
     </div>
-    <p v-if="page === null" class="warning">请核对截图上方的网址，或清空后仅为本次选择目录。</p>
-    <p v-else class="smnote">{{ site ? '首次选择目录，之后按站点匹配。' : '未填网址，本次单独选目录。' }}点击发送将使用 Codex 额度，发送文案、标注图及定位到的源码。写入前由你确认。</p>
+    <p v-if="page === null" class="warning">{{ $t('请核对截图上方的网址，或清空后仅为本次选择目录。') }}</p>
+    <p v-else class="smnote">{{ site ? $t('首次选择目录，之后按站点匹配。') : $t('未填网址，本次单独选目录。') }}{{ $t('点击发送将使用 Codex 额度，发送文案、标注图及定位到的源码。写入前由你确认。') }}</p>
   </div>
 </template>
 

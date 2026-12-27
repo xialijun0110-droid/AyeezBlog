@@ -102,11 +102,12 @@ function waitForPageHeight(top) {
 }
 
 // 目录跳转与滚轮共用滚动实例，避免上次滚动的惯性把页面带离目标位置。
-export function scrollPageTo(top) {
+export function scrollPageTo(top, { immediate = false } = {}) {
   cancelRestore?.();
-  const scroller = getLenis();
-  if (scroller) scroller.scrollTo(top);
-  else window.scrollTo({ top, behavior: motionEnabled() ? 'smooth' : 'instant' });
+  const scroller = getLenis({ create: !immediate });
+  if (immediate) scroller?.resize();
+  if (scroller) scroller.scrollTo(top, { immediate });
+  else window.scrollTo({ top, behavior: immediate || !motionEnabled() ? 'instant' : 'smooth' });
 }
 
 // 搜索提交后列表高度可能刚改变。交给 Lenis 按元素的滚动边距定位，避免下一帧被旧惯性拉走。

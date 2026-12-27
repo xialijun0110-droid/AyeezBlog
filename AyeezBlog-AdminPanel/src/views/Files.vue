@@ -189,23 +189,20 @@ onBeforeUnmount(() => { sequence++ })
 <template>
   <section class="files" :aria-busy="loading">
     <header>
-      <div>
-        <small>STUDIO / MEDIA</small>
-        <h2>文件管理中心</h2>
-      </div>
+      <h1 class="page-title">文件管理中心</h1>
       <el-button :icon="Refresh" :loading="loading" @click="load()">刷新</el-button>
     </header>
     <el-alert v-if="error" type="error" :closable="false" :title="error" />
     <el-skeleton v-else-if="!result" :rows="6" />
     <template v-else>
       <div class="stats">
-        <div v-for="[label, value] in stats" :key="label">
+        <div v-for="[label, value] in stats" :key="label" class="page-card">
           <span>{{ label }}</span
           ><strong>{{ value }}</strong>
         </div>
       </div>
-      <div class="storage">
-        <div>
+      <div class="storage page-card">
+        <div class="storage-info">
           <b>{{ result.bucket || '未指定空间' }} · {{ result.configured ? '密钥已配置' : '待配置密钥' }}</b>
           <p>仅显示博客登记的文件。新图先存本地，备份失败可点「同步七牛」重试。</p>
           <p>
@@ -241,8 +238,8 @@ onBeforeUnmount(() => { sequence++ })
       </div>
       <input ref="picker" hidden type="file" accept="image/png,image/jpeg" @change="replace" />
       <el-empty v-if="!result.items.length" description="暂无匹配的图片" />
-      <div class="gallery" :inert="loading">
-        <article v-for="item in result.items" :key="item.id">
+      <div v-else class="gallery" :inert="loading">
+        <article v-for="item in result.items" :key="item.id" class="page-card">
           <el-image
             v-if="item.url"
             :key="item.sha"
@@ -305,10 +302,13 @@ onBeforeUnmount(() => { sequence++ })
 </template>
 <style scoped>
 .files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
   color: var(--ink);
+  font-size: 14px;
   min-height: 220px;
-  max-width: 1280px;
-  margin: auto;
 }
 header,
 .line,
@@ -319,73 +319,68 @@ header,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   flex-wrap: wrap;
-}
-small,
-.name {
-  font:
-    12px ui-monospace,
-    monospace;
-}
-h2 {
-  margin: 5px 0;
-  font-size: 24px;
 }
 .stats,
 .gallery {
   display: grid;
-  gap: 14px;
-  margin: 20px 0;
+  gap: 12px;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.stats div,
-article,
-.storage {
-  background: var(--paper);
-  border: 1px solid var(--rule);
-  border-radius: 15px;
-  overflow: hidden;
-}
-.stats div,
-.storage,
-.info {
-  padding: 16px;
 }
 .stats strong {
   display: block;
-  font-size: 21px;
-  margin-top: 6px;
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  margin-top: 4px;
 }
-span,
+.stats span,
 p,
-small,
 .private {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--quiet);
 }
 p {
-  margin: 6px 0 0;
+  margin-top: 4px;
 }
-.toolbar {
-  margin: 20px 0;
-  justify-content: flex-start;
+.storage-info {
+  flex: 1 1 400px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.storage .el-switch {
+  flex: none;
 }
 .toolbar .el-select {
   width: 128px;
 }
 .upload {
+  --el-component-size: 36px;
   margin-left: auto;
 }
+.upload :deep(.el-select__wrapper),
+.upload :deep(.el-button) {
+  min-height: var(--el-component-size);
+}
+.upload :deep(.el-button) {
+  font-size: 14px;
+  padding-inline: 14px;
+}
 .gallery {
-  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(264px, 100%), 1fr));
+}
+article {
+  padding: 0;
+  overflow: hidden;
 }
 .el-image,
 .private {
   width: 100%;
   height: 150px;
   display: flex;
-  background: var(--base);
+  background: var(--wash);
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -396,35 +391,76 @@ p {
 .private .el-icon {
   font-size: 22px;
 }
+.info {
+  padding: var(--card-padding);
+}
+.line span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--note);
+  font-size: 12px;
+}
+.line span::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--spot);
+}
+.line .synced {
+  color: var(--quiet);
+}
+.line .synced::before {
+  background: currentColor;
+}
 .name {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  margin-top: 10px;
+  margin-top: 6px;
 }
-.synced {
-  color: var(--ink);
-  border-bottom: 3px solid var(--spot, #ffda51);
+.info p {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .actions {
-  border-top: 1px dashed var(--rule);
+  border-top: 1px solid var(--thin);
   padding-top: 8px;
-  margin-top: 14px;
-  gap: 4px;
+  margin-top: 10px;
 }
 .actions .el-button {
   margin: 0;
-  padding: 5px;
+  padding: 4px;
+  font-size: 13px;
 }
-@media (max-width: 730px) {
+.page-pagination {
+  margin-top: 0;
+}
+@media (max-width: 768px) {
+  header .el-button {
+    min-height: 44px;
+  }
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .upload {
-    margin: 0;
+  .stats strong {
+    font-size: 18px;
   }
-  .storage {
-    align-items: flex-start;
+  .upload {
+    --el-component-size: 44px;
+    width: 100%;
+  }
+  .upload .el-select {
+    flex: 1;
+    min-width: 0;
+  }
+  .storage .el-switch {
+    min-height: 44px;
+  }
+  .actions .el-button {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 </style>

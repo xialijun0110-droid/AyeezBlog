@@ -1,3 +1,4 @@
+import { locale } from '../i18n/index.js'
 import { ref, computed, watch } from 'vue'
 import { api } from '../../../AyeezBlog-AuthUI/authRequest.js'
 import { loadSite } from '@/studio'
@@ -20,7 +21,7 @@ let inboxFilter = null
 export const settings = computed(() => member.value?.prefs || {})
 export const { theme, rememberTheme, syncTheme } = createAppearance(settings)
 export const stamp = (value) =>
-  value ? new Date(Number(value) * 1000).toLocaleString('zh-CN', { hour12: false }) : '—'
+  value ? new Date(Number(value) * 1000).toLocaleString(locale.value, { hour12: false }) : '—'
 export const allowed = (key) => member.value?.features[key] !== '0'
 export const article = (id) => '/posts/' + encodeURIComponent(id)
 

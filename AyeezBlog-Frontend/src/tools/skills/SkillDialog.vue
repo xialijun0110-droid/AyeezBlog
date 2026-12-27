@@ -14,7 +14,7 @@ onBeforeUnmount(() => dialog.value.close())
     <div class="dialog-inner">
       <div class="row">
         <h2>{{ title }}</h2>
-        <button class="square" aria-label="关闭" @click="$emit('close')"><ToolIcon n="x" /></button>
+        <button class="square" :aria-label="$t('关闭')" @click="$emit('close')"><ToolIcon n="x" /></button>
       </div>
       <slot />
     </div>

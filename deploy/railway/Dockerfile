@@ -6,12 +6,13 @@ RUN npm ci --prefix front --no-fund --no-audit && npm ci --prefix admin --no-fun
 COPY AyeezBlog-AuthUI/ AyeezBlog-AuthUI/
 COPY AyeezBlog-Frontend/ front/
 COPY AyeezBlog-AdminPanel/ admin/
-RUN npm run build --prefix front && npm run build --prefix admin
+RUN npm run typecheck --prefix front && npm test --prefix front && npm run build --prefix front \
+    && npm run typecheck --prefix admin && npm test --prefix admin && npm run build --prefix admin
 
 FROM maven:3.9.9-eclipse-temurin-21 AS build
 WORKDIR /src
 COPY AyeezBlog-Backend/ ./
-RUN mvn -B -ntp package
+RUN mvn -B -ntp verify
 
 FROM eclipse-temurin:21-jre-jammy
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends nginx-light \

@@ -17,15 +17,18 @@ function drawThumbs(){
   }
   frame=pending.size?requestAnimationFrame(drawThumbs):undefined
 }
+
 </script>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { exportPDF, height, paginate, paperPages, prepareSinglePage, setPaperColor, width } from './paper'
 import { readPages, screenResume } from './screening'
 import './paper.css'
 
 const props=defineProps({ doc:Object, samplePhoto:String, zoom:{type:Number,default:0}, thumb:Boolean, singlePageTrial:Boolean, enqueue:Function, eager:Boolean, progressive:Boolean })
+// 管理端复用纸张预览，未提供翻译时沿用原文。
+const translate=inject('authTranslate',text=>text)
 const emit=defineEmits(['pages','error','pending'])
 const host=ref(null)
 const error=ref('')
@@ -45,7 +48,14 @@ function layout(){
   const ratio=scale()
   for(const el of host.value.children) fit(el,ratio)
 }
+// 切换语言只更新头像说明，不重新排版，也不修改简历正文。
+function updatePhotoLabel(root){
+  const photo=root?.querySelector('.cv-person > img')
+  if(photo) photo.alt=translate('简历头像')
+}
+watch(()=>translate('简历头像'),()=>updatePhotoLabel(host.value))
 function frameFor(page,index,total,ratio){
+  if(index===0 && !props.thumb) updatePhotoLabel(page)
   const wrap=document.createElement('div')
   wrap.className='cv-frame'
   wrap.dataset.page=(index+1)+' / '+total
@@ -258,7 +268,7 @@ defineExpose({
 })
 </script>
 <template>
-  <p v-if="error && !thumb" role="alert">{{error}}</p>
+  <p v-if="error && !thumb" role="alert">{{translate(error)}}</p>
   <div ref="host" class="cv-pages" :class="{'cv-mini':thumb}" :inert="thumb"></div>
 </template>
 <style>

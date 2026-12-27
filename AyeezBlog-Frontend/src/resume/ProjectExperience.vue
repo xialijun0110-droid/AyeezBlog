@@ -54,51 +54,52 @@ function manual(){
 </script>
 
 <template>
-  <Modal title="添加项目经历" wide @close="!busy && $emit('close')">
+  <Modal :title="$t('添加项目经历')" wide @close="!busy && $emit('close')">
     <fieldset :disabled="busy || generating || loading">
       <div class="cv-mode">
-        <button :aria-pressed="source==='site'" @click="choose('site')">站内项目</button>
-        <button v-if="github" :aria-pressed="source==='github'" @click="choose('github')">GitHub 公开仓库</button>
-        <button :aria-pressed="source==='manual'" @click="choose('manual')">手动填写</button>
+        <button :aria-pressed="source==='site'" @click="choose('site')">{{$t('站内项目')}}</button>
+        <button v-if="github" :aria-pressed="source==='github'" @click="choose('github')">{{$t('GitHub 公开仓库')}}</button>
+        <button :aria-pressed="source==='manual'" @click="choose('manual')">{{$t('手动填写')}}</button>
       </div>
       <template v-if="source!=='manual'">
-        <p v-if="loading" role="status">正在读取公开仓库…</p>
-        <select v-else-if="projects.length" class="cv-control" aria-label="选择公开项目" v-model="selected" @change="fill">
-          <option value="" disabled>{{source==='site'?'选择站内公开项目':'选择 @'+site.github+' 的公开仓库'}}</option>
+        <p v-if="loading" role="status">{{$t('正在读取公开仓库…')}}</p>
+        <select v-else-if="projects.length" class="cv-control" :aria-label="$t('选择公开项目')" v-model="selected" @change="fill">
+          <option value="" disabled>{{source==='site'?$t('选择站内公开项目'):$t(`选择 @${site.github} 的公开仓库`,`Public repos by @${site.github}`)}}</option>
           <option v-for="(item,i) in projects" :key="i" :value="i">{{item.name}}</option>
         </select>
-        <button v-else-if="failure" @click="load">重新加载</button>
-        <p v-else>暂无公开项目，可以手动填写自己的经历。</p>
-        <p v-if="source==='github' && catalog?.stale">GitHub 暂时不可用，当前显示上次同步的公开仓库。</p>
+        <button v-else-if="failure" @click="load">{{$t('重新加载')}}</button>
+        <p v-else>{{$t('暂无公开项目，可以手动填写自己的经历。')}}</p>
+        <p v-if="source==='github' && catalog?.stale">{{$t('GitHub 暂时不可用，当前显示上次同步的公开仓库。')}}</p>
       </template>
       <template v-if="source==='manual' || selected!==''">
         <div class="cv-project-line">
-          <label>项目名称<input v-model="name" class="cv-control" maxlength="160"/></label>
-          <label>技术栈<input v-model="stack" class="cv-control" maxlength="600"/></label>
+          <label>{{$t('项目名称')}}<input v-model="name" class="cv-control" maxlength="160"/></label>
+          <label>{{$t('技术栈')}}<input v-model="stack" class="cv-control" maxlength="600"/></label>
         </div>
-        <label>项目介绍<textarea v-model="summary" class="cv-control" rows="2" maxlength="3000"/></label>
-        <label>我的贡献 · 必填<textarea v-model="work" class="cv-control" rows="3" maxlength="2000" placeholder="只填写自己实际参与的工作、解决的问题和可验证的成果"/></label>
-        <p v-if="site.publicAi">确认生成时，仅将上方项目资料和你的贡献发给模型。请勿填写机密信息。</p>
-        <p v-else>站点未开启 AI，可直接整理为 Markdown 后插入。</p>
+        <label>{{$t('项目介绍','Project overview')}}<textarea v-model="summary" class="cv-control" rows="2" maxlength="3000"/></label>
+        <label>{{$t('我的贡献 · 必填')}}<textarea v-model="work" class="cv-control" rows="3" maxlength="2000" :placeholder="$t('只填写自己实际参与的工作、解决的问题和可验证的成果')"/></label>
+        <p v-if="site.publicAi">{{$t('确认生成时，仅将上方项目资料和你的贡献发给模型。请勿填写机密信息。')}}</p>
+        <p v-else>{{$t('站点未开启 AI，可直接整理为 Markdown 后插入。')}}</p>
         <div class="cv-actions">
-          <button class="cv-btn" :disabled="!valid" @click="manual">直接整理</button>
+          <button class="cv-btn" :disabled="!valid" @click="manual">{{$t('直接整理')}}</button>
           <button v-if="site.publicAi" class="cv-btn" :class="{hot:!draft}" :disabled="!valid" @click="generate">
-            <Icon name="magic"/>{{generating?'生成中…':'确认发送并生成'}}
+            <Icon name="magic"/>{{generating?$t('生成中…'):$t('确认发送并生成')}}
           </button>
         </div>
       </template>
     </fieldset>
-    <p v-if="failure || error" class="cv-error" role="alert">{{failure || error}}</p>
+    <p v-if="failure || error" class="cv-error" role="alert">{{$t(failure || error)}}</p>
     <template v-if="draft">
-      <label>核对项目经历<textarea class="cv-control" v-model="draft" :disabled="busy || generating" rows="7"/></label>
+      <label>{{$t('核对项目经历')}}<textarea class="cv-control" v-model="draft" :disabled="busy || generating" rows="7"/></label>
       <div class="cv-actions">
-        <button class="cv-btn hot" :disabled="busy || generating || !draft.trim()" @click="$emit('insert',draft)">插入项目经历</button>
+        <button class="cv-btn hot" :disabled="busy || generating || !draft.trim()" @click="$emit('insert',draft)">{{$t('插入项目经历')}}</button>
       </div>
     </template>
   </Modal>
 </template>
 <style scoped>
 fieldset {border:0;padding:0;margin:0;min-width:0;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+select {min-width:0;max-width:100%;text-overflow:ellipsis}
 label {display:grid;min-width:0;gap:6px;font-size:14px}
 p {font-size:13px;color:var(--quiet);line-height:1.6}
 .cv-mode {width:fit-content;max-width:100%;flex-wrap:wrap}

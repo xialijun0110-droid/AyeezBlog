@@ -239,13 +239,9 @@ export default {
 </script>
 
 <style scoped>
-.logs-manage-page {
-  padding: 16px;
-}
-
 .current-info {
   margin: 12px 0;
-  padding: 10px 12px;
+  padding: 10px var(--panel-padding);
   background: var(--base);
   border: 1px solid var(--rule);
   border-radius: 8px;

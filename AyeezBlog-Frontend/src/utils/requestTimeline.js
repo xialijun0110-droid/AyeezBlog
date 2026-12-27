@@ -25,7 +25,7 @@ export function timelineBeforeList(tokens, index, escape) {
   if (!rows.length) return ''
   const max = Math.max(...rows.map(row => row.end))
   return '<figure class="request-timing" aria-hidden="true">' + rows.map(row =>
-    '<div><span>请求 ' + escape(row.label) + '</span><b><i style="left:' + row.start/max*100 +
+    '<div><span>' + escape(row.label) + '</span><b><i style="left:' + row.start/max*100 +
     '%;width:' + (row.end-row.start)/max*100 + '%"></i></b><span>' + row.end + ' ms</span></div>'
   ).join('') + '</figure>'
 }

@@ -50,12 +50,12 @@ const badges = computed(() => ({
 <template>
   <section class="panel">
     <div class="row">
-      <h2>阅读与创作</h2>
-      <select aria-label="年份" v-model="year">
+      <h2>{{ $t('阅读与创作') }}</h2>
+      <select :aria-label="$t('年份')" v-model="year">
         <option v-for="i in 10" :key="i" :value="current + 1 - i">{{ current + 1 - i }}</option>
       </select>
     </div>
-    <p v-if="error" role="alert">{{ error }} <button @click="load(year)">重试</button></p>
+    <p v-if="error" role="alert">{{ $t(error) }} <button @click="load(year)">{{ $t('重试') }}</button></p>
     <template v-else-if="report">
       <div class="numbers settings-group">
         <div
@@ -69,49 +69,49 @@ const badges = computed(() => ({
           :key="key"
         >
           <strong>{{ value }}</strong
-          ><small>{{ key }}</small>
+          ><small>{{ $t(key) }}</small>
         </div>
       </div>
       <div class="settings-group year-map">
-        <div class="calendar" tabindex="0" aria-label="每日活跃热力图，颜色越深活动越多">
+        <div class="calendar" tabindex="0" :aria-label="$t('每日活跃热力图，颜色越深活动越多')">
           <i
             v-for="(d, i) in days"
             :key="i"
             :data-level="d?.level"
-            :title="d ? d.date + ' · ' + d.n + ' 点' : ''"
+            :title="d ? d.date + ' · ' + d.n + $t(' 点', d.n === 1 ? ' point' : ' points') : ''"
           ></i>
         </div>
         <small
-          >按北京时间统计，每日阅读分钟向上取整，与新增笔记、评论和文章保存次数相加。仅统计启用后发生的活动。</small
+          >{{ $t('按北京时间统计，每日阅读分钟向上取整，与新增笔记、评论和文章保存次数相加。仅统计启用后发生的活动。') }}</small
         >
         <p v-if="settings.history !== '1'">
-          <router-link to="/account?tab=preferences">开启阅读记录，查看时间和主题 ↗</router-link>
+          <router-link to="/account?tab=preferences">{{ $t('开启阅读记录，查看时间和主题 ↗') }}</router-link>
         </p>
       </div>
-      <h2>阅读主题</h2>
+      <h2>{{ $t('阅读主题') }}</h2>
       <div class="settings-group">
-        <p v-if="!report.topics.length">这一年暂无阅读记录。</p>
+        <p v-if="!report.topics.length">{{ $t('这一年暂无阅读记录。') }}</p>
         <div v-for="t in report.topics" :key="t.topic" class="line">
-          {{ t.topic }} <strong>{{ t.total }} 篇</strong>
+          {{ t.topic }} <strong>{{ t.total }} {{ $t('篇', Number(t.total) === 1 ? 'post' : 'posts') }}</strong>
         </div>
         <details v-if="reading.length">
-          <summary>阅读时间轴</summary>
+          <summary>{{ $t('阅读时间轴') }}</summary>
           <div class="reading-days" data-lenis-prevent>
             <div v-for="day in reading" :key="day.dateKey" class="line">
               <time>{{ day.dateKey }}</time>
-              <span>{{ Math.ceil(day.amount / 60) }} 分钟</span>
+              <span>{{ Math.ceil(day.amount / 60) }} {{ $t('分钟', 'min') }}</span>
             </div>
           </div>
         </details>
       </div>
-      <h2>年度徽章</h2>
+      <h2>{{ $t('年度徽章') }}</h2>
       <div class="actions badges">
         <span v-for="(ok, name) in badges" :key="name" :class="{ earned: ok }"
-          >{{ ok ? '✓' : '○' }} {{ name }}</span
+          >{{ ok ? '✓' : '○' }} {{ $t(name) }}</span
         >
       </div>
     </template>
-    <div v-else class="member-loading" role="status">正在统计…</div>
+    <div v-else class="member-loading" role="status">{{ $t('正在统计…') }}</div>
   </section>
 </template>
 <style scoped>

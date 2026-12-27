@@ -65,31 +65,31 @@ watch(grid, (el, _, onCleanup) => {
 </script>
 
 <template>
-  <section class="anime" aria-label="追番列表">
-    <p v-if="loading" class="state motion-loading" role="status"><span class="motion-busy" aria-hidden="true"></span> 正在读取追番列表…</p>
-    <p v-else-if="failed" class="state" role="alert">追番列表暂时无法加载。<button type="button" @click="load">重新加载</button></p>
-    <p v-else-if="!animeList.length" class="state" role="status">还没有追番记录</p>
+  <section class="anime" :aria-label="$t('追番列表')">
+    <p v-if="loading" class="state motion-loading" role="status"><span class="motion-busy" aria-hidden="true"></span> {{ $t('正在读取追番列表…') }}</p>
+    <p v-else-if="failed" class="state" role="alert">{{ $t('追番列表暂时无法加载。') }}<button type="button" @click="load">{{ $t('重新加载') }}</button></p>
+    <p v-else-if="!animeList.length" class="state" role="status">{{ $t('还没有追番记录') }}</p>
     <template v-else>
       <div class="anime-title-row">
-        <span>共 {{ animeList.length }} 部</span>
+        <span>{{ $t('共') }} {{ animeList.length }} {{ $t('部') }}</span>
         <button v-if="animeList.length > visibleCount" type="button" class="anime-collapse-btn"
           :aria-expanded="expanded" aria-controls="anime-grid" @click="expanded = !expanded">
-          {{ expanded ? '折叠' : '展开全部' }}
+          {{ expanded ? $t('折叠') : $t('展开全部') }}
         </button>
       </div>
-      <ul id="anime-grid" ref="grid" class="anime-grid" aria-label="追番卡片列表">
+      <ul id="anime-grid" ref="grid" class="anime-grid" :aria-label="$t('追番卡片列表')">
         <li v-for="(item, i) in displayed" :key="item.id ?? item.imageUrl + i">
           <component :is="item.linkUrl ? 'a' : 'div'" class="anime-card project-glass glass-poster"
             data-no-trail v-on="item.linkUrl ? posterEvents : {}"
             :href="item.linkUrl || undefined" :target="item.linkUrl ? '_blank' : undefined"
-            :rel="item.linkUrl ? 'noopener noreferrer' : undefined" :title="item.title || `番剧 ${i + 1}`">
+            :rel="item.linkUrl ? 'noopener noreferrer' : undefined" :title="item.title || $t('番剧 ', 'Show ') + (i + 1)">
             <div v-if="!item.imageFailed" class="art">
-              <img class="anime-card-img" :src="item.imageUrl" :alt="item.title || `番剧 ${i + 1}`"
+              <img class="anime-card-img" :src="item.imageUrl" :alt="item.title || $t('番剧 ', 'Show ') + (i + 1)"
                 loading="lazy" decoding="async" @error="item.imageFailed = true">
             </div>
             <div v-else class="anime-fallback">
-              <span>{{ item.title || `番剧 ${i + 1}` }}</span>
-              <small>封面加载失败</small>
+              <span>{{ item.title || $t('番剧 ', 'Show ') + (i + 1) }}</span>
+              <small>{{ $t('封面加载失败') }}</small>
             </div>
           </component>
         </li>

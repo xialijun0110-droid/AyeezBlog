@@ -6,8 +6,9 @@ import { existsSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { FileError, projectRoot, listFiles, snapshot, buildChanges, applyChanges } from './siteping-files.mjs'
+import { FileError, projectRoot, listFiles, snapshot, applyChanges } from './siteping-files.mjs'
 import { bindSite, findSite, forgetSite } from './siteping-sites.mjs'
+import { AnalysisError, ReviewSession } from './siteping-session.mjs'
 import { createPicker } from './siteping-picker.mjs'
 import { compareOnWrite, parsePreview } from './siteping-preview.mjs'
 import { sourceIndex, containsSecret } from './siteping-locate.mjs'
@@ -15,27 +16,36 @@ import { sourceIndex, containsSecret } from './siteping-locate.mjs'
 const allowed = new Set(['http://localhost:45173', 'http://127.0.0.1:45173'])
 const key = randomBytes(16).toString('hex')
 const maxBody = 38 * 1024 * 1024
-const lifetime = 10 * 60 * 1000
 const limit = 180000
 const appCLI = '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex'
 const executable = process.platform === 'darwin' && existsSync(appCLI) ? appCLI : 'codex'
 const projects = new Map()
-const actions = new Set(['/projects', '/pick', '/choose', '/files', '/plan', '/apply', '/discard', '/analyze'])
 const launchedByVite = typeof process.send === 'function'
-if (launchedByVite) {
-  actions.add('/auto')
-  actions.add('/site')
-  actions.add('/close')
-}
-let pending, picker
-let busy = false
+let picker
 let pairedOrigin
 let port
 let active
-let expiry
 
-// 对浏览器只返回固定提示，不转发 CLI 日志、环境信息或命令行内容。
-class AnalysisError extends Error {}
+// 命令表同时用于 HTTP 路径白名单和会话分派，终端配对不提供开发页专属命令。
+const readyCommands = new Map([
+  ['/projects', projectList],
+  ['/pick', pickFolder],
+  ['/choose', chooseProject],
+  ['/files', projectFiles],
+  ['/plan', submitTask],
+  ['/analyze', submitTask],
+])
+const reviewCommands = new Map([
+  ['/apply', decide],
+  ['/discard', decide],
+])
+if (launchedByVite) {
+  readyCommands.set('/auto', submitTask)
+  readyCommands.set('/site', manageSite)
+  readyCommands.set('/close', closeSession)
+  reviewCommands.set('/close', closeSession)
+}
+const session = new ReviewSession(stop, () => server.close())
 
 function reply(res, status, body) {
   if (res.destroyed) return
@@ -264,142 +274,118 @@ async function locate(data, signal) {
   return { project, originals }
 }
 
-function parsePlan(result, project, originals, preview) {
-  let proposed
-  try {
-    proposed = JSON.parse(result)
-  } catch {
-    /* 统一拒绝无效模型结果 */
-  }
-  if (
-    typeof proposed?.summary !== 'string' ||
-    !proposed.summary.trim() ||
-    !Array.isArray(proposed.checks) ||
-    !proposed.checks.every((check) => typeof check === 'string') ||
-    !Array.isArray(proposed.edits)
-  )
-    throw new AnalysisError('Codex 没有返回有效方案，未写入文件。')
-  const { summary, checks, edits } = proposed
-  if (!edits.length) return { summary, checks, files: [] }
-  const changes = buildChanges(originals, edits)
-  const approval = randomBytes(24).toString('hex')
-  const expiresAt = Date.now() + lifetime
-  pending = { project, originals, changes, approval, expiresAt, preview }
-  return { approval, expiresAt, summary, checks, files: changes.map(({ path, edits }) => ({ path, edits })) }
+function closeSession(req, res) {
+  session.close()
+  return reply(res, 200, { closed: true })
 }
 
-async function dispatch(req, res, signal) {
-  if (req.url === '/close') {
-    pending = null
-    finishSession()
-    return reply(res, 200, { closed: true })
-  }
-  if (pending) {
-    if (!['/apply', '/discard'].includes(req.url)) return reply(res, 409, { error: '已有待确认方案。' })
-    const data = JSON.parse((await readBody(req, 512)).toString('utf8'))
-    if (data?.approval !== pending.approval || Object.keys(data).length !== 1 || Date.now() >= pending.expiresAt) {
-      return reply(res, 403, { error: '确认信息无效或已过期，请重新生成方案。' })
-    }
-    // 确认只消费一次编号，项目、文件和实际写入字节均来自此前的服务端快照。
-    const { project, originals, changes, preview } = pending
-    pending = null
-    finishSession()
-    if (req.url === '/discard') return reply(res, 200, { discarded: true })
-    await checkBinding(project)
+async function decide(req, res, signal) {
+  const data = JSON.parse((await readBody(req, 512)).toString('utf8'))
+  const plan = session.consume(data)
+  if (!plan) return reply(res, 403, { error: '确认信息无效或已过期，请重新生成方案。' })
+  const { project, originals, changes, preview } = plan
+  if (req.url === '/discard') return reply(res, 200, { discarded: true })
+  await checkBinding(project)
+  signal.throwIfAborted()
+  const comparison = await compareOnWrite(preview, signal, async () => {
+    // 截图期间用户可能换绑或关闭页面。写入前再次校验，文件版本由 applyChanges 逐项复核。
+    if (preview) await checkBinding(project)
     signal.throwIfAborted()
-    const comparison = await compareOnWrite(preview, signal, async () => {
-      // 截图期间用户可能换绑或关闭页面。写入前再次校验，文件版本由 applyChanges 逐项复核。
-      if (preview) await checkBinding(project)
-      signal.throwIfAborted()
-      await applyChanges(project.root, originals, changes)
-    })
-    console.log('已按确认的方案写入 ' + changes.length + ' 个文件，未提交或部署。')
-    return reply(res, 200, { applied: changes.map((file) => file.path), comparison })
+    await applyChanges(project.root, originals, changes)
+  })
+  console.log('已按确认的方案写入 ' + changes.length + ' 个文件，未提交或部署。')
+  return reply(res, 200, { applied: changes.map((file) => file.path), comparison })
+}
+
+async function pickFolder(req, res) {
+  const { mode, page } = JSON.parse((await readBody(req, 8192)).toString('utf8'))
+  if (mode !== 'manual' && (!launchedByVite || !['auto', 'bind'].includes(mode))) throw new AnalysisError('不支持的选择方式。')
+  const site = mode === 'manual' || (mode === 'auto' && page === '') ? undefined : parsePage(page).origin
+  picker = null
+  if (mode === 'auto' && site && await findSite(site)) return reply(res, 200, { matched: true })
+  picker = createPicker(mode, site, pairedOrigin)
+  return reply(res, 200, { picker: picker.route })
+}
+
+async function manageSite(req, res, signal) {
+  session.close()
+  const { page, action } = JSON.parse((await readBody(req, 8192)).toString('utf8'))
+  const site = parsePage(page).origin
+  if (action === 'forget') {
+    await forgetSite(site)
+    return reply(res, 200, { project: null })
   }
-  if (req.url === '/pick') {
-    const { mode, page } = JSON.parse((await readBody(req, 8192)).toString('utf8'))
-    if (mode !== 'manual' && (!launchedByVite || !['auto', 'bind'].includes(mode))) throw new AnalysisError('不支持的选择方式。')
-    const site = mode === 'manual' || (mode === 'auto' && page === '') ? undefined : parsePage(page).origin
-    picker = null
-    if (mode === 'auto' && site && await findSite(site)) return reply(res, 200, { matched: true })
-    picker = createPicker(mode, site, pairedOrigin)
-    return reply(res, 200, { picker: picker.route })
+  if (action === 'choose') {
+    const project = await bindSite(site, await selectedFolder('bind', site), signal)
+    if (!project) throw new AnalysisError('已取消，原绑定不变。')
+    return reply(res, 200, { project })
   }
-  if (req.url === '/site') {
-    finishSession()
-    const { page, action } = JSON.parse((await readBody(req, 8192)).toString('utf8'))
-    const site = parsePage(page).origin
-    if (action === 'forget') {
-      await forgetSite(site)
-      return reply(res, 200, { project: null })
-    }
-    if (action === 'choose') {
-      const project = await bindSite(site, await selectedFolder('bind', site), signal)
-      if (!project) throw new AnalysisError('已取消，原绑定不变。')
-      return reply(res, 200, { project })
-    }
-    return reply(res, 200, { project: await findSite(site) })
-  }
-  if (req.url === '/projects') {
-    return reply(res, 200, { projects: [...projects.values()], canChoose: true })
-  }
-  if (req.url === '/choose') return reply(res, 200, { project: await addProject(await selectedFolder('manual')) })
-  if (req.url === '/files') {
-    const data = JSON.parse((await readBody(req, 512)).toString('utf8'))
-    return reply(res, 200, await listFiles(getProject(data.project).root))
-  }
-  if (!['/plan', '/auto', '/analyze'].includes(req.url)) return reply(res, 409, { error: '没有可写入的方案。' })
+  return reply(res, 200, { project: await findSite(site) })
+}
+
+function projectList(req, res) {
+  return reply(res, 200, { projects: [...projects.values()], canChoose: true })
+}
+
+async function chooseProject(req, res) {
+  return reply(res, 200, { project: await addProject(await selectedFolder('manual')) })
+}
+
+async function projectFiles(req, res) {
+  const data = JSON.parse((await readBody(req, 512)).toString('utf8'))
+  return reply(res, 200, await listFiles(getProject(data.project).root))
+}
+
+async function submitTask(req, res, signal) {
   let data
   try {
     data = await readUpload(req)
   } catch {
-    if (launchedByVite) finishSession()
+    if (launchedByVite) session.close()
     return reply(res, 400, { error: '任务或标注图无效，请检查大小。' })
   }
   if (req.url === '/analyze') {
-    finishSession()
+    session.close()
     return reply(res, 200, { result: await analyze(data, signal) })
   }
   const automatic = req.url === '/auto'
   const manual = automatic ? null : getProject(data.project)
   const files = manual && (await snapshot(manual.root, data.paths))
-  clearTimeout(expiry)
+  session.beginPlan()
   try {
     const { project, originals } = automatic ? await locate(data, signal) : { project: manual, originals: files }
     signal.throwIfAborted()
     console.log('正在生成方案。未向 Codex 授予项目目录的写权限。')
     const result = await analyze(data, signal, originals)
     signal.throwIfAborted()
-    const plan = parsePlan(result, project, originals, data.preview)
+    const plan = session.review(result, project, originals, data.preview)
     if (automatic) {
       plan.project = project
       plan.sources = originals.map((file) => file.path)
     }
-    if (pending) {
-      expiry = setTimeout(stop, lifetime)
-      console.log('等待你在本机页面确认。10 分钟后方案失效。')
-    } else finishSession()
+    if (session.state === 'review') console.log('等待你在本机页面确认。10 分钟后方案失效。')
     reply(res, 200, plan)
   } catch (error) {
-    finishSession()
+    session.close()
     throw error
   }
 }
 
-let closed = false
-function finishSession() {
-  closed = true
-  clearTimeout(expiry)
-  server.close()
+function dispatch(req, res, signal) {
+  const reviewing = session.state === 'review'
+  const command = (reviewing ? reviewCommands : readyCommands).get(req.url)
+  if (!command) return reply(res, 409, { error: reviewing ? '已有待确认方案。' : '没有可写入的方案。' })
+  return command(req, res, signal)
 }
+
 const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 }, async (req, res) => {
-  if (!closed && !pending && !busy && picker && req.url === picker.route && req.headers.host === '127.0.0.1:' + port) {
+  if (session.state === 'ready' && !active && picker && req.url === picker.route && req.headers.host === '127.0.0.1:' + port) {
     return picker.handle(req, res, readBody, reply)
   }
   const origin = req.headers.origin
   if (
     req.headers.host !== '127.0.0.1:' + port ||
-    !actions.has(req.url) ||
+    (!readyCommands.has(req.url) && !reviewCommands.has(req.url)) ||
     !allowed.has(origin) ||
     (pairedOrigin && pairedOrigin !== origin)
   )
@@ -413,12 +399,11 @@ const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 }, as
     })
     return res.end()
   }
-  if (closed || req.method !== 'POST' || req.headers.authorization !== 'Bearer ' + key) {
+  if (session.state === 'closed' || req.method !== 'POST' || req.headers.authorization !== 'Bearer ' + key) {
     return reply(res, 403, { error: '配对码错误或已用过，请检查终端。' })
   }
-  if (busy) return reply(res, 409, { error: '上一个操作仍在处理中。' })
+  if (active) return reply(res, 409, { error: '上一个操作仍在处理中。' })
   pairedOrigin = origin
-  busy = true
   const controller = new AbortController()
   active = controller
   res.on('close', () => controller.abort())
@@ -431,18 +416,16 @@ const server = createServer({ requestTimeout: 15000, headersTimeout: 10000 }, as
       : error instanceof AnalysisError || error instanceof FileError
         ? error.message
         : '无法完成本机操作，请检查目录权限和 Codex CLI。'
-    reply(res, 422, { error: message, sessionEnded: closed })
+    reply(res, 422, { error: message, sessionEnded: session.state === 'closed' })
     console.error(message)
   } finally {
     clearTimeout(timer)
-    busy = false
     active = null
   }
 })
 function stop() {
-  pending = null
   active?.abort()
-  finishSession()
+  session.close()
   server.closeAllConnections()
 }
 
@@ -456,7 +439,7 @@ try {
   }
   server.listen(0, '127.0.0.1', () => {
     port = server.address().port
-    expiry = setTimeout(stop, lifetime)
+    session.start()
     if (launchedByVite) return process.send({ port, key })
     console.log('本机 SitePing · 在 http://localhost:45173/tools/siteping 的任务预览中使用')
     console.log('一次性配对码 ' + port + '.' + key)

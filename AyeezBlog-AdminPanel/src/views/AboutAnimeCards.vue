@@ -93,10 +93,6 @@ export default {
 </script>
 
 <style scoped>
-.about-anime-cards {
-  padding: 16px;
-}
-
 .toolbar-hint {
   margin-left: 12px;
   font-size: 13px;
@@ -106,14 +102,14 @@ export default {
 .preview-canvas {
   margin-top: 16px;
   min-height: 200px;
-  border-radius: 16px;
+  border-radius: var(--card-radius);
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(0, 0, 0, 0.78);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.15);
 }
 
 .section-card-inner {
-  padding: 20px 18px;
+  padding: var(--panel-padding);
 }
 
 .anime-title-row {

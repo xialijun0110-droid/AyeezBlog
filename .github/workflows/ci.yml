@@ -5,6 +5,15 @@ on:
     branches: [main]
 
 jobs:
+  schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 验证空库迁移和已初始化库接管
+        run: |
+          bash .github/scripts/verify-schema.sh mysql:9.7
+          bash .github/scripts/verify-schema.sh mysql:9.6.0 baseline
+
   verify:
     runs-on: ubuntu-latest
     steps:
@@ -16,7 +25,7 @@ jobs:
           cache: maven
       - name: 后端测试
         working-directory: AyeezBlog-Backend
-        run: mvn -B -ntp test
+        run: mvn -B -ntp verify
 
       - uses: actions/setup-node@v4
         with:
@@ -29,10 +38,13 @@ jobs:
         working-directory: AyeezBlog-Frontend
         run: |
           npm ci
+          npm run typecheck
           npm test
           npm run build
-      - name: 管理端构建
+      - name: 管理端测试和构建
         working-directory: AyeezBlog-AdminPanel
         run: |
           npm ci
+          npm run typecheck
+          npm test
           npm run build

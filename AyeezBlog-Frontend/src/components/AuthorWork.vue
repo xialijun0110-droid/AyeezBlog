@@ -1,32 +1,40 @@
 <script setup>
-import { computed } from 'vue'
-import { usePublications } from '@/usePublications'
-import { topicCounts } from '@/utils/publications'
+import { computed, ref, watch } from 'vue'
 import { site } from '@/studio'
+import { focusPortfolioFallback, isPortfolioItemVisible } from '@/utils/portfolio'
 import PostRows from './PostRows.vue'
-const props = defineProps({ resume: Boolean })
-const { posts, loading, failed, reload } = usePublications()
+const props = defineProps({ resume: Boolean, posts: Array, topics: Array, loading: Boolean, failed: Boolean })
+defineEmits(['retry'])
+const work = ref(null)
 const articles = computed(() => props.resume
-  ? posts.value.filter(post => post.topics.includes(site.showcase.writingTopic))
-  : posts.value)
-const topics = computed(() => topicCounts(posts.value).slice(0,10))
+  ? props.posts.filter(post => post.topics.includes(site.showcase.writingTopic))
+  : props.posts)
+
+// 重试成功但没有可展示的文章时，:empty 会隐藏整个栏目。在更新 DOM 前接住仍留在这里的键盘焦点。
+watch(() => !props.loading && !props.failed && !articles.value.length, empty => {
+  const section = work.value
+  if (!empty || document.activeElement !== section || !isPortfolioItemVisible(section)) return
+  const neighbor = [section.nextElementSibling, section.previousElementSibling]
+    .find(item => isPortfolioItemVisible(item))
+  focusPortfolioFallback(neighbor || section.parentElement)
+})
 </script>
 <template>
-  <section class="work">
-    <p v-if="loading" class="motion-loading" role="status">正在获取作品…</p>
-    <p v-else-if="failed" role="alert">暂时无法获取作品。<button @click="reload">重试</button></p>
+  <section ref="work" class="work">
+    <p v-if="loading" class="motion-loading" role="status">{{ $t('正在获取作品…') }}</p>
+    <p v-else-if="failed" role="alert">{{ $t('暂时无法获取作品。') }}<button type="button" @click="$emit('retry', $event)">{{ $t('重试') }}</button></p>
     <template v-else-if="articles.length">
       <template v-if="!resume && topics.length">
-        <h2>写作主题</h2>
+        <h2>{{ $t('写作主题') }}</h2>
         <div class="topics">
-          <router-link v-for="item in topics" :key="item.name" :to="{path:'/archive',query:{topic:item.name}}">
+          <router-link v-for="item in topics.slice(0,10)" :key="item.name" :to="{path:'/archive',query:{topic:item.name}}">
             {{ item.name }} <small>{{ item.count }}</small>
           </router-link>
         </div>
       </template>
-      <h2>{{ resume ? '技术文章' : '近期文章' }}
+      <h2>{{ resume ? $t('技术文章') : $t('近期文章') }}
         <router-link v-if="site.menu.includes('archive')" :to="resume ? {path:'/archive', query:{topic:site.showcase.writingTopic}} : '/archive'">
-          全部 {{ articles.length }} 篇 ↗
+          {{ $t(`全部 ${articles.length} 篇 ↗`, articles.length === 1 ? 'View post ↗' : `All ${articles.length} posts ↗`) }}
         </router-link>
       </h2>
       <div v-if="resume" class="titles">

@@ -1,4 +1,5 @@
 <script setup>
+import { monthLabel } from '@/i18n/index.js'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getLenis, scrollPageTo } from '@/plugins/smoothScroll'
@@ -69,46 +70,46 @@ const groups = computed(() => {
 <template>
   <section class="archive-inner page-width search-filters">
     <header class="archive-header">
-      <h1 class="archive-title-gradient">文章归档</h1>
-      <p class="archive-subtitle">按主题和时间浏览文章，或去
-        <router-link :to="{path:'/explore',query:{q:param('q') || topic || undefined}}">搜索全文 ↗</router-link>
-        · <router-link to="/columns">技术专栏 ↗</router-link>
+      <h1 class="archive-title-gradient">{{ $t('文章归档') }}</h1>
+      <p class="archive-subtitle">{{ $t('按主题和时间浏览文章，或去') }}
+        <router-link :to="{path:'/explore',query:{q:param('q') || topic || undefined}}">{{ $t('搜索全文 ↗') }}</router-link>
+        · <router-link to="/columns">{{ $t('技术专栏 ↗') }}</router-link>
       </p>
     </header>
-    <p v-if="loading" class="motion-loading" role="status"><span class="motion-busy" aria-hidden="true"></span> 正在读取文章…</p>
-    <p v-else-if="failed" role="alert">文章加载失败。<button @click="reload">重试</button></p>
+    <p v-if="loading" class="motion-loading" role="status"><span class="motion-busy" aria-hidden="true"></span> {{ $t('正在读取文章…') }}</p>
+    <p v-else-if="failed" role="alert">{{ $t('文章加载失败。') }}<button @click="reload">{{ $t('重试') }}</button></p>
     <template v-else>
       <div class="archive-controls" data-no-trail>
         <div class="filters motion-options">
           <label class="search-count">
-            <input type="search" :value="searchTerm" maxlength="120" aria-label="搜索文章" placeholder="搜索标题、描述或标签"
+            <input type="search" :value="searchTerm" maxlength="120" :aria-label="$t('搜索文章')" :placeholder="$t('搜索标题、描述或标签')"
               @input="!$event.isComposing && set({q:$event.target.value})" @compositionend="set({q:$event.target.value})">
             <span class="input-count">{{ searchTerm.length }} / 120</span>
           </label>
-          <select aria-label="年份" :class="{ selected: byYear }" :value="byYear" @change="set({year:$event.target.value,month:''})">
-            <option value="">全部年份</option><option v-for="y in years" :key="y" :value="y">{{ y }} 年</option>
+          <select :aria-label="$t('年份')" :class="{ selected: byYear }" :value="byYear" @change="set({year:$event.target.value,month:''})">
+            <option value="">{{ $t('全部年份') }}</option><option v-for="y in years" :key="y" :value="y">{{ $t(y + ' 年', y) }}</option>
           </select>
-          <select aria-label="月份" :class="{ selected: byMonth }" :value="byMonth" @change="set({month:$event.target.value})">
-            <option value="">全部月份</option><option v-for="m in months" :key="m" :value="m">{{ m }} 月</option>
+          <select :aria-label="$t('月份')" :class="{ selected: byMonth }" :value="byMonth" @change="set({month:$event.target.value})">
+            <option value="">{{ $t('全部月份') }}</option><option v-for="m in months" :key="m" :value="m">{{ monthLabel(m) }}</option>
           </select>
-          <button :aria-pressed="!ascending" @click="set({order:''})">倒序</button>
-          <button :aria-pressed="ascending" @click="set({order:'asc'})">正序</button>
-          <button @click="router.replace('/archive')">清空</button>
+          <button :aria-pressed="!ascending" @click="set({order:''})">{{ $t('倒序') }}</button>
+          <button :aria-pressed="ascending" @click="set({order:'asc'})">{{ $t('正序') }}</button>
+          <button @click="router.replace('/archive')">{{ $t('清空') }}</button>
         </div>
-        <div class="topics motion-options" role="group" aria-label="文章合集">
-          <button :aria-pressed="!topic" @click="set({topic:''})">全部 ({{ posts.length }})</button>
+        <div class="topics motion-options" role="group" :aria-label="$t('文章合集')">
+          <button :aria-pressed="!topic" @click="set({topic:''})">{{ $t('全部 (') }}{{ posts.length }})</button>
           <button v-for="item in topics.slice(0,5)" :key="item.name" :aria-pressed="topic===item.name"
             @click="set({topic:item.name})">{{ item.name }}</button>
-          <select v-if="topics.length>5" aria-label="更多标签" :value="topics.slice(5).some(t=>t.name===topic) ? topic : ''"
+          <select v-if="topics.length>5" :aria-label="$t('更多标签')" :value="topics.slice(5).some(t=>t.name===topic) ? topic : ''"
             @change="set({topic:$event.target.value})">
-            <option value="">更多标签</option>
+            <option value="">{{ $t('更多标签') }}</option>
             <option v-for="t in topics.slice(5)" :key="t.name" :value="t.name">{{ t.name }} ({{ t.count }})</option>
           </select>
         </div>
       </div>
-      <p v-if="!visible.length" role="status">没有匹配的文章。<button @click="router.replace('/archive')">查看全部</button></p>
+      <p v-if="!visible.length" role="status">{{ $t('没有匹配的文章。') }}<button @click="router.replace('/archive')">{{ $t('查看全部') }}</button></p>
       <section v-for="[label, items] in groups" :key="label">
-        <h2>{{ label }}</h2>
+        <h2>{{ $t(label) }}</h2>
         <PostRows :posts="items" cards />
       </section>
       <PostPager :page="page" :total-pages="totalPages" @change="changePage" />
@@ -126,15 +127,20 @@ const groups = computed(() => {
 .topics { margin-top:12px; }
 button,input,select { font-size:14px; padding:8px 14px; border:1px solid var(--rule); background:var(--base); border-radius:22px; min-height:38px; }
 .search-count { flex:1; min-width:180px; }
+.search-count:lang(en) { min-width: min(280px, 100%); }
 input { border-radius:14px; }
 select { max-width:100%; }
 select.selected { border-color:var(--note); color:var(--note); background:var(--tint); }
 select option { color:var(--ink); background:var(--base); }
 .filters :is(button,input,select) { min-height:42px; }
 @media(prefers-reduced-motion:no-preference) {
+  html:not([data-motion=off],[data-motion=reduced]) .archive-inner :deep(.rows .post-card) {
+    animation: archive-appear .18s var(--motion-out);
+  }
   button { transition:background-color .16s, color .16s, transform .12s; }
   button:active { transform:scale(.96); }
 }
+@keyframes archive-appear { from { opacity:.65; translate:0 3px; } }
 button:hover { background:var(--wash); }
 button[aria-pressed=true] { background:var(--ink); color:var(--base); border-color:var(--ink); }
 h2 { margin:30px 0 12px; font:600 14px var(--mono); }

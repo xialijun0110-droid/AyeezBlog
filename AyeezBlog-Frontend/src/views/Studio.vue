@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n/index.js'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { site, studio } from '../studio'
@@ -33,7 +34,8 @@ async function load(notify = true) {
   try {
     result.value = await studio('search', { query: q.value.trim(), mode: mode.value })
     if (notify && mode.value !== 'ask' && result.value.sources.length) {
-      notice.value = `搜索成功，找到 ${result.value.sources.length} 条结果`
+      const count = result.value.sources.length
+      notice.value = t(`搜索成功，找到 ${count} 条结果`, `Found ${count} ${count === 1 ? 'result' : 'results'}`)
     }
   } catch (e) {
     error.value = e.message || '请求失败，请稍后重试'
@@ -53,33 +55,33 @@ onMounted(() => {
   <AuthorProfile v-if="page === 'resume'" resume />
   <section v-else class="studio page-width">
     <MemberToast v-model="notice" />
-    <h1>探索文章</h1>
-    <div class="modes motion-options" role="group" aria-label="搜索模式">
+    <h1>{{ $t('探索文章') }}</h1>
+    <div class="modes motion-options" role="group" :aria-label="$t('搜索模式')">
       <button v-for="(name,key) in modes" :key="key" :disabled="busy" :aria-pressed="mode === key"
-        @click="mode = key; result = null; error = ''; notice = ''">{{ name }}</button>
+        @click="mode = key; result = null; error = ''; notice = ''">{{ $t(name) }}</button>
     </div>
     <form class="search-field" :aria-busy="busy" @submit.prevent="load()">
-      <input v-model="q" aria-label="关键词或问题" maxlength="200" required :disabled="busy" @input="notice = ''"
-        :placeholder="mode === 'ask' ? '想了解文章里的什么内容？' : '搜索标题、正文或代码片段'">
+      <input v-model="q" :aria-label="$t('关键词或问题')" maxlength="200" required :disabled="busy" @input="notice = ''"
+        :placeholder="mode === 'ask' ? $t('想了解文章里的什么内容？') : $t('搜索标题、正文或代码片段')">
       <span class="input-count">{{ q.length }} / 200</span>
       <button :disabled="busy || !q.trim() || (mode !== 'text' && !site.publicAi)">
         <span v-if="busy" aria-hidden="true" class="motion-busy"></span>
-        {{ busy ? '检索中…' : mode === 'ask' ? '提问' : '搜索' }}
+        {{ busy ? $t('检索中…') : mode === 'ask' ? $t('提问') : $t('搜索') }}
       </button>
     </form>
-    <p v-if="mode !== 'text'">{{ !site.publicAi ? '站长还未开放 AI 服务，全文搜索仍然可用。' :
-      mode === 'ask' ? '问题与匹配的公开文章片段将发送给站点配置的模型。请对照原文核实。' : '模型会扩展近义词，并根据问题与候选文章片段的相关性排序。' }}</p>
-    <p v-if="!result && !busy && !error && mode === 'text'">按关键词查找，最多显示 30 条结果。也可以浏览<router-link to="/archive">文章归档</router-link>。</p>
-    <p v-if="mode !== 'text' && !site.publicAi"><button @click="mode='text';load()">使用全文搜索</button></p>
+    <p v-if="mode !== 'text'">{{ !site.publicAi ? $t('站长还未开放 AI 服务，全文搜索仍然可用。') :
+      mode === 'ask' ? $t('问题与匹配的公开文章片段将发送给站点配置的模型。请对照原文核实。') : $t('模型会扩展近义词，并根据问题与候选文章片段的相关性排序。') }}</p>
+    <p v-if="!result && !busy && !error && mode === 'text'">{{ $t('按关键词查找，最多显示 30 条结果。也可以浏览') }}<router-link to="/archive">{{ $t('文章归档') }}</router-link>{{ $t('。', '.') }}</p>
+    <p v-if="mode !== 'text' && !site.publicAi"><button @click="mode='text';load()">{{ $t('使用全文搜索') }}</button></p>
     <template v-if="result">
-      <article v-if="result.answer" class="answer"><small>基于本站文章的回答</small><p>{{ result.answer }}</p></article>
-      <p v-if="!result.sources.length" role="status">没有找到相关内容，试试更短的关键词。</p>
-      <h2 v-else>{{ mode === 'ask' ? '参考原文' : '搜索结果' }} · {{ result.sources.length }}</h2>
+      <article v-if="result.answer" class="answer"><small>{{ $t('基于本站文章的回答') }}</small><p>{{ result.answer }}</p></article>
+      <p v-if="!result.sources.length" role="status">{{ $t('没有找到相关内容，试试更短的关键词。') }}</p>
+      <h2 v-else>{{ mode === 'ask' ? $t('参考原文') : $t('搜索结果') }} · {{ result.sources.length }}</h2>
       <router-link v-for="(hit,i) in result.sources" :key="hit.id" class="hit" :to="{name:'PostDetail',params:{id:hit.id}}">
         <strong>[{{ i+1 }}] {{ hit.title }}</strong><p>{{ searchPreview(hit.snippet, submitted) }}</p>
       </router-link>
     </template>
-    <p v-if="error" role="alert">{{error}} <button @click="load()">重试</button></p>
+    <p v-if="error" role="alert">{{ $t(error) }} <button @click="load()">{{ $t('重试') }}</button></p>
   </section>
 </template>
 
@@ -107,6 +109,9 @@ article h2{margin:0}
 form button{white-space:nowrap}
 .hit p{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:0}
 @media(max-width:520px){button{font-size:14px;padding:10px}.modes{flex-wrap:wrap}}
+@media(max-width:520px) {
+  input:lang(en):placeholder-shown + .input-count { display:none; }
+}
 @media(max-width:380px){
   input::placeholder { font-size:14px; }
   input:placeholder-shown + .input-count { display:none; }

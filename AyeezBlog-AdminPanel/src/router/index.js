@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, isNavigationFailure, NavigationFailureType } from 'vue-router'
 import { shallowRef } from 'vue'
 import { scrollBehavior } from '@/utils/navigation'
 import { checkAdminSession } from '@/api/index'
@@ -58,10 +58,17 @@ export function preloadPage(target) {
   }
 }
 
+// 只忽略被后续导航取代的异步错误，保留离开守卫等其他阶段的错误提示。
+const superseded = new WeakSet()
+function replacePending(target) {
+  if (pendingRoute.value) superseded.add(pendingRoute.value)
+  pendingRoute.value = target
+}
+
 router.beforeEach(async to => {
   navigationError.value = ''
+  replacePending(to.meta.requiresAuth ? to : null)
   if (!to.meta.requiresAuth) return
-  pendingRoute.value = to
   preloadPage(to)
   try {
     await checkAdminSession()
@@ -74,13 +81,15 @@ router.beforeEach(async to => {
   }
 })
 
-function finish(to) {
-  if (pendingRoute.value === to || to.name === 'Login') pendingRoute.value = null
-}
-router.afterEach(finish)
+router.afterEach((to, from, failure) => {
+  // 重新点击当前页会取消上一次导航，但不会进入 beforeEach。
+  if (isNavigationFailure(failure, NavigationFailureType.duplicated)) replacePending(null)
+  else if (pendingRoute.value === to) pendingRoute.value = null
+})
 router.onError((error, to) => {
-  finish(to)
   console.error('后台页面打开失败', error)
+  if (superseded.has(to)) return
+  if (pendingRoute.value === to) pendingRoute.value = null
   navigationError.value = '无法打开页面，请重试或刷新'
 })
 

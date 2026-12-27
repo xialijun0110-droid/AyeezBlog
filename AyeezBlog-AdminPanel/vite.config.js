@@ -30,8 +30,8 @@ export default defineConfig({
     }
   },
   resolve: {
-    // 共用登录、简历组件和文章预览时，使用同一份 Vue、Markdown 解析器和 HTML 清洗器。
-    dedupe: ['vue', 'markdown-it', 'dompurify'],
+    // 共享组件及简历样式从管理端解析依赖，单独构建时也能找到前台排版使用的图标。
+    dedupe: ['vue', 'markdown-it', 'dompurify', '@fortawesome/fontawesome-free'],
     alias: {
       '@resume': fileURLToPath(existsSync(resume) ? resume : new URL('../front/src/resume', import.meta.url)),
       '@': fileURLToPath(new URL('./src', import.meta.url))

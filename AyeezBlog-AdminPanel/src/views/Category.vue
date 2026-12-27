@@ -246,15 +246,11 @@ export default {
 </script>
 
 <style scoped>
-.category-page {
-  padding: 16px;
-}
-
 .tree-wrap {
   margin-top: 18px;
   border: 1px solid var(--rule);
   border-radius: 8px;
-  padding: 12px;
+  padding: var(--panel-padding);
   background: var(--base);
 }
 

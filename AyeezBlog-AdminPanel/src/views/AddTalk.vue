@@ -339,10 +339,7 @@ export default {
 
 <style scoped>
 .add-talk {
-  padding: 16px 18px 18px;
   width: 100%;
-  max-width: 980px;
-  margin: 0 auto;
 }
 
 .page-head {
@@ -355,13 +352,6 @@ export default {
   gap: 12px;
 }
 
-.page-title {
-  margin: 0 0 6px;
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-
 .head-actions {
   display: flex;
   align-items: center;
@@ -370,8 +360,8 @@ export default {
 .panel {
   background: var(--base);
   border: 1px solid var(--rule);
-  border-radius: 14px;
-  padding: 12px 12px;
+  border-radius: var(--card-radius);
+  padding: var(--panel-padding);
 }
 
 .panel--images {
@@ -460,9 +450,6 @@ export default {
 }
 
 @media (max-width: 768px) {
-  .add-talk {
-    padding: 12px 10px 16px;
-  }
   .actions {
     flex-direction: column-reverse;
     align-items: stretch;
@@ -474,10 +461,6 @@ export default {
   .page-head {
     margin-bottom: 10px;
     padding-bottom: 10px;
-  }
-  .page-title {
-    margin: 0;
-    font-size: 18px;
   }
   .upload-progress {
     width: 100%;

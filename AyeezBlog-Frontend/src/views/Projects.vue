@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n/index.js'
 import { computed, ref } from 'vue'
 import { getLenis } from '@/plugins/smoothScroll'
 import { site } from '../studio'
@@ -13,10 +14,10 @@ const {posts, loading, failed, reload} = usePublications(true, { reusePreview: t
 const writings = computed(() => posts.value.filter(p => p.topics.includes(site.showcase.projectTopic)))
 const related = computed(() => writings.value.length
   ? writings.value : posts.value.filter(post => post.topics.includes(site.showcase.writingTopic)).slice(0,4))
-const heading = computed(() => writings.value.length ? '项目手记' : site.showcase.writingTopic)
+const heading = computed(() => writings.value.length ? t('项目手记') : site.showcase.writingTopic)
 const topics = computed(() => {
   const labels = topicCounts(posts.value).slice(0, 3).map(t => t.name)
-  return labels.length === 3 ? labels : ['技术', '标签', '时间']
+  return labels.length === 3 ? labels : [t('技术'), t('标签'), t('时间')]
 })
 const covers = computed(() => [...new Set(posts.value.map(post => post.cover).filter(Boolean))].slice(0, 5))
 const groups = computed(() => {
@@ -41,19 +42,19 @@ function revealNotes(event) {
   <section class="project-page projects-index page-width">
     <header class="page-head">
       <div>
-        <h1>我的作品</h1>
-        <p>我做的产品，以及它们背后的技术实践。</p>
+        <h1>{{ $t('我的作品') }}</h1>
+        <p>{{ $t('我做的产品，以及它们背后的技术实践。') }}</p>
       </div>
     </header>
-    <section v-if="site.cases"><h2>项目案例</h2><p class="cases">{{ site.cases }}</p></section>
-    <ProjectCards class="works-grid" :cards="groups.projects" label="项目展示" static-tools />
+    <section v-if="site.cases"><h2>{{ $t('项目案例') }}</h2><p class="cases">{{ site.cases }}</p></section>
+    <ProjectCards class="works-grid" :cards="groups.projects" :label="$t('项目展示')" static-tools />
     <template v-if="groups.tools.length">
       <h2 class="list-head">{{ site.showcase.projectHeading }}</h2>
       <ProjectCards compact :cards="groups.tools" :label="site.showcase.projectHeading"
         :topics="topics" :covers="covers" @notes="revealNotes" />
     </template>
-    <p v-if="loading" class="status motion-loading" role="status">正在加载文章…</p>
-    <p v-else-if="failed" class="status" role="alert">文章加载失败。<button @click="reload">重试</button></p>
+    <p v-if="loading" class="status motion-loading" role="status">{{ $t('正在加载文章…') }}</p>
+    <p v-else-if="failed" class="status" role="alert">{{ $t('文章加载失败。') }}<button @click="reload">{{ $t('重试') }}</button></p>
     <template v-else-if="related.length">
       <h2 id="project-notes" ref="notes" tabindex="-1" class="list-head">{{ heading }}</h2>
       <PostRows :posts="related" />

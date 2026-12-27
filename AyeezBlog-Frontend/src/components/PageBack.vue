@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n/index.js'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { hasPreviousPage } from '@/utils/pageBack'
@@ -12,7 +13,7 @@ const props = defineProps({
 const route = useRoute()
 const router = useRouter()
 const canGoBack = computed(() => hasPreviousPage(route.fullPath, router.options.history.state?.back))
-const label = computed(() => canGoBack.value ? '返回上一页' : props.fallbackLabel)
+const label = computed(() => t(canGoBack.value ? '返回上一页' : props.fallbackLabel))
 function goBack() {
   if (canGoBack.value) router.back()
   // 直达详情页时用列表替换当前记录，避免后退又进入同一个详情。

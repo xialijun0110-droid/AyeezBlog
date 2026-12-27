@@ -5,7 +5,51 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="/mark.svg">
     <link id="home-desk" rel="preload" as="image" href="/src/assets/imgs/west-lake-desk.webp" fetchpriority="high" media="not all">
-    <style>html { background: #faf9f7 } html.dark { background: #191917 }</style>
+    <style>
+      html { background: #faf9f7 }
+      html.dark { background: #191917 }
+
+      /* 首屏不等应用样式和图片下载，Vue 挂载时整块替换。 */
+      .boot-scene {
+        --sun: #ffda51;
+        box-sizing: border-box;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        padding: 24px;
+        color: #666560;
+        font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+        text-align: center;
+      }
+      .boot-scene svg { width: clamp(210px, 21vw, 272px); max-width: 100%; color: #33332e }
+      .boot-scene span { letter-spacing: .08em }
+      .boot-scene .night, .dark .boot-scene .day { display: none }
+      .dark .boot-scene { color: #bdbbb4 }
+      .dark .boot-scene svg { color: #efeee6 }
+      .dark .boot-scene .night { display: inline }
+
+      @media (prefers-reduced-motion: no-preference) {
+        /* 快速刷新时略过动效，久等时再补充文字提示，不延迟正文。 */
+        .boot-scene svg { animation: boot-in .16s ease-out .15s backwards }
+        .boot-scene .orb { animation: boot-rise .55s ease-out .15s backwards }
+        .boot-scene span { animation: boot-in .2s ease-out 1s backwards }
+        .boot-scene .boat { animation: boot-drift 3s ease-in-out -.4s infinite alternate }
+        .boot-scene .reflection { animation: boot-ripple 1.25s ease-in-out infinite alternate }
+        .boot-scene .wake { animation: boot-ripple 1.25s ease-in-out -.9s infinite alternate-reverse }
+        @keyframes boot-in { from { opacity: 0 } }
+        @keyframes boot-rise { from { transform: translateY(7px); opacity: 0 } }
+        @keyframes boot-drift {
+          0% { transform: translate(-8px, 0) }
+          50% { transform: translate(0, -2px) }
+          100% { transform: translate(8px, 0) }
+        }
+        @keyframes boot-ripple { to { transform: translateX(5px); opacity: .55 } }
+      }
+    </style>
     <script>
       if (location.pathname === '/') document.getElementById('home-desk').media = 'all'
       // 首帧沿用本机选择，避免深色页面在主题组件挂载前闪白。
@@ -20,7 +64,49 @@
     <title>技术博客</title>
   </head>
   <body style="margin:0">
-    <div id="app"><p role="status" style="text-align:center;margin-top:20vh;color:#888">正在加载…</p></div>
+    <div id="app">
+      <div class="boot-scene" role="status">
+        <svg viewBox="0 0 240 112" fill="none" stroke="currentColor" stroke-width="1.6"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="orb" fill="var(--sun)" stroke="none">
+            <circle class="day" cx="144" cy="33" r="20" />
+            <path class="night" d="M141 13a20 20 0 1 0 22 26A17 17 0 0 1 141 13Z" />
+          </g>
+          <path class="day" d="M82 24q6-2 10 4 3-7 11-6m-6 14q4-2 7 2 2-5 7-4" />
+          <g class="night" fill="currentColor" stroke="none">
+            <path d="M92 20q0 7 6 7-6 0-6 7 0-7-6-7 6 0 6-7M182 15q0 5 5 5-5 0-5 5 0-5-5-5 5 0 5-5" />
+            <circle cx="113" cy="9" r="1.4" />
+          </g>
+          <!-- 远山、塔和拱桥，呼应首页的西湖手绘。 -->
+          <path opacity=".4" d="M5 66q14-13 29-9m35 0c17-1 24-16 39-9s34 24 58 8 31-17 47-8l5 3" />
+          <path opacity=".65" d="M82 66q28-18 55 3m69-10q18-12 30-8" />
+          <path d="M52 12v9m-12 8q9-1 12-8 3 7 12 8l-4 2H44zM44 31v6m16-6v6
+            M36 40q11-1 16-8 5 7 16 8l-5 2H41zM41 42v7m22-7v7
+            M33 52q14-2 19-9 5 7 19 9l-5 2H38zM39 54v9m26-9v8" />
+          <path d="M46 57v1m6-1v1m6-1v1" stroke="var(--sun)" stroke-width="2.5" />
+          <path d="M3 75c15 0 32-15 51-14s26 14 61 14M27 75q12-7 23-8m-39 8h119m-106 6h29" />
+          <path d="M132 75c19 0 32-21 55-21s29 21 50 21m-98 0h27c6-20 36-20 42 0h22
+            M155 67v4m10-10v5m11-10v5m11-7v5m11-3v5m11 0v5m10 3v3m-50 9h14m23 0h20" />
+          <g class="boat">
+            <path d="M61 91q26 4 56-1l-10 7H72z" fill="currentColor" />
+            <path d="M74 92q0-11 10-11h10q10 0 10 11m-20 0q0-7-5-9m19 8q0-7-6-10m15 9 15-10" />
+            <path d="M86 87h8" stroke="var(--sun)" stroke-width="3.5" />
+          </g>
+          <path class="wake" opacity=".7" d="M20 94h14m7-5h10m1 10h10m8 3h18m6 0h12m-22 5h14m78-15h19m-8 6h28m-16-11h11" />
+          <path class="reflection" d="M126 81h29m-22 6h18m-25 6h8m6 0h18m-23 6h12" stroke="var(--sun)" stroke-width="2.6" />
+        </svg>
+        <span>正在加载…</span>
+      </div>
+    </div>
+    <script>
+      try {
+        if (localStorage.getItem('xia-locale') === 'en') {
+          document.documentElement.lang = 'en'
+          document.title = 'Tech Blog'
+          document.querySelector('.boot-scene span').textContent = 'Loading…'
+        }
+      } catch { /* 无法读取偏好时默认中文 */ }
+    </script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

@@ -12,16 +12,16 @@ const nearby = computed(() => at.value < 0 ? [] : [
 ].filter(entry => entry.post))
 </script>
 <template>
-  <nav class="reading-links" aria-label="继续阅读">
+  <nav class="reading-links" :aria-label="$t('继续阅读')">
     <div>
-      <router-link to="/archive">全部文章</router-link>
-      <router-link to="/columns">技术专栏</router-link>
-      <router-link v-if="site.menu.includes('support-me')" to="/support-me">支持作者</router-link>
+      <router-link to="/archive">{{ $t('全部文章') }}</router-link>
+      <router-link to="/columns">{{ $t('技术专栏') }}</router-link>
+      <router-link v-if="site.menu.includes('support-me')" to="/support-me">{{ $t('支持作者') }}</router-link>
       <ShareLink v-if="sectionEnabled('sharing')" :key="id" />
     </div>
-    <p v-if="failed">相关文章加载失败。<button @click="reload">重试</button></p>
+    <p v-if="failed">{{ $t('相关文章加载失败。') }}<button @click="reload">{{ $t('重试') }}</button></p>
     <router-link v-for="entry in nearby" :key="entry.post.id" :to="{name:'PostDetail',params:{id:entry.post.id}}">
-      <small>{{ entry.label }}</small> {{ entry.post.title }} ↗
+      <small>{{ $t(entry.label) }}</small> {{ entry.post.title }} ↗
     </router-link>
   </nav>
 </template>

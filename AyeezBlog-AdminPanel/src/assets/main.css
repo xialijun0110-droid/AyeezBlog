@@ -2,7 +2,10 @@
 
 /* 图表在主题 class 改变时从 html 读取最终色，页面组件在 body 继承过渡色。 */
 :root {
+  --card-padding: 14px;
   --panel-padding: 12px;
+  --card-radius: 12px;
+  --page-title-size: 20px;
   --admin-ease: cubic-bezier(.2, .75, .25, 1);
   --ink: #191918;
   --quiet: #666560;
@@ -18,6 +21,7 @@ body {
   --wash: color-mix(in srgb, #f5f4f1, #2e2e2a var(--theme-dark));
   --note: color-mix(in srgb, #906008, #f2cc6f var(--theme-dark));
   --spot: #ffda51;
+  --selected-fill: color-mix(in srgb, var(--spot) 17%, var(--base));
   --field-hover: color-mix(in srgb, var(--quiet) 50%, var(--rule));
   --field-ring: 0 0 0 3px color-mix(in srgb, var(--spot) 20%, transparent);
   --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
@@ -44,7 +48,7 @@ body {
   --el-fill-color-light: var(--wash);
   --el-fill-color-lighter: var(--paper);
   --el-fill-color-blank: var(--base);
-  --el-border-radius-base: 9px;
+  --el-border-radius-base: 8px;
   --el-border-radius-small: 6px;
 }
 *,
@@ -62,7 +66,7 @@ p {
 body {
   background: var(--paper);
   color: var(--ink);
-  font: 15px/1.6 var(--el-font-family);
+  font: 14px/1.55 var(--el-font-family);
   -webkit-font-smoothing: antialiased;
 }
 button,
@@ -77,22 +81,35 @@ a {
 .el-card {
   background: var(--base);
   border: 1px solid var(--rule);
-  border-radius: 15px;
-  box-shadow: none;
+  border-radius: var(--card-radius);
+  box-shadow: 0 1px 2px #19191805;
   min-width: 0;
 }
 .page-card {
-  padding: clamp(16px, 2.2vw, 30px);
+  padding: var(--card-padding);
+}
+.el-card {
+  --el-card-padding: var(--card-padding);
+}
+.el-card__header {
+  padding: 10px var(--card-padding);
+  font-size: 15px;
+  font-weight: 600;
+  border-color: var(--thin);
+}
+:where(a, button, [role="button"], [role="tab"]):focus-visible {
+  outline: 2px solid var(--note);
+  outline-offset: 2px;
 }
 .page-toolbar,
 .row-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 .page-toolbar {
-  margin-bottom: 22px;
+  margin-bottom: 12px;
 }
 .page-toolbar .el-button + .el-button,
 .row-actions .el-button + .el-button {
@@ -132,7 +149,7 @@ a {
   outline: 2px solid transparent;
 }
 .list-search, .page-toolbar:has(.list-search, .toolbar-select) {
-  --el-component-size: 38px;
+  --el-component-size: 36px;
 }
 .list-search :is(.el-select__wrapper, .el-button),
 .page-toolbar > .toolbar-select .el-select__wrapper,
@@ -169,37 +186,68 @@ html[data-theme-changing] :is(.el-select__caret, .el-input__prefix, .el-input__s
   overflow-x: auto;
 }
 .page-pagination {
-  margin-top: 20px;
+  margin-top: 12px;
   display: flex;
   justify-content: center;
 }
 .page-card h1,
-.dashboard .head-title {
+.page-title {
   color: var(--ink);
-  font: 700 clamp(25px, 2.6vw, 36px) / 1.35 var(--serif);
+  font: 650 var(--page-title-size)/1.4 var(--el-font-family);
 }
 .el-table {
-  --el-table-header-bg-color: var(--paper);
+  --el-table-header-bg-color: var(--wash);
   --el-table-header-text-color: var(--quiet);
-  --el-table-row-hover-bg-color: var(--wash);
+  --el-table-row-hover-bg-color: var(--paper);
+  --el-table-border-color: var(--thin);
+  font-variant-numeric: tabular-nums;
 }
 .el-table .el-table__cell {
-  padding: 13px 0;
+  padding: 9px 0;
 }
 .el-table th.el-table__cell {
   font-size: 13px;
-}
-.el-card__header {
-  padding: 16px 20px;
   font-weight: 600;
 }
-html { scroll-padding-top: 76px; }
+.el-table .cell { line-height: 1.55; }
+.el-form-item { margin-bottom: 16px; }
+.el-form--label-top .el-form-item .el-form-item__label {
+  margin-bottom: 5px;
+  font-weight: 500;
+}
+/* 仅调整后台登录外观，前台和统一认证仍使用共享组件的默认样式。 */
+.is-login .xia-auth .auth-panel {
+  max-width: 400px;
+  padding: var(--card-padding);
+  background: var(--base);
+  border: 1px solid var(--rule);
+  border-radius: var(--card-radius);
+  box-shadow: 0 6px 24px #1919180a;
+}
+.is-login .auth-panel > header { margin: 4px 0 16px; }
+.is-login .auth-panel > header > span { display: none; }
+.is-login .auth-panel h1 { margin: 0; font: 650 22px/1.4 var(--el-font-family); }
+.is-login .xia-auth :is(.auth-field, .cta, .provider) { border-radius: 8px; }
+.is-login .xia-auth .cta { color: var(--base); background: var(--ink); font-size: 16px; }
+/* 顶栏、页面滚动定位与文章预览吸顶共用同一高度。 */
+html {
+  --studio-bar-height: 52px;
+  scroll-padding-top: calc(var(--studio-bar-height) + 8px);
+}
 .el-button {
   font-weight: 500;
-  border-radius: 20px;
-  padding-inline: 16px;
+  border-radius: var(--el-border-radius-base);
+  padding-inline: 13px;
+  transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s;
 }
-.el-button--primary:not(.is-plain, .is-link, .is-text),
+.el-button:where(:not(.is-link, .is-text, .is-circle, .el-button--small)) {
+  min-height: 34px;
+}
+.el-button:focus-visible {
+  outline: 2px solid var(--note);
+  outline-offset: 2px;
+}
+.el-button--primary:where(:not(.is-plain, .is-link, .is-text, .el-button--danger)),
 .page-toolbar .el-button--success {
   --el-button-bg-color: var(--ink);
   --el-button-text-color: var(--base);
@@ -210,6 +258,34 @@ html { scroll-padding-top: 76px; }
   --el-button-active-bg-color: var(--quiet);
   --el-button-active-text-color: var(--base);
 }
+/* 列表只突出新增操作，筛选和行内按钮保留清晰的次级层次。 */
+.page-toolbar > .list-search { margin-right: auto; }
+.page-toolbar:has(> .el-button--success) .el-button--primary,
+.page-toolbar > .el-button--info,
+.el-table .row-actions .el-button--primary {
+  --el-button-bg-color: var(--base);
+  --el-button-text-color: var(--ink);
+  --el-button-border-color: var(--rule);
+  --el-button-hover-bg-color: var(--wash);
+  --el-button-hover-text-color: var(--ink);
+  --el-button-hover-border-color: var(--field-hover);
+  --el-button-active-bg-color: var(--wash);
+  --el-button-active-text-color: var(--ink);
+}
+.el-table .row-actions .el-button--small {
+  font-size: 13px;
+  min-height: 28px;
+  padding-inline: 10px;
+  border-radius: 6px;
+}
+.el-table .row-actions .el-button--danger {
+  --el-button-bg-color: var(--base);
+  --el-button-text-color: var(--danger);
+  --el-button-border-color: color-mix(in srgb, var(--danger) 25%, var(--base));
+  --el-button-hover-bg-color: color-mix(in srgb, var(--danger) 10%, var(--base));
+  --el-button-hover-text-color: var(--danger);
+  --el-button-hover-border-color: var(--danger);
+}
 .el-button--primary.is-plain:hover {
   color: var(--base);
 }
@@ -219,7 +295,12 @@ html { scroll-padding-top: 76px; }
 .el-switch {
   --el-switch-on-color: var(--note);
 }
+.el-tabs__nav-wrap::after { height: 1px; background: var(--rule); }
+.el-tabs__header { margin-bottom: 12px; }
+.el-tabs__item { color: var(--quiet); }
+.el-tabs__item:is(:hover, .is-active) { color: var(--ink); }
 .el-tabs__active-bar {
+  border-radius: 2px;
   background: var(--spot);
   height: 3px;
 }
@@ -241,13 +322,17 @@ html { scroll-padding-top: 76px; }
     font-size: 16px;
   }
   .list-search .el-input__inner::placeholder { font-size: 14px; }
-  .page-card {
-    padding: 14px;
+  :root {
+    --card-padding: 12px;
+    --panel-padding: 10px;
+    --page-title-size: 18px;
   }
-  .page-toolbar {
-    align-items: stretch;
-    gap: 9px;
+  .el-tabs__item, .page-toolbar > .el-button {
+    min-height: 44px;
   }
+  .el-table .row-actions .el-button--small { min-height: 34px; }
+  .page-card > header .el-button, .dashboard-head .el-button { min-height: 44px; }
+  .page-toolbar { align-items: stretch; }
   .page-toolbar .el-select {
     width: 100%;
   }
@@ -268,18 +353,12 @@ html { scroll-padding-top: 76px; }
   .list-search .el-input__wrapper { padding-inline: 8px; }
 }
 
-.edition {
-  display: inline-block;
-  border-radius: 22px;
-  border: 1px solid var(--rule);
-  padding: 4px 11px;
-  font: 500 10px/1.2 var(--mono);
-  letter-spacing: 0.1em;
-  color: var(--quiet);
+@media (prefers-reduced-motion: no-preference) {
+  .el-tabs__active-bar { transition: transform .2s var(--admin-ease), width .2s var(--admin-ease); }
 }
-.edition + h1,
-.edition + h2 {
-  margin-top: 10px;
+@media (prefers-reduced-motion: reduce) {
+  .el-button, .el-tabs__item, .el-table--enable-row-transition .el-table__cell { transition: none; }
+  .el-skeleton.is-animated .el-skeleton__item { animation: none; }
 }
 html.dark .el-pagination.is-background .el-pager li.is-active,
 html.dark .el-radio-button.is-active .el-radio-button__inner {

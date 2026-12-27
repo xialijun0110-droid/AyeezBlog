@@ -2,11 +2,11 @@
   <div class="not-found-page page-width">
     <div class="not-found-card">
       <div class="not-found-code">404</div>
-      <h1 class="not-found-title">页面未找到</h1>
-      <p class="not-found-desc">你访问的页面可能已移动、删除，或链接地址有误。</p>
+      <h1 class="not-found-title">{{ $t('页面未找到') }}</h1>
+      <p class="not-found-desc">{{ $t('你访问的页面可能已移动、删除，或链接地址有误。') }}</p>
       <div class="not-found-actions">
         <PageBack class="not-found-btn not-found-btn--primary" />
-        <router-link to="/archive" class="not-found-btn">浏览文章归档</router-link>
+        <router-link to="/archive" class="not-found-btn">{{ $t('浏览文章归档') }}</router-link>
       </div>
     </div>
   </div>

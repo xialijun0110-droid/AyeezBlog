@@ -5,10 +5,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "typecheck": "vue-tsc --noEmit",
     "test": "node --test",
     "preview": "vite preview --port 4173"
   },
   "dependencies": {
+    "@fortawesome/fontawesome-free": "6.7.2",
     "axios": "^1.21.1",
     "dompurify": "3.5.1",
     "echarts": "6.1.0",
@@ -19,11 +21,13 @@
     "markdown-it": "^14.3.3",
     "markdown-it-texmath": "^1.0.0",
     "vue": "^3.5.42",
-    "vue-router": "^4.1.5",
+    "vue-router": "4.6.4",
     "vuedraggable": "^4.1.0"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.11",
-    "vite": "^8.3.8"
+    "typescript": "5.9.3",
+    "vite": "^8.3.8",
+    "vue-tsc": "3.4.4"
   }
 }

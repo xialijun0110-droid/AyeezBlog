@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../i18n/index.js'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { connectLocal, LocalError, parseCode, requestLocal, sitePage, taskError, taskForm } from './localConnection.js'
 import ChangeReview from './ChangeReview.vue'
@@ -22,6 +23,7 @@ const consent = ref(false)
 const confirm = ref(false)
 const status = ref('')
 const error = ref('')
+const errorText = computed(() => typeof error.value === 'function' ? error.value() : t(error.value))
 const notice = ref('')
 const plan = shallowRef(null)
 const applied = ref(false)
@@ -80,7 +82,7 @@ async function run(message, work, timeout = 190000) {
   } catch (cause) {
     const message = cause instanceof LocalError ? cause.message : '连接中断，请检查本机前台与 Codex 登录状态。'
     if (pending.value || !connected.value || !(cause instanceof LocalError) || cause.sessionEnded) {
-      resetSession(message + (pending.value ? ' 请检查项目文件，勿重复提交。' : ''))
+      resetSession(pending.value ? () => t(message) + t(' 请检查项目文件，勿重复提交。') : message)
     } else error.value = message
   } finally {
     clearTimeout(timer)
@@ -140,7 +142,7 @@ function chooseFolder() {
 
 function showPlan(result) {
   if (!result.files.length) {
-    resetSession(result.summary + ' 未生成可写入的修改。')
+    resetSession(() => result.summary + t(' 未生成可写入的修改。'))
   } else {
     plan.value = result
     expiry = setTimeout(() => {
@@ -222,75 +224,77 @@ function decide(write) {
 </script>
 
 <template>
-  <section id="sp-project-edit" ref="panel" aria-label="修改本地项目">
+  <section id="sp-project-edit" ref="panel" :aria-label="$t('修改本地项目')">
     <div class="flex">
-      <PingIcon name="folder" /><h3 class="section-title grow">修改本地项目</h3>
-      <button class="quiet" :disabled="locked" @click="emit('exit')">{{ applied ? '完成' : '退出本机修改' }}</button>
+      <PingIcon name="folder" /><h3 class="section-title grow">{{ $t('修改本地项目') }}</h3>
+      <button class="quiet" :disabled="locked" @click="emit('exit')">{{ applied ? $t('完成') : $t('退出本机修改') }}</button>
     </div>
     <template v-if="automatic && !plan">
-      <button v-if="!locked" class="primary" :disabled="!!blocked" @click="sendAuto">重新发送给 Codex</button>
+      <button v-if="!locked" class="primary" :disabled="!!blocked" @click="sendAuto">{{ $t('重新发送给 Codex') }}</button>
     </template>
     <template v-else-if="!connected">
-      <button id="sp-connect" class="solid" :disabled="locked" @click="connect()">选择本地项目</button>
+      <button id="sp-connect" class="solid" :disabled="locked" @click="connect()">{{ $t('选择本地项目') }}</button>
       <details>
-        <summary>使用已有配对码</summary>
-        <p class="smnote">在前端目录运行 <code>npm run siteping:codex -- "/项目路径"</code> 后可手动连接。</p>
+        <summary>{{ $t('使用已有配对码') }}</summary>
+        <p class="smnote">{{ $t('在前端目录运行') }} <code>{{ $t('npm run siteping:codex -- "/项目路径"') }}</code> {{ $t('后可手动连接。') }}</p>
         <form class="flex" @submit.prevent="connect(true)">
-          <input id="sp-edit-code" ref="code" type="password" autocomplete="off" spellcheck="false" aria-label="本机修改配对码" placeholder="一次性配对码" :disabled="locked">
-          <button class="solid" :disabled="locked">手动配对</button>
+          <input id="sp-edit-code" ref="code" type="password" autocomplete="off" spellcheck="false" :aria-label="$t('本机修改配对码')" :placeholder="$t('一次性配对码')" :disabled="locked">
+          <button class="solid" :disabled="locked">{{ $t('手动配对') }}</button>
         </form>
       </details>
     </template>
     <template v-else-if="!plan">
       <div class="project-controls">
-        <select v-if="projects.length" id="sp-project-select" aria-label="选择本地项目" :value="project?.id || ''" :disabled="locked"
+        <select v-if="projects.length" id="sp-project-select" :aria-label="$t('选择本地项目')" :value="project?.id || ''" :disabled="locked"
           @change="switchProject($event.target.value)">
-          <option value="" disabled>选择本地项目</option>
+          <option value="" disabled>{{ $t('选择本地项目') }}</option>
           <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }} · {{ p.root }}</option>
         </select>
-        <button v-if="canChoose" id="sp-choose" class="plain" :disabled="locked" @click="chooseFolder"><PingIcon name="folder" />选择本地文件夹</button>
-        <p v-else-if="!projects.length">请在启动命令后加上项目目录并重新配对。</p>
-        <button class="quiet" :disabled="locked" @click="resetSession('')">重新配对</button>
+        <button v-if="canChoose" id="sp-choose" class="plain" :disabled="locked" @click="chooseFolder"><PingIcon name="folder" />{{ $t('选择本地文件夹') }}</button>
+        <p v-else-if="!projects.length">{{ $t('请在启动命令后加上项目目录并重新配对。') }}</p>
+        <button class="quiet" :disabled="locked" @click="resetSession('')">{{ $t('重新配对') }}</button>
       </div>
       <template v-if="project">
         <p class="mono">{{ project.root }}</p>
-        <div class="fieldhead">选择源码 <span class="muted">已选 {{ selected.length }} / 8 · 共限 160 KiB</span></div>
-        <input v-model="search" type="search" aria-label="筛选源码" placeholder="输入文件名或路径筛选" :disabled="locked">
+        <div class="fieldhead">{{ $t('选择源码') }} <span class="muted">{{ $t('已选') }} {{ selected.length }} {{ $t('/ 8 · 共限 160 KiB') }}</span></div>
+        <input v-model="search" type="search" :aria-label="$t('筛选源码')" :placeholder="$t('输入文件名或路径筛选')" :disabled="locked">
         <div class="file-list" data-lenis-prevent>
           <label v-for="path in matches" :key="path" class="check">
             <input v-model="selected" type="checkbox" :value="path" :disabled="locked || (selected.length >= 8 && !selected.includes(path))">
             <bdi class="mono">{{ path }}</bdi>
           </label>
-          <p v-if="!matches.length && !status" class="smnote">没有匹配的源码。请检查目录、文件大小或搜索条件。</p>
+          <p v-if="!matches.length && !status" class="smnote">{{ $t('没有匹配的源码。请检查目录、文件大小或搜索条件。') }}</p>
         </div>
-        <p v-if="truncated" class="smnote">仅列出部分文件，建议选择更小的子目录。</p>
-        <p v-if="selected.length" class="mono">将发送 {{ selected.join('、') }}</p>
+        <p v-if="truncated" class="smnote">{{ $t('仅列出部分文件，建议选择更小的子目录。') }}</p>
+        <p v-if="selected.length" class="mono">{{ $t('将发送') }} {{ selected.join($t('、', ', ')) }}</p>
         <label class="check">
           <input id="sp-plan-consent" v-model="consent" type="checkbox" :disabled="locked || !selected.length || !!blocked">
-          <span>已检查敏感信息，同意将任务文字{{ image ? '、标注图' : '' }}和所选文件全文发送给 Codex，使用本机账号额度。生成方案不会写入文件。</span>
+          <span>{{ $t(`已检查敏感信息，同意将任务文字${image ? '、标注图' : ''}和所选文件全文发送给 Codex，使用本机账号额度。生成方案不会写入文件。`,
+            `I have checked for sensitive information. I agree to send the task text${image ? ', annotated image' : ''} and full contents of the selected files to Codex using this device’s account quota. Generating a plan leaves files unchanged.`) }}</span>
         </label>
-        <p v-if="blocked" class="warning">{{ blocked }}</p>
-        <button id="sp-plan" class="primary" :disabled="locked || !consent || !!blocked" @click="generate">生成修改方案</button>
+        <p v-if="blocked" class="warning">{{ $t(blocked) }}</p>
+        <button id="sp-plan" class="primary" :disabled="locked || !consent || !!blocked" @click="generate">{{ $t('生成修改方案') }}</button>
       </template>
     </template>
     <template v-else>
       <p class="mono">{{ project.site ? project.site + ' → ' : '' }}{{ project.root }}</p>
-      <p v-if="plan.sources" class="smnote">本次审阅的源码　{{ plan.sources.join('、') }}</p>
+      <p v-if="plan.sources" class="smnote">{{ $t('本次审阅的源码') }}　{{ plan.sources.join($t('、', ', ')) }}</p>
       <ChangeReview :plan="plan" :applied="applied" />
       <template v-if="pending">
-        <p v-if="preview" class="smnote">确认后将用独立 Chrome 预览并对比 <bdi>{{ preview.url.split(/[?#]/)[0] }}</bdi>（{{ preview.width }} × {{ preview.height }}），不使用你的登录状态。</p>
+        <p v-if="preview" class="smnote">{{ $t('确认后将用独立 Chrome 预览并对比') }} <bdi>{{ preview.url.split(/[?#]/)[0] }}</bdi>{{ $t(`（${preview.width} × ${preview.height}），不使用你的登录状态。`, ` (${preview.width} × ${preview.height}) without using your signed-in session.`) }}</p>
         <label class="check"><input id="sp-approve" v-model="confirm" type="checkbox" :disabled="!!status">
-          <span>我已核对目录和全部差异，允许按上方方案修改本地文件。方案 10 分钟内有效。</span>
+          <span>{{ $t('我已核对目录和全部差异，允许按上方方案修改本地文件。方案 10 分钟内有效。') }}</span>
         </label>
         <div class="project-controls">
-          <button id="sp-discard" class="plain" :disabled="!!status" @click="decide(false)">放弃方案</button>
-          <button id="sp-apply" class="primary" :disabled="!!status || !confirm" @click="decide(true)">确认写入 {{ plan.files.length }} 个文件</button>
+          <button id="sp-discard" class="plain" :disabled="!!status" @click="decide(false)">{{ $t('放弃方案') }}</button>
+          <button id="sp-apply" class="primary" :disabled="!!status || !confirm" @click="decide(true)">{{ $t(`确认写入 ${plan.files.length} 个文件`, `Write ${plan.files.length} ${plan.files.length === 1 ? 'file' : 'files'}`) }}</button>
         </div>
       </template>
-      <p v-else id="sp-applied" role="status">已写入并核对 {{ plan.files.length }} 个文件。未启动项目、提交或部署。</p>
+      <p v-else id="sp-applied" role="status">{{ $t(`已写入并核对 ${plan.files.length} 个文件。未启动项目、提交或部署。`,
+        `Wrote and verified ${plan.files.length} ${plan.files.length === 1 ? 'file' : 'files'}. No startup, commit or deployment was performed.`) }}</p>
     </template>
-    <p v-if="status || notice" role="status">{{ status || notice }}</p>
-    <p v-if="error" class="warning" role="alert">{{ error }}</p>
+    <p v-if="status || notice" role="status">{{ $t(status || notice) }}</p>
+    <p v-if="errorText" class="warning" role="alert">{{ errorText }}</p>
     <VisualCompare v-if="project" :before="before" :applied="applied" :key="project.id"
       :preview="preview" :comparison="comparison" :processing="processing" />
   </section>
@@ -332,5 +336,8 @@ function decide(write) {
 }
 #sp-project-edit > button { justify-self: start; }
 #sp-project-edit form { max-width: 540px; }
+@container sp (max-width: 360px) {
+  #sp-project-edit:lang(en) form { flex-direction: column; align-items: stretch; }
+}
 #sp-project-edit #sp-applied { color: var(--focus); font-weight: 600; }
 </style>

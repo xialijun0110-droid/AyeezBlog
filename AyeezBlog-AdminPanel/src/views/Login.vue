@@ -27,12 +27,13 @@
 <script setup>
 import { passkey } from '../../../AyeezBlog-AuthUI/passkey.js'
 
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { nextTick, onMounted, onUnmounted, reactive, ref, toRefs } from 'vue'
 import { useRouter } from 'vue-router'
 import { loginApi } from '@/api/index'
 import AuthStage from '../../../AyeezBlog-AuthUI/AuthStage.vue'
 import AuthField from '../../../AyeezBlog-AuthUI/AuthField.vue'
 import AuthCaptcha from '../../../AyeezBlog-AuthUI/AuthCaptcha.vue'
+import { createCaptchaState } from '../../../AyeezBlog-AuthUI/captchaState.mjs'
 
 import AuthChallenge from '../../../AyeezBlog-AuthUI/AuthChallenge.vue'
 import { api } from '../../../AyeezBlog-AuthUI/authRequest.js'
@@ -46,24 +47,18 @@ const loginForm = reactive({ username: '', password: '', code: '' })
 const identity = ref('')
 const legacy = ref(false)
 const loading = ref(false)
-const fetching = ref(false)
 const errorMsg = ref('')
-const challenge = ref(null)
-const digits = ref('')
+const captcha = reactive(createCaptchaState())
+const { challenge, answer: digits, refreshing: fetching, cooldown, retryLabel } = toRefs(captcha)
 const imageInput = ref(null)
-const cooldown = ref(0)
-const retryLabel = computed(() => Math.floor(cooldown.value / 60) + ':' + String(cooldown.value % 60).padStart(2, '0'))
 let timer
 
 function lock(seconds) {
-  const until = Date.now() + seconds * 1000
-  digits.value = errorMsg.value = ''
-  challenge.value = null
-  cooldown.value = seconds
+  captcha.lock(seconds)
+  errorMsg.value = ''
   clearInterval(timer)
   timer = setInterval(() => {
-    cooldown.value = Math.max(0, Math.ceil((until - Date.now()) / 1000))
-    if (!cooldown.value) {
+    if (captcha.tick()) {
       clearInterval(timer)
       refresh()
     }
@@ -73,38 +68,42 @@ function lock(seconds) {
 const controller = new AbortController()
 onUnmounted(() => {
   clearInterval(timer)
+  captcha.clear()
   controller.abort()
 })
 const get = path => fetch('/api/auth/' + path, { cache: 'no-store', signal: controller.signal })
 
 async function refresh(keepError = false) {
-  if (fetching.value || cooldown.value || legacy.value) return
-  fetching.value = true
-  challenge.value = null
-  digits.value = ''
+  if (second.value || legacy.value || !captcha.beginRefresh()) return
+  const id = captcha.refreshId
   if (keepError !== true) errorMsg.value = ''
+  let replacement
   try {
     // 只有明确未启用统一认证时才沿用旧版后台。网络异常保留重试入口。
     if (!identity.value) {
       const options = await get('options')
+      if (!captcha.isCurrent(id)) return
       if (options.status === 404) {
         legacy.value = true
         return
       }
       if (!options.ok) throw new Error('认证服务不可用，请重试')
       const data = await options.json()
+      if (!captcha.isCurrent(id)) return
       if (!data.issuer) throw new Error('无法获取登录配置，请重试')
       identity.value = data.issuer + '/account?admin=1'
     }
     const response = await get('login/captcha')
     const data = await response.json()
+    if (!captcha.isCurrent(id)) return
     if (response.status === 429 && data.retryAfter > 0) return lock(Number(data.retryAfter))
     if (!response.ok || !data.id || !data.image) throw new Error(data.message || '图形验证码加载失败，请重试')
-    challenge.value = data
+    replacement = data
   } catch (error) {
+    if (!captcha.isCurrent(id)) return
     errorMsg.value = error.message || '图形验证码加载失败，请重试'
   } finally {
-    fetching.value = false
+    captcha.finishRefresh(replacement, id)
   }
 }
 onMounted(() => refresh())
@@ -142,8 +141,8 @@ async function handleLogin(key = false) {
       })
       if (!['mfa', 'enroll'].includes(result.next)) throw Error('未能进入二次验证，请重试')
       setup.value = result.setup || null
-      loginForm.password = digits.value = ''
-      challenge.value = null
+      loginForm.password = ''
+      captcha.clear()
       second.value = true
       return
     }

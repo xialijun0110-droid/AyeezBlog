@@ -12,30 +12,30 @@ const warnings=computed(()=>props.report.entries.filter(e=>!e.pass).length)
 </script>
 
 <template>
-  <Modal title="ATS 投递检查" wide @close="$emit('close')">
-    <p>按当前预览的阅读顺序提取文字，仅在本机检查。不同招聘系统的解析结果可能有差异。</p>
+  <Modal :title="$t('ATS 投递检查')" wide @close="$emit('close')">
+    <p>{{$t('按当前预览的阅读顺序提取文字，仅在本机检查。不同招聘系统的解析结果可能有差异。')}}</p>
     <div class="cv-review">
       <section>
-        <h3>{{warnings?'建议核对 '+warnings+' 项':'基础检查完成'}}</h3>
+        <h3>{{warnings?$t(`建议核对 ${warnings} 项`,`Review ${warnings} ${warnings===1?'item':'items'}`):$t('基础检查完成')}}</h3>
         <div class="cv-result" v-for="item in report.entries" :key="item.label">
           <Icon :name="item.pass?'check':'circle'" :class="{warn:!item.pass}"/>
-          <div><strong>{{item.label}}</strong><p>{{item.detail}}</p></div>
+          <div><strong>{{$t(item.label)}}</strong><p>{{item.detail.split('。').map(text=>$t(text)).join($t('。','. '))}}</p></div>
         </div>
       </section>
       <section>
-        <h3>纯文本预览</h3>
+        <h3>{{$t('纯文本预览')}}</h3>
         <div class="cv-scroll">
-          <div v-for="(page,i) in report.pages" :key="i"><small>第 {{i+1}} 页</small><pre>{{page || '空白页'}}</pre></div>
+          <div v-for="(page,i) in report.pages" :key="i"><small>{{$t(`第 ${i+1} 页`,`Page ${i+1}`)}}</small><pre>{{page || $t('空白页')}}</pre></div>
         </div>
-        <label>岗位关键词<input class="cv-control" v-model="query" maxlength="240" placeholder="输入关键词，用逗号分隔"/></label>
-        <p v-if="matches.length" aria-live="polite">正文包含 {{matches.filter(m=>m.found).length}} / {{matches.length}} 个关键词</p>
-        <p v-for="item in matches" :key="item.term">{{item.found?'已找到':'未找到'}} · {{item.term}}</p>
+        <label>{{$t('岗位关键词')}}<input class="cv-control" v-model="query" maxlength="240" :placeholder="$t('输入关键词，用逗号分隔')"/></label>
+        <p v-if="matches.length" aria-live="polite">{{$t('正文包含')}} {{matches.filter(m=>m.found).length}} / {{matches.length}} {{$t('个关键词')}}</p>
+        <p v-for="item in matches" :key="item.term">{{item.found?$t('已找到'):$t('未找到')}} · {{item.term}}</p>
       </section>
     </div>
     <div class="cv-actions">
-      <button class="cv-btn" @click="$emit('close')">{{closeLabel}}</button>
+      <button class="cv-btn" @click="$emit('close')">{{$t(closeLabel)}}</button>
       <button class="cv-btn hot" :disabled="busy" :aria-busy="busy" @click="$emit('print')">
-        <span v-if="busy" class="motion-busy" aria-hidden="true"></span>{{busy?'准备打印…':'继续导出 PDF'}}
+        <span v-if="busy" class="motion-busy" aria-hidden="true"></span>{{busy?$t('准备打印…'):$t('继续导出 PDF')}}
       </button>
     </div>
   </Modal>

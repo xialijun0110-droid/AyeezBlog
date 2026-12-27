@@ -174,13 +174,6 @@ export default {
   margin-bottom: 12px;
 }
 
-.page-title {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--ink);
-}
-
 .head-actions {
   display: flex;
   gap: 10px;
@@ -189,8 +182,8 @@ export default {
 .panel {
   background: var(--base);
   border: 1px solid var(--rule);
-  border-radius: 12px;
-  padding: 14px;
+  border-radius: var(--card-radius);
+  padding: var(--panel-padding);
   margin-bottom: 12px;
 }
 

@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../i18n/index.js'
 import { nextTick, onMounted, onBeforeUnmount, ref, computed } from 'vue'
 import { center, stamp, member, useAction } from './member'
 import { home, isPublicId, commentAuthor } from './publicMember'
@@ -6,12 +7,16 @@ import Avatar from './Avatar.vue'
 import Icon from '@/components/ReadingIcon.vue'
 import { getLenis } from '@/plugins/smoothScroll'
 const props = defineProps({ id: String, fromColumn: Boolean })
-const actions = [
-  ['liked', 'heart', '点赞', '已赞'],
-  ['later', 'clock', '稍后读', '已加入稍后读'],
-  ['saved', 'bookmark', '收藏', '已收藏'],
-]
+const actions = computed(() => [
+  ['liked', 'heart', t('点赞', 'Like'), t('已赞')],
+  ['later', 'clock', t('稍后读'), t('已加入稍后读')],
+  ['saved', 'bookmark', t('收藏', 'Bookmark'), t('已收藏', 'Bookmarked')],
+])
 const { busy, error, run } = useAction()
+const progressError = '阅读进度未同步 · '
+const displayError = computed(() => error.value?.startsWith(progressError)
+  ? t('阅读进度未同步') + ' · ' + t(error.value.slice(progressError.length))
+  : t(error.value))
 const data = ref(),
   folder = ref(''),
   editing = ref(),
@@ -71,7 +76,7 @@ function commit() {
       if (r.stored === false) clearInterval(timer)
     })
     .catch((e) => {
-      if (live) error.value = '阅读进度未同步 · ' + e.message
+      if (live) error.value = progressError + e.message
     })
 }
 function visibility() {
@@ -171,22 +176,23 @@ function toggle(action) {
   change('item', { action, on: data.value.item[action] ? '0' : '1', folder: folder.value.trim() })
 }
 function remove(type, id) {
-  if (confirm('确认删除这条内容？'))
+  if (confirm(t('确认删除这条内容？')))
     change(type, { action: 'delete', id: String(id) }, () => {
       if (type === 'note') edit()
     })
 }
+const noteInput = ref(null)
 async function capture() {
   open.value = true
   await nextTick()
-  document.querySelector('.mc .panel textarea[aria-label="笔记"]')?.focus()
+  noteInput.value?.focus()
 }
 defineExpose({ reloadNotes: () => run(load) })
-const reply = computed(() => (parent.value ? '回复 ' + commentAuthor(parent.value, member.value).displayName : '发表站内评论'))
+const reply = computed(() => (parent.value ? t('回复 ') + commentAuthor(parent.value, member.value).displayName : t('发表站内评论')))
 </script>
 <template>
   <div class="mc">
-    <p v-if="error" role="alert">{{ error }} <button @click="run(load)">重试</button></p>
+    <p v-if="error" role="alert">{{ displayError }} <button @click="run(load)">{{ $t('重试') }}</button></p>
     <fieldset v-if="data?.signedIn" :disabled="busy">
       <div class="actions">
         <template v-if="available('library')">
@@ -199,28 +205,28 @@ const reply = computed(() => (parent.value ? '回复 ' + commentAuthor(parent.va
             <span>{{ data.item[action] ? selected : label }}<template v-if="action === 'liked'"> · {{ data.likes }}</template></span>
           </button>
           <label v-if="!data.item.saved" class="folder-field">
-            <input v-model="folder" maxlength="40" aria-label="收藏夹名称" placeholder="默认收藏" />
+            <input v-model="folder" maxlength="40" :aria-label="$t('收藏夹名称')" :placeholder="$t('默认收藏')" />
             <span class="input-count">{{ folder.length }} / 40</span>
           </label>
         </template>
         <button v-if="available('notes')" :aria-expanded="open" @click="open = !open">
-          私人笔记 · {{ data.notes.length }}
+          {{ $t('私人笔记 ·') }} {{ data.notes.length }}
         </button>
         <button v-if="data.history && resumeAt > 0 && resumeAt < 100" class="primary" @click="resume">
-          继续阅读 {{ resumeAt }}%
+          {{ $t('继续阅读') }} {{ resumeAt }}%
         </button>
       </div>
-      <button class="capture" v-if="excerpt && !open" @click="capture">保存划线到笔记</button>
+      <button class="capture" v-if="excerpt && !open" @click="capture">{{ $t('保存划线到笔记') }}</button>
       <section ref="editor" v-show="open" class="panel reader-notes">
-        <small>选中正文即可摘录，最多 1000 字，仅自己可见。</small>
+        <small>{{ $t('选中正文即可摘录，最多 1000 字，仅自己可见。') }}</small>
         <blockquote v-if="excerpt">{{ excerpt }}</blockquote>
-        <div class="reader-count">笔记<span class="input-count">{{ note.length }} / 4000</span></div>
+        <div class="reader-count">{{ $t('笔记') }}<span class="input-count">{{ note.length }} / 4000</span></div>
         <textarea
-          aria-label="笔记"
+          ref="noteInput" :aria-label="$t('笔记')"
           v-model="note"
           maxlength="4000"
           rows="3"
-          placeholder="记下想法…"
+          :placeholder="$t('记下想法…')"
         ></textarea>
         <div class="actions">
           <button
@@ -230,9 +236,9 @@ const reply = computed(() => (parent.value ? '回复 ' + commentAuthor(parent.va
               change('note', { id: editing ? String(editing.id) : '', body: note.trim(), excerpt }, () => edit())
             "
           >
-            {{ editing ? '更新笔记' : '保存笔记' }}
+            {{ editing ? $t('更新笔记') : $t('保存笔记') }}
           </button>
-          <button @click="edit()">清空</button>
+          <button @click="edit()">{{ $t('清空') }}</button>
         </div>
         <div class="line" v-for="n in data.notes" :key="n.id">
           <div>
@@ -240,18 +246,18 @@ const reply = computed(() => (parent.value ? '回复 ' + commentAuthor(parent.va
             {{ n.body }}
           </div>
           <div class="actions">
-            <button @click="edit(n)">编辑</button><button @click="remove('note', n.id)">删除</button>
+            <button @click="edit(n)">{{ $t('编辑') }}</button><button @click="remove('note', n.id)">{{ $t('删除') }}</button>
           </div>
         </div>
       </section>
     </fieldset>
     <p v-else-if="data && available('library')">
-      <router-link to="/account">登录后收藏、点赞或稍后阅读 ↗</router-link>
+      <router-link to="/account">{{ $t('登录后收藏、点赞或稍后阅读 ↗') }}</router-link>
     </p>
     <Teleport v-if="discussion && data && available('comments')" to="#member-discussion">
       <section class="mc">
         <fieldset class="panel" :disabled="busy">
-          <h2>站内讨论</h2>
+          <h2>{{ $t('站内讨论') }}</h2>
           <form
             v-if="data.signedIn"
             @submit.prevent="
@@ -269,24 +275,24 @@ const reply = computed(() => (parent.value ? '回复 ' + commentAuthor(parent.va
                 maxlength="1000"
                 required
                 rows="3"
-                placeholder="分享你的观点，评论将公开展示"
+                :placeholder="$t('分享你的观点，评论将公开展示')"
               ></textarea>
             </label>
             <div class="actions">
-              <button class="primary" :disabled="!draft.trim()">发送</button
-              ><button v-if="parent" type="button" @click="parent = null">取消回复</button>
+              <button class="primary" :disabled="!draft.trim()">{{ $t('发送') }}</button
+              ><button v-if="parent" type="button" @click="parent = null">{{ $t('取消回复') }}</button>
             </div>
           </form>
-          <router-link v-else to="/account">登录后参与讨论 ↗</router-link>
-          <p v-if="error" role="alert">{{ error }}</p>
-          <p v-if="!data.comments.length">还没有站内评论。</p>
+          <router-link v-else to="/account">{{ $t('登录后参与讨论 ↗') }}</router-link>
+          <p v-if="error" role="alert">{{ displayError }}</p>
+          <p v-if="!data.comments.length">{{ $t('还没有站内评论。') }}</p>
           <div class="line" v-for="c in data.comments" :key="c.id">
             <div>
               <router-link v-if="Number(c.publicPage) && isPublicId(c.publicId)" :to="home(c.publicId)"
                 ><Avatar :user="commentAuthor(c, member)" :size="26" /> {{ commentAuthor(c, member).displayName }}</router-link
               >
               <strong v-else><Avatar :user="commentAuthor(c, member)" :size="26" /> {{ commentAuthor(c, member).displayName }}</strong>
-              <small>{{ stamp(c.created) }} {{ c.replyTo ? ' · 回复 ' + c.replyTo : '' }}</small>
+              <small>{{ stamp(c.created) }} {{ c.replyTo ? $t(' · 回复 ') + c.replyTo : '' }}</small>
               <p>{{ c.body }}</p>
             </div>
             <div v-if="data.signedIn" class="actions">
@@ -296,9 +302,9 @@ const reply = computed(() => (parent.value ? '回复 ' + commentAuthor(parent.va
                   $refs.input.focus()
                 "
               >
-                回复
+                {{ $t('回复') }}
               </button>
-              <button v-if="Number(c.mine)" @click="remove('comment', c.id)">删除</button>
+              <button v-if="Number(c.mine)" @click="remove('comment', c.id)">{{ $t('删除') }}</button>
             </div>
           </div>
         </fieldset>

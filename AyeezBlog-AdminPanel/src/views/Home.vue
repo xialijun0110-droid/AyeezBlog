@@ -1,13 +1,12 @@
 <template>
   <div class="dashboard">
     <div class="dashboard-head">
-      <div class="head-left">
-        <span class="edition">OVERVIEW</span>
-        <h2 class="head-title">管理控制台</h2>
-      </div>
+      <h1 class="page-title">管理控制台</h1>
 
       <div class="head-right">
         <el-date-picker
+          v-if="calendarReady"
+          ref="calendar"
           v-model="dateRange"
           size="default"
           type="daterange"
@@ -18,26 +17,34 @@
           format="YYYY-MM-DD"
           unlink-panels
           :shortcuts="rangeShortcuts"
-          class="date-range"
           @change="loadDashboard"
         />
+        <!-- 日历会常驻两个月的日期单元。鼠标移入时准备，触屏和键盘可直接打开。 -->
+        <button v-else type="button" class="date-trigger el-date-editor el-date-editor--daterange el-input__wrapper el-range-editor"
+          aria-haspopup="dialog" @pointerenter="prepareCalendar" @click="openCalendar">
+          <el-icon class="el-range__icon"><Calendar /></el-icon>
+          <span class="el-range-input">{{ dateRange[0] || '开始日期' }}</span>
+          <span class="el-range-separator">至</span>
+          <span class="el-range-input">{{ dateRange[1] || '结束日期' }}</span>
+        </button>
         <el-button type="primary" size="default" :loading="loadingDashboard" @click="loadDashboard">
+          <template #icon><Refresh /></template>
           刷新流量
         </el-button>
       </div>
     </div>
 
     <el-alert v-if="dashboardFailed" type="error" :closable="false" title="流量数据加载失败，请点击「刷新流量」重试。" />
-    <el-skeleton v-else-if="loadingDashboard && !loaded" :rows="4"/>
-    <div class="metric-row" v-show="!dashboardFailed && loaded">
+    <!-- 首屏直接复用指标和图表的响应式布局，避免数据返回后把最新评论推下去。 -->
+    <div class="metric-row" v-show="!dashboardFailed" :aria-busy="!loaded" :inert="!loaded">
       <el-card shadow="never" class="metric-card">
-        <div class="metric-label">总访问量（PV）</div>
+        <div class="metric-label">总访问量（PV）<el-icon><View /></el-icon></div>
         <div class="metric-value">{{ pageViews || 0 }}</div>
         <div class="metric-extra">今日 PV：{{ todayPoint.pageViews }}</div>
       </el-card>
 
       <el-card shadow="never" class="metric-card">
-        <div class="metric-label">总访客量（UV）</div>
+        <div class="metric-label">总访客量（UV）<el-icon><User /></el-icon></div>
         <div class="metric-value">{{ uniqueVisitors || 0 }}</div>
         <div class="metric-extra">今日 UV：{{ todayPoint.uniqueVisitors }}</div>
       </el-card>
@@ -45,7 +52,13 @@
 
     <p class="chart-empty" v-if="!dashboardFailed && !loadingDashboard && !history.length">所选日期暂无访问趋势</p>
     <el-alert v-if="chartFailed && !dashboardFailed" type="error" :closable="false" title="图表加载失败，请点击「刷新流量」重试。" />
-    <el-row :gutter="16" class="chart-row" v-show="!dashboardFailed && !chartFailed && history.length">
+    <el-row
+      v-show="!dashboardFailed && !chartFailed && (!loaded || history.length)"
+      :gutter="12"
+      class="chart-row"
+      :aria-busy="chartsPending"
+      :inert="chartsPending"
+    >
       <el-col :span="24" :lg="12">
         <el-card shadow="never" class="chart-card">
           <template #header>
@@ -117,12 +130,12 @@
 
 <script>
 import { ElCard, ElCol, ElDatePicker, ElRow, ElTable, ElTableColumn } from 'element-plus'
+import { Calendar, Refresh, View, User } from '@element-plus/icons-vue'
 import { markRaw } from 'vue'
 import request from '@/utils/request'
-import { setCommentsUrl } from '@/utils/twikoo'
-import { readPageState, savePageState } from '@/utils/navigation'
+import { fetchLatestComments, setCommentsUrl } from '@/utils/twikoo'
+import { afterPageEnter, readPageState, savePageState } from '@/utils/navigation'
 import { getAdminDashboardStats, getPostList } from '@/api'
-import { htmlToText, mapCommentPathToPagePath, twikooKeysForUrl, twikooCommentGet } from '@/utils/twikoo'
 
 const pad2 = (n) => (n < 10 ? `0${n}` : `${n}`)
 const formatYmd = (d) => {
@@ -137,24 +150,27 @@ const lastNDaysRange = (n) => {
   return [formatYmd(start), formatYmd(end)]
 }
 
+const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve))
 let initChart
 
 export default {
-  components: { ElCard, ElCol, ElDatePicker, ElRow, ElTable, ElTableColumn },
+  components: { Calendar, Refresh, View, User, ElCard, ElCol, ElDatePicker, ElRow, ElTable, ElTableColumn },
   name: 'Home',
   data() {
     const saved = readPageState()
     return {
       dateRange: saved.dateRange || lastNDaysRange(14),
+      calendarReady: false,
       disposed: false,
       statsRequest: 0,
+      chartRevision: 0,
       loaded: false,
       chartFailed: false,
 
       loadingDashboard: true,
       dashboardFailed: false,
       commentsFailed: false,
-      loadingComments: false,
+      loadingComments: true,
 
       pageViews: 0,
       uniqueVisitors: 0,
@@ -185,6 +201,9 @@ export default {
     }
   },
   computed: {
+    chartsPending() {
+      return !this.totalChart || !this.dailyChart
+    },
     todayPoint() {
       const list = Array.isArray(this.history) ? this.history : []
       if (!list.length) return { pageViews: 0, uniqueVisitors: 0 }
@@ -196,7 +215,10 @@ export default {
     },
   },
   mounted() {
-    this.themeObserver = new MutationObserver(() => this.renderCharts())
+    this.pageEntered = afterPageEnter(this.$el)
+    this.themeObserver = new MutationObserver(() => {
+      if (this.totalChart) this.renderCharts()
+    })
     this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
     this.loadDashboard()
     this.loadLatestComments()
@@ -218,13 +240,20 @@ export default {
     if (this.dailyChart) this.dailyChart.dispose()
   },
   methods: {
+    prepareCalendar(event) {
+      if (event.pointerType === 'mouse' && event.currentTarget !== document.activeElement) this.calendarReady = true
+    },
+    async openCalendar() {
+      this.calendarReady = true
+      await this.$nextTick()
+      this.$refs.calendar?.focus()
+      this.$refs.calendar?.handleOpen()
+    },
     async loadDashboard() {
       const requestId = ++this.statsRequest
       this.loadingDashboard = true
       this.dashboardFailed = false
       this.chartFailed = false
-      // 工作台挂载后再并行取趋势图与数据。图表下载失败不能阻塞指标，也不能在快速离开时产生未处理的拒绝。
-      const charts = initChart ? null : import('@/utils/dashboardCharts').catch(error => ({ error }))
       try {
         const [startDate, endDate] = Array.isArray(this.dateRange) ? this.dateRange : []
         const params =
@@ -245,32 +274,42 @@ export default {
       } finally {
         if (requestId === this.statsRequest) this.loadingDashboard = false
       }
-      if (!this.history.length) return
+      await this.renderCharts()
+    },
+
+    async renderCharts() {
+      if (this.disposed || this.loadingDashboard || this.dashboardFailed || this.chartFailed || !this.history.length) return
+      const requestId = this.statsRequest
+      const revision = ++this.chartRevision
+      // 切换日期、主题或离开页面，旧任务不能再绘制已过期的图表。
+      const stale = () => requestId !== this.statsRequest || revision !== this.chartRevision
       try {
-        if (!initChart) {
-          const result = await charts
-          if (result.error) throw result.error
-          initChart = result.init
+        // 指标请求和页面过渡并行。图表模块及两次首绘留到入场结束后，分别让出一帧。
+        await this.pageEntered
+        if (stale()) return
+        if (!initChart) initChart = (await import('@/utils/dashboardCharts')).init
+        if (!this.totalChart) await nextFrame()
+        if (stale()) return
+
+        const { totalOption, dailyOption } = this.chartOptions()
+        this.resizeCharts()
+        if (!this.totalChart) this.totalChart = markRaw(initChart(this.$refs.totalChartRef))
+        this.totalChart.setOption(totalOption)
+
+        if (!this.dailyChart) {
+          await nextFrame()
+          if (stale()) return
+          this.dailyChart = markRaw(initChart(this.$refs.dailyChartRef))
         }
-        await this.$nextTick()
-        if (requestId === this.statsRequest) this.renderCharts()
+        this.dailyChart.setOption(dailyOption)
       } catch (e) {
-        if (requestId !== this.statsRequest) return
+        if (stale()) return
         this.chartFailed = true
         console.error('绘制访问趋势失败:', e)
       }
     },
 
-    renderCharts() {
-      if (!initChart || this.disposed || this.loadingDashboard || this.dashboardFailed || !this.history.length) return
-
-      const totalEl = this.$refs.totalChartRef
-      const dailyEl = this.$refs.dailyChartRef
-      if (!totalEl || !dailyEl) return
-
-      if (!this.totalChart) this.totalChart = markRaw(initChart(totalEl))
-      if (!this.dailyChart) this.dailyChart = markRaw(initChart(dailyEl))
-
+    chartOptions() {
       const xData = this.history.map((i) => i.date)
       const pvData = this.history.map((i) => i.pageViews || 0)
       const uvData = this.history.map((i) => i.uniqueVisitors || 0)
@@ -369,9 +408,7 @@ export default {
         },
       }
 
-      this.resizeCharts()
-      this.totalChart.setOption(totalOption)
-      this.dailyChart.setOption(dailyOption)
+      return { totalOption, dailyOption }
     },
 
     buildLegendSelected(list) {
@@ -418,32 +455,6 @@ export default {
       return d.toLocaleString('zh-CN', { hour12: false })
     },
 
-    async fetchTopCommentsForUrl(rawUrl, limitPerUrl = 3) {
-      const keys = twikooKeysForUrl(rawUrl)
-      const dedup = new Map()
-
-      for (const k of keys) {
-        if (this.disposed || dedup.size >= limitPerUrl) break
-        const res = await twikooCommentGet({ url: k })
-        const data = Array.isArray(res?.data) ? res.data : []
-        for (const c of data) {
-          if (!c || !c.id) continue
-          if (dedup.has(c.id)) continue
-
-          const text = c.commentText || c.text || htmlToText(c.comment)
-          dedup.set(c.id, {
-            id: c.id,
-            nick: c.nick || '匿名',
-            created: c.created,
-            page: mapCommentPathToPagePath(rawUrl),
-            text,
-          })
-        }
-      }
-
-      return Array.from(dedup.values()).slice(0, limitPerUrl)
-    },
-
     async loadLatestComments() {
       this.loadingComments = true
       this.commentsFailed = false
@@ -454,56 +465,20 @@ export default {
         if (!site.comments && !import.meta.env.VITE_TWIKOO_URL) return
         setCommentsUrl(site.comments)
         const resp = await getPostList({ page: 1, pageSize: 20, orderBy: 'update_time', orderType: 'desc' })
-        const posts = resp?.rows || []
-
-        // 为了避免拉全站所有页面，这里取“最新评论更可能出现的页面”：
-        // 1) 留言页 /comments、友链页 /link
-        // 2) 最近更新的若干篇文章（取前 8 篇）
-        const urlKeys = ['/comments', '/link', ...posts.slice(0, 8).map((p) => `/posts/${p.id}`)]
-
-        const out = []
-        const concurrency = 3
-        let idx = 0
-        let failedPages = 0
-
-        const worker = async () => {
-          while (!this.disposed && idx < urlKeys.length) {
-            const u = urlKeys[idx++]
-            try {
-              const items = await this.fetchTopCommentsForUrl(u, 3)
-              out.push(...items)
-            } catch (e) {
-              failedPages++
-              console.warn('拉取评论失败:', u, e)
-            }
-          }
-        }
-
-        const workers = Array.from({ length: Math.min(concurrency, urlKeys.length) }, () => worker())
-        await Promise.all(workers)
-        this.commentsFailed = failedPages === urlKeys.length
-
-        const dedup = new Map()
-        for (const c of out) {
-          if (!c?.id) continue
-          dedup.set(c.id, c)
-        }
-
-        const list = Array.from(dedup.values())
-          .sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0))
-          .slice(0, 10)
-          .map((x) => ({
-            ...x,
-            timeText: this.formatTime(x.created),
-            text: x.text || '',
-          }))
-
-        this.latestComments = list
+        const { items, failed } = await fetchLatestComments(resp?.rows || [], () => this.disposed)
+        this.commentsFailed = failed
+        this.latestComments = items.map(item => ({
+          ...item,
+          timeText: this.formatTime(item.created),
+          text: item.text || '',
+        }))
       } catch (e) {
         console.error('加载最新评论失败:', e)
         this.commentsFailed = true
       } finally {
-        this.loadingComments = false
+        // 即使接口立即返回，也不在切页时额外挂载评论表格。
+        await this.pageEntered
+        if (!this.disposed) this.loadingComments = false
       }
     },
   },
@@ -511,17 +486,12 @@ export default {
 </script>
 
 <style scoped>
-.dashboard {
-  max-width: 1240px;
-  margin: 0 auto;
-}
-
 .dashboard-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 26px;
+  margin-bottom: 12px;
 }
 
 .head-right {
@@ -529,31 +499,29 @@ export default {
   align-items: center;
   gap: 10px;
 }
-
-.date-range {
-  width: 280px;
-}
+.head-right :deep(.el-date-editor) { height: 34px; }
+.date-trigger { border: 0; cursor: pointer; }
+.date-trigger::after { content: ''; width: 14px; }
 
 .metric-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-
-.metric-card {
-  min-height: 110px;
-  position:relative;
+  gap: 12px;
+  margin-bottom: 12px;
 }
 
 .metric-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   color: var(--quiet);
   font-size: 13px;
   margin-bottom: 8px;
 }
 
 .metric-value {
-  font: 36px/1.15 var(--mono);
+  font: 30px/1.15 var(--el-font-family);
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
   color: var(--ink);
 }
@@ -564,10 +532,26 @@ export default {
   font-size: 13px;
 }
 
-.chart-empty {text-align:center;padding:24px 0;color:var(--quiet)}
-.chart-row {
-  margin-bottom: 16px;
+.metric-row[aria-busy="true"] :is(.metric-value, .metric-extra) {
+  position: relative;
+  color: transparent;
 }
+.metric-row[aria-busy="true"] :is(.metric-value, .metric-extra)::before {
+  content: '';
+  position: absolute;
+  inset: 12% auto 12% 0;
+  width: min(90px, 80%);
+  border-radius: 5px;
+  background: var(--thin);
+}
+.chart-row[aria-busy="true"] .chart-controls { opacity: .55; }
+.chart-row[aria-busy="true"] .chart {
+  background: var(--wash);
+  border-radius: 8px;
+}
+
+.chart-empty {text-align:center;padding:24px 0;color:var(--quiet)}
+.chart-row { row-gap: 12px; }
 
 .chart {
   height: 320px;
@@ -588,7 +572,7 @@ export default {
 }
 
 .comments-card {
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
 .comments-head {
@@ -610,18 +594,7 @@ export default {
   padding: 6px 0;
 }
 
-.metric-card::after {
-  content: '';
-  position: absolute;
-  right: 22px;
-  top: 24px;
-  width: 32px;
-  height: 9px;
-  background: repeating-linear-gradient(-45deg, currentColor 0 1px, transparent 1px 4px);
-  color: var(--quiet);
-}
-.metric-card + .metric-card::after {color:var(--note)}
-.chart-row{row-gap:16px}
+.metric-label .el-icon { font-size: 18px; color: var(--note); }
 @media (max-width: 960px) {
   .dashboard-head {align-items:flex-start;flex-direction:column}
   .head-right{width:100%;flex-wrap:wrap}
@@ -629,20 +602,19 @@ export default {
 }
 @media (max-width: 768px) {
   .metric-row { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .metric-row :deep(.el-card__body) { padding: 14px }
-  .metric-card::after { display: none }
+  .metric-label .el-icon { display: none; }
   .metric-value { font-size: 26px; overflow-wrap:anywhere }
   .chart {
     height: 260px;
   }
-  .chart-row {
-    margin-bottom: 12px;
+  .head-right :deep(.el-date-editor) { height: 44px; min-width: 244px; }
+}
+@media (max-width: 480px) {
+  .chart-controls :deep(.el-checkbox-group) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 8px;
   }
-
-  :deep(.chart-controls .el-checkbox-group) {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 12px;
-  }
+  .head-right .el-button { flex: auto; }
 }
 </style>

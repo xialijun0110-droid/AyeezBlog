@@ -9,6 +9,7 @@ const paper = '#' + id + '-print'
 const desk = ref(null)
 const lamp = ref(true)
 const hello = ref(false)
+const meteor = ref(false)
 const steam = ref(false)
 const ripples = ref([])
 const maxRipples = 12
@@ -58,6 +59,7 @@ function syncPlayback() {
   if (!inView || document.hidden) {
     scrolling = false
     setPlaying(false)
+    meteor.value = false
     if (ripples.value.length) ripples.value = []
     return
   }
@@ -119,7 +121,11 @@ onBeforeUnmount(() => {
 function greet() {
   clearTimeout(helloTimer)
   hello.value = true
-  helloTimer = setTimeout(() => { hello.value = false }, 2600)
+  helloTimer = setTimeout(() => { hello.value = false }, 3200)
+}
+
+function shoot() {
+  if (inView && !document.hidden && motionEnabled()) meteor.value = true
 }
 
 function warmCup() {
@@ -147,7 +153,7 @@ const stars = [[102,132],[170,201],[252,79],[353,123],[425,57],[537,94],[663,146
 
 <template>
   <div ref="desk" class="lake-desk" :class="{ lit: lamp, hello }" data-no-trail>
-    <svg viewBox="0 0 1536 1024" role="img" aria-label="西湖边写代码的少年，窗外是小船、拱桥和远山">
+    <svg viewBox="0 0 1536 1024" role="img" :aria-label="$t('西湖边写代码的少年，窗外是小船、拱桥和远山')">
       <defs>
         <!-- 所有裁切都沿用同一张原画的坐标。夜色保留书签和柳叶的暖黄，纸色与全站同步。 -->
         <image :id="id" :href="drawing" width="1536" height="1024" fetchpriority="high" />
@@ -169,6 +175,9 @@ const stars = [[102,132],[170,201],[252,79],[353,123],[425,57],[537,94],[663,146
         </radialGradient>
         <linearGradient :id="id + '-face'" x1="0" x2=".85" y1=".75" y2=".4">
           <stop stop-color="#ffda98" stop-opacity=".66"/><stop offset="1" stop-color="#ffcd85" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient :id="id + '-tail'" x1="0" y1="1" x2="1" y2="0">
+          <stop stop-color="#fff3c7"/><stop offset="1" stop-color="#ffe6a1" stop-opacity="0"/>
         </linearGradient>
         <clipPath :id="id + '-sky'">
           <path d="M390 0H863V281L810 288L730 275L646 305L601 301L544 315L457 288L390 302Z"/>
@@ -204,6 +213,11 @@ const stars = [[102,132],[170,201],[252,79],[353,123],[425,57],[537,94],[663,146
           <g class="stars" fill="#ffe4a0">
             <circle v-for="([x,y], i) in stars" :key="x" :cx="x" :cy="y" :r="i%3+1.6" />
             <path d="M210 105l3 12 12 3-12 3-3 12-3-12-12-3 12-3ZM780 104l3 14 13 3-13 3-3 14-3-14-13-3 13-3Z"/>
+          </g>
+          <g v-if="meteor" class="meteor" @animationend="meteor = false" @animationcancel="meteor = false">
+            <path d="M-1 -4L166 -57L1 4Z" :fill="paint('tail')"/>
+            <circle r="21" :fill="paint('halo')"/>
+            <circle r="4.5" fill="#fff7d4"/>
           </g>
         </g>
         <g :clip-path="paint('sky')">
@@ -241,9 +255,11 @@ const stars = [[102,132],[170,201],[252,79],[353,123],[425,57],[537,94],[663,146
         <g class="crossing">
           <g class="skiff"><use :href="paper" :clip-path="paint('boat')"/></g>
         </g>
-        <ellipse v-for="drop in ripples" :key="drop.id" class="ripple" :cx="drop.x" :cy="drop.y" rx="65" ry="13"
-          fill="none" stroke="currentColor" stroke-width="2.5"
-          @animationend="clearRipple(drop)" @animationcancel="clearRipple(drop)"/>
+        <g v-for="drop in ripples" :key="drop.id" class="ripple" fill="none"
+          @animationend="clearRipple(drop)" @animationcancel="clearRipple(drop)">
+          <ellipse :cx="drop.x" :cy="drop.y" rx="65" ry="13" stroke="currentColor" stroke-width="2.5"/>
+          <ellipse :cx="drop.x" :cy="drop.y" rx="48" ry="9" class="glints" stroke-width="5" stroke-dasharray="34 18 15 32"/>
+        </g>
       </g>
       <g class="writer">
         <g class="breath">
@@ -264,7 +280,15 @@ const stars = [[102,132],[170,201],[252,79],[353,123],[425,57],[537,94],[663,146
         <!-- 以屏幕的透视画一层终端，避开键盘和双手。 -->
         <path fill="#121210" d="M402 534Q399 521 416 522L703 509Q716 507 719 522L776 701L764 717L730 701L678 700L631 754L479 777Z"/>
         <g transform="matrix(1 -.064 .295 1 435 545)" font-family="monospace" fill="#ffda51">
-          <text class="message" x="6" y="112" font-size="31" font-weight="bold">Hello, World!</text>
+          <!-- 将等宽字符连同光标按步揭开，保留屏幕原有的透视。 -->
+          <g class="message">
+            <clipPath :id="id + '-typing'">
+              <rect class="typing" x="6" y="78" width="228" height="44"/>
+            </clipPath>
+            <text x="6" y="112" font-size="31" font-weight="bold" textLength="228" lengthAdjust="spacingAndGlyphs"
+              :clip-path="paint('typing')">Hello, World!</text>
+            <path class="typing" d="M237 86V116" stroke="#fff" stroke-width="4"/>
+          </g>
           <g class="code" stroke-linecap="round" stroke-width="8" fill="none">
             <path stroke="#ffcf26" d="M4 3H35M34 21H90M53 38H77M35 72H83M54 89H80"/>
             <path stroke="#f1f1ea" d="M51 3H120M93 38H180M53 55H126M87 89H126M55 107H158"/>
@@ -296,10 +320,11 @@ const stars = [[102,132],[170,201],[252,79],[353,123],[425,57],[537,94],[663,146
       </g>
       <g class="willow"><use :href="paper" :clip-path="paint('willow')"/></g>
     </svg>
-    <button type="button" class="light-switch" aria-label="书桌台灯" :aria-pressed="lamp" @click="lamp = !lamp"/>
-    <button type="button" class="water" aria-label="轻点湖面泛起涟漪" @click="ripple"/>
-    <button type="button" class="cup" aria-label="让咖啡冒热气" @click="warmCup"/>
-    <button type="button" class="laptop" aria-label="在电脑上显示 Hello, World!" @click="greet"/>
+    <button type="button" class="moon-switch" :aria-label="$t('轻点月亮，划过一颗流星')" @click="shoot"/>
+    <button type="button" class="light-switch" :aria-label="$t('书桌台灯')" :aria-pressed="lamp" @click="lamp = !lamp"/>
+    <button type="button" class="water" :aria-label="$t('轻点湖面泛起涟漪')" @click="ripple"/>
+    <button type="button" class="cup" :aria-label="$t('让咖啡冒热气')" @click="warmCup"/>
+    <button type="button" class="laptop" :aria-label="$t('在电脑上显示 Hello, World!')" @click="greet"/>
   </div>
 </template>
 
@@ -311,6 +336,7 @@ button {
   border:none; border-radius:16%; background:transparent; touch-action:manipulation;
   -webkit-tap-highlight-color:transparent;
 }
+.moon-switch { display:none; left:34.7%; top:18%; translate:-50% -50%; width:11%; height:17%; border-radius:50%; }
 .light-switch { left:13%; top:30%; width:13%; height:14%; }
 .water { display:none; left:26%; bottom:51%; width:35%; height:9%; min-height:24px; }
 .cup { left:19%; top:70%; width:9%; height:12%; }
@@ -319,18 +345,20 @@ button {
 html.dark:not([data-theme-changing]) .day-ink,
 html:not(.dark, [data-theme-changing]) .ink-night { display:none; }
 .ink-night { opacity:var(--theme-dark); }
-.nightfall, .moon, .lamp-glow { opacity:0; }
+.nightfall, .moon, .lamp-glow, .meteor { opacity:0; }
 .moon { transform:translateY(150px); }
 .bulb { fill:#59472b; }
 .lit .bulb { fill:#ffdc4e; }
 .lit .lamp-glow { opacity:.3; }
-.reflection { stroke:#ffcc25; stroke-width:3.5; }
+.reflection, .glints { stroke:#ffcc25; }
+.reflection { stroke-width:3.5; }
 html.dark .lake-desk {
   & .nightfall, & .moon, &.lit .lamp-glow { opacity:1; }
   & .moon { transform:translateY(0); }
   & .daylight, & .sun { opacity:0; }
   & .sun { transform:translateY(149px); }
-  & .reflection { stroke:#ffeab0; }
+  & .reflection, & .glints { stroke:#ffeab0; }
+  & .reflection { transform:translateX(26px); }
   &.lit .bulb { fill:#fff0b6; }
 }
 .vapor { opacity:.68; }
@@ -342,13 +370,19 @@ html.dark .lake-desk {
 
 /* 主题色跟随全站，日月、窗灯在同一位置连续反向过渡，无需重建场景。 */
 @media screen and (prefers-reduced-motion:no-preference) {
+  html.dark:not([data-motion="off"],[data-motion="reduced"]) .lake-desk {
+    & .moon-switch { display:block; }
+    & .meteor { animation:shoot .85s ease-in-out both; }
+  }
   html:not([data-motion="off"],[data-motion="reduced"]) .lake-desk {
     & .water { display:block; }
     & .sun, & .moon { transition:transform .64s cubic-bezier(.35,.08,.2,1), opacity .44s ease; }
     & .nightfall, & .daylight { transition:opacity .48s ease; }
-    & .reflection { transition:stroke .46s; animation:glint 2.4s ease-in-out infinite alternate; }
-    & .bulb { transition:fill .18s ease-out; }
-    & .lamp-glow, & .code, & .message { transition:opacity .24s var(--motion-out); }
+    & .reflection { transition:stroke .46s, transform .64s ease-in-out; animation:glint 2.4s ease-in-out infinite alternate; }
+    & .bulb { transition:fill .28s ease-out; }
+    & .lamp-glow { transition:opacity .46s ease-in-out; }
+    & .code, & .message { transition:opacity .16s ease-out; }
+    &.hello .typing { animation:type .84s steps(13) .16s backwards; }
     & .burst { transition:opacity .38s ease-out; }
     & .warm .burst { transition-duration:.16s; }
     & .stars { animation:glint 5s ease-in-out infinite alternate; }
@@ -374,6 +408,12 @@ html.dark .lake-desk {
   }
   html.dark .lake-desk .flock, html:not(.dark) .lake-desk .stars { animation-play-state:paused; }
 }
+@keyframes shoot {
+  from { transform:translate(726px,25px); opacity:0; }
+  18%, 68% { opacity:1; }
+  to { transform:translate(238px,193px); opacity:0; }
+}
+@keyframes type { from { transform:translateX(-228px); } }
 @keyframes glint { to { opacity:.52; } }
 @keyframes drift { from { transform:translateX(-8px); } to { transform:translateX(12px); opacity:.48; } }
 @keyframes bob { 50% { transform:translateY(3px); } }

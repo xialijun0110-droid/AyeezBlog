@@ -19,7 +19,7 @@ watch(status, (text, _, onCleanup) => {
               stroke-linecap="round" stroke-linejoin="round" />
           </svg>
         </slot>
-        {{ status }}
+        {{ $t(status) }}
       </div>
     </Transition>
   </Teleport>

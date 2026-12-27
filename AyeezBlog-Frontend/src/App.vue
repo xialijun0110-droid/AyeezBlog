@@ -2,7 +2,7 @@
 import { computed, provide, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { site } from './studio'
-import { useCompactNav } from './useCompactNav'
+import { useCompactNav, useMediaQuery } from './useCompactNav'
 import { motionEnabled } from './utils/motion'
 import { isAuthorPage } from './utils/authorProfile'
 import { member, clearMember } from './center/member'
@@ -24,16 +24,19 @@ const main = ref(null)
 const authorPage = computed(() => isAuthorPage(route.name))
 const detailPage = computed(() => ['PostDetail', 'ProjectDetail'].includes(route.name))
 const compact = useCompactNav()
+// 手机横屏时仍可从归档返回技能列表，不改变主导航的折叠断点。
+const phoneLandscape = useMediaQuery('(pointer: coarse) and (max-height: 500px) and (orientation: landscape)')
 const secondaryPages = ['explore', 'Links', 'Comments', 'Logs', 'Privacy', 'support']
 const showPageBack = computed(() => {
   // 桌面主导航栏目不再重复显示返回，小屏个人信息页由 AuthorNav 提供返回。
   if (authorPage.value) return !compact.value && !['projects', 'About'].includes(route.name)
-  return secondaryPages.includes(route.name) || (compact.value && ['Archive', 'Talks'].includes(mainTab.value))
+  if (route.name === 'Archive') return compact.value || phoneLandscape.value
+  return secondaryPages.includes(route.name) || (compact.value && ['OpenSourcePicks', 'Talks'].includes(mainTab.value))
 })
 // 页头和简历页独立挂载，只共享当前可用的导入、新建操作。
 provide(resumeActionsKey, shallowRef(null))
 // 按导航顺序决定转场方向，站长的个人简历从「关于我」进入。
-const tabs = ['Home', 'Journey', 'projects', 'opensource', 'Archive', 'Talks', 'ResumeIntro', 'About', 'resume', 'support']
+const tabs = ['Home', 'Journey', 'projects', 'opensource', 'Archive', 'OpenSourcePicks', 'Talks', 'ResumeIntro', 'About', 'resume', 'support']
 const isPrimary = name => tabs.includes(name) && !isAuthorPage(name) && name !== 'support'
 
 function sessionChanged() {
@@ -53,6 +56,8 @@ const pageKey = computed(() => {
   // 连续查看模板或切换专栏时保留已加载的目录。
   return ['ResumeTemplatePreview', 'Columns'].includes(route.name) ? route.name : route.path
 })
+// 每条首页记录独立恢复文章筛选和技能。只重建内容，避免同页参数变化时重播外层转场。
+const homeEntryKey = computed(() => route.name === 'Home' ? `${history.state?.position}:${route.fullPath}` : undefined)
 // 阅读页和账号页包含固定定位的侧栏或画布，避免给它们的父级添加位移。
 const fadePages = ['PostDetail', 'Columns', 'ProjectDetail', 'AlbumDetail', 'TalkDetail', 'Account', 'MemberPage', 'Privacy']
 
@@ -81,11 +86,12 @@ function leaveTab(el, done) {
   }
 }
 
-// 详情页和更多菜单沿用各自的入场动画。
+// 滚动后切换栏目时旧页不会覆盖新页，沿用短淡入。页首已有淡出时不叠加。
 watch(mainTab, (name, previous, onCleanup) => {
-  if (isPrimary(name) && isPrimary(previous)) return
+  const switchingTabs = isPrimary(name) && isPrimary(previous)
+  if (switchingTabs && leaving) return
   if (!previous || isResumeTab(name) || !main.value?.animate || !motionEnabled()) return
-  const fade = fadePages.includes(name) || authorPage.value || (isAuthorPage(previous) && isPrimary(name))
+  const fade = switchingTabs || fadePages.includes(name) || authorPage.value || (isAuthorPage(previous) && isPrimary(name))
   if (!fade && !tabs.includes(name) && !moreTabs.includes(name)) return
   const start = { opacity: .76 }
   if (!fade) {
@@ -110,9 +116,9 @@ watch(mainTab, (name, previous, onCleanup) => {
     </Header>
     <main ref="main" class="app-main"
       :class="{ 'tab-stack': isPrimary(mainTab), 'tab-layout': tabs.includes(mainTab) || moreTabs.includes(mainTab) }"
-      :aria-label="route.meta.resumeTool ? route.meta.title : undefined">
+      :aria-label="route.meta.resumeTool ? $t(route.meta.title) : undefined">
       <div v-if="showPageBack" class="page-width page-tools">
-        <PageBack v-if="authorPage && site.menu.includes('about')" fallback="/about" fallback-label="返回关于我" />
+        <PageBack v-if="authorPage && site.menu.includes('about')" fallback="/about" :fallback-label="$t('返回关于我')" />
         <PageBack v-else />
       </div>
       <!-- 查看详情时保留来源页。阅读计时和详情页的事件监听仍随页面销毁。 -->
@@ -127,7 +133,9 @@ watch(mainTab, (name, previous, onCleanup) => {
       </router-view>
       <router-view v-else-if="isPrimary(mainTab)" v-slot="{ Component }">
         <Transition :css="false" @leave="leaveTab">
-          <div :key="pageKey" class="tab-page"><component :is="Component" /></div>
+          <div :key="pageKey" class="tab-page">
+            <component :is="Component" :key="homeEntryKey" />
+          </div>
         </Transition>
       </router-view>
       <router-view v-else :key="pageKey" />

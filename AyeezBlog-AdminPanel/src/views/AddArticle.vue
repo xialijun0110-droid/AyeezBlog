@@ -229,6 +229,7 @@
 import { ElDatePicker, ElProgress, ElUpload } from 'element-plus'
 import WriterTools from '../components/WriterTools.vue';
 import fm from 'front-matter';
+import { mayHaveMath } from '../../../AyeezBlog-AuthUI/articleRendering.mjs';
 import { dump } from 'js-yaml';
 import MediaUpload from '@/components/MediaUpload.vue'
 import { goBack, previousPage } from '@/utils/navigation'
@@ -717,7 +718,7 @@ export default {
         // dollars 模式至少需要两个 $。有公式时并行加载两部分，空白编辑器不请求预览资源。
         const [{ renderArticlePreview }, math] = await Promise.all([
           import('../utils/articlePreview.js'),
-          body.indexOf('$') !== body.lastIndexOf('$') ? import('../utils/articleMath.js') : null
+          mayHaveMath(body) ? import('../utils/articleMath.js') : null
         ]);
         // 首次下载期间可能已经继续输入、重置或离开页面。
         if (revision !== this.previewRevision) return;
@@ -898,26 +899,19 @@ export default {
   /* 两栏等高，给固定顶栏和上下各 16px 留白。 */
   --editor-pane-h: calc(100vh - var(--studio-bar-height, 0px) - 32px);
 
-  padding: 20px 22px 24px;
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 1400px;
-  margin: 0 auto;
 }
 
 .article-page-header {
-  margin-bottom: 20px;
-  padding-bottom: 18px;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--article-border);
 }
 
 .article-page-title {
-  margin: 0 0 8px;
-  font-size: 1.5rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--ink);
+  margin-bottom: 4px;
 }
 
 .article-page-desc {
@@ -930,16 +924,16 @@ export default {
 .article-meta-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.85fr);
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: 12px;
+  margin-bottom: 12px;
   align-items: start;
 }
 
 .article-panel {
   background: var(--article-surface);
   border: 1px solid var(--article-border);
-  border-radius: 12px;
-  padding: 18px 20px;
+  border-radius: var(--card-radius);
+  padding: var(--panel-padding);
 }
 
 .article-panel--editor {
@@ -1060,7 +1054,7 @@ export default {
 .editor-pane__body {
   flex: 1;
   min-height: 0;
-  padding: 12px 14px 14px;
+  padding: var(--panel-padding);
   overflow: auto;
   background: var(--base);
 }
@@ -1114,7 +1108,7 @@ export default {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 12px 14px 14px;
+  padding: var(--panel-padding);
   background: var(--wash);
 }
 
@@ -1310,7 +1304,6 @@ export default {
 
 @media (max-width: 768px) {
   .add-article {
-    padding: 14px 12px 18px;
     --editor-pane-h: min(72vh, calc(100vh - 140px));
   }
 

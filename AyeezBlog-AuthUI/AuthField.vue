@@ -1,14 +1,16 @@
-<script setup>
-import { ref } from 'vue'
+<script setup lang="ts">
+import { useAuthTranslate } from './useAuthTranslate'
+import { ref, type PropType } from 'vue'
 import { usePasswordLimit } from './passwordLimit'
 
+const t = useAuthTranslate()
 defineOptions({ inheritAttrs: false })
 const props = defineProps({
   showCount: Boolean,
   passwordLimit: Number,
   id: { type: String, required: true },
   label: { type: String, required: true },
-  icon: { type: String, required: true },
+  icon: { type: String as PropType<keyof typeof paths>, required: true },
   hint: String,
   type: { type: String, default: 'text' },
 })
@@ -20,7 +22,7 @@ const paths = {
   mail: 'M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM2 6l10 7L22 6',
 }
 const model = defineModel({ type: String, required: true })
-const input = ref(null)
+const input = ref<HTMLInputElement | null>(null)
 const visible = ref(false)
 const { warning, beforeInput } = usePasswordLimit(input, model, () => props.passwordLimit)
 defineExpose({ focus: () => input.value?.focus(), reportValidity: () => input.value?.reportValidity() })
@@ -37,7 +39,7 @@ defineExpose({ focus: () => input.value?.focus(), reportValidity: () => input.va
       {{ model.length }} / {{ $attrs.maxlength }}
     </span>
     <span v-if="warning" class="password-warning" role="alert">{{ warning }}</span>
-    <button v-if="type === 'password'" type="button" :aria-label="visible ? '隐藏密码' : '显示密码'"
+    <button v-if="type === 'password'" type="button" :aria-label="visible ? t('隐藏密码') : t('显示密码')"
       @click="visible = !visible">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>

@@ -204,46 +204,46 @@ defineExpose({ collect, thumbnail, cancel, showResult })
 </script>
 
 <template>
-  <section class="desk" aria-label="网站标注区">
+  <section class="desk" :aria-label="$t('网站标注区')">
     <div class="tools edit-only">
-      <div class="addr"><PingIcon name="globe" /><span id="sp-path" :title="source.shot ? '' : source.url">{{ source.shot ? '本地截图' : source.url }}</span></div>
+      <div class="addr"><PingIcon name="globe" /><span id="sp-path" :title="source.shot ? '' : source.url">{{ source.shot ? $t('本地截图') : source.url }}</span></div>
       <span v-if="source.shot" class="muted mono">{{ source.width }} × {{ source.height }} px</span>
       <div v-else id="sp-devs" class="group devices" :style="{ '--shift': percent(view) }">
-        <button v-for="(label,i) in ['电脑预览','手机预览']" :key="label" :id="i?'sp-phone':'sp-pc'" :aria-label="label" :title="label" :aria-pressed="view===i" @click="emit('view',i)"><PingIcon :name="i?'phone':'pc'" /></button>
+        <button v-for="(label,i) in ['电脑预览','手机预览']" :key="label" :id="i?'sp-phone':'sp-pc'" :aria-label="$t(label)" :title="$t(label)" :aria-pressed="view===i" @click="emit('view',i)"><PingIcon :name="i?'phone':'pc'" /></button>
       </div>
     </div>
     <div v-if="job" id="sp-compare">
-      <strong>{{ comparing ? '效果对比' : '标注位置' }}</strong>
+      <strong>{{ comparing ? $t('效果对比') : $t('标注位置') }}</strong>
       <div v-if="comparing" id="sp-versions" class="group" :style="{ '--shift': after?'100%':'0%' }">
-        <button :aria-pressed="!after" @click="after=false">修改前</button>
-        <button :aria-pressed="after" @click="after=true">修改后</button>
+        <button :aria-pressed="!after" @click="after=false">{{ $t('修改前') }}</button>
+        <button :aria-pressed="after" @click="after=true">{{ $t('修改后') }}</button>
       </div>
-      <span v-else class="muted">{{ source.shot ? '截图标注' : view ? '手机端' : '电脑端' }}</span>
+      <span v-else class="muted">{{ source.shot ? $t('截图标注') : view ? $t('手机端') : $t('电脑端') }}</span>
     </div>
     <label v-if="source.shot" id="sp-source" class="field">
-      <span v-if="canSend(source)" class="fieldhead">网站地址 <span class="muted">用于匹配本机项目</span></span>
-      <span v-else class="fieldhead">页面地址或项目路径 <span class="muted">可选，仅作记录</span></span>
-      <input id="sp-url" :value="source.url" :readonly="!!job" maxlength="4096" autocomplete="off" placeholder="例如 shop.example.com/cart" @input="emit('url',$event.target.value)">
+      <span v-if="canSend(source)" class="fieldhead">{{ $t('网站地址') }} <span class="muted">{{ $t('用于匹配本机项目') }}</span></span>
+      <span v-else class="fieldhead">{{ $t('页面地址或项目路径') }} <span class="muted">{{ $t('可选，仅作记录') }}</span></span>
+      <input id="sp-url" :value="source.url" :readonly="!!job" maxlength="4096" autocomplete="off" :placeholder="$t('例如 shop.example.com/cart')" @input="emit('url',$event.target.value)">
     </label>
     <label v-if="canSend(source) && !job && source.url && !localPreviewURL(source.url)" class="field" style="padding-bottom: 15px">
-      <span class="fieldhead">本地预览地址 <span class="muted">可选，写入后自动刷新对比</span></span>
-      <input id="sp-preview-url" :value="source.previewUrl" maxlength="4096" autocomplete="off" placeholder="例如 localhost:5173/cart"
+      <span class="fieldhead">{{ $t('本地预览地址') }} <span class="muted">{{ $t('可选，写入后自动刷新对比') }}</span></span>
+      <input id="sp-preview-url" :value="source.previewUrl" maxlength="4096" autocomplete="off" :placeholder="$t('例如 localhost:5173/cart')"
         @input="emit('preview-url', $event.target.value.trim())">
-      <span v-if="source.previewUrl && !localPreviewURL(source.previewUrl)" class="warning">请填写本机 localhost 或回环地址。</span>
+      <span v-if="source.previewUrl && !localPreviewURL(source.previewUrl)" class="warning">{{ $t('请填写本机 localhost 或回环地址。') }}</span>
     </label>
     <div class="screenarea" :class="{ 'result-on': after }">
       <div class="browser" :class="{narrow:view, screenshot:source.shot}" :style="source.shot ? { maxWidth:clamp(540*source.width/source.height,160,900)+'px' } : {}">
         <div id="sp-stage" ref="stage" class="stage" :inert="!!job" :data-tool="tool" @click="pick"
           @pointerdown="start" @pointermove="move" @pointerup="finish" @pointercancel="cancel" @lostpointercapture="drag && cancel()">
           <div v-if="source.shot" id="sp-scene">
-            <img :src="source.src" :width="source.width" :height="source.height" alt="待标注的网页截图" @load="measure">
+            <img :src="source.src" :width="source.width" :height="source.height" :alt="$t('待标注的网页截图')" @load="measure">
             <span v-if="changes.patch" class="shot-edit" :style="position(changes.patch.box)">{{ changes.patch.text }} ↗</span>
           </div>
           <SampleScene v-else :site="site" :changes="changes" />
           <div class="marks" :class="{invisible:hideMarks}" :inert="hideMarks">
             <div v-for="p of pins" :key="p.uid" class="area" :style="p.area"
               :class="{selected:p.i===active,peek:hover===p.i,'box-area':list[p.i]?.box}">
-              <button class="sppin" :style="p.pin" :aria-label="'编辑标注 '+(p.i+1)" :aria-pressed="p.i===active"
+              <button class="sppin" :style="p.pin" :aria-label="$t('编辑标注 ')+(p.i+1)" :aria-pressed="p.i===active"
                 @click.stop="cancel();emit('edit',p.i)" @pointerenter="emit('hover',p.i)" @pointerleave="emit('hover',-1)">{{ p.i+1 }}</button>
             </div>
           </div>
@@ -253,7 +253,7 @@ defineExpose({ collect, thumbnail, cancel, showResult })
       </div>
     </div>
     <div class="underlay" role="status">
-      <span v-if="!job && tool==='box'">{{ corner ? '再点一下对角完成标注，按 Esc 取消' : '拖动框选，或依次点选矩形的两个对角' }}</span>
+      <span v-if="!job && tool==='box'">{{ corner ? $t('再点一下对角完成标注，按 Esc 取消') : $t('拖动框选，或依次点选矩形的两个对角') }}</span>
     </div>
   </section>
 </template>

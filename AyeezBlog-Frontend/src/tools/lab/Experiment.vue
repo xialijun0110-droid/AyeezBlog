@@ -1,7 +1,8 @@
 <script setup>
+import { t } from '../../i18n/index.js'
 import { computed, ref, onBeforeUnmount, onMounted } from 'vue'
 import ToolIcon from '../ToolIcon.vue'
-import { formatMetric, newRun, simulate } from './engine.js'
+import { formatMetric, metricUnit, newRun, simulate } from './engine.js'
 import Scope from './Scope.vue'
 import Evidence from './Evidence.vue'
 
@@ -15,7 +16,7 @@ const all = computed(() =>
 const run = computed(() => all.value[phase.value])
 const previous = computed(() => (phase.value === 'fixed' ? all.value.fault.result : all.value.base.result))
 const time = ref(props.record.time)
-const frame = computed(() => run.value.frame(time.value))
+const frame = computed(() => run.value.frame(time.value, t))
 const playing = ref(false)
 const speed = computed(() => props.record.speed)
 const reset = ref(null)
@@ -157,30 +158,30 @@ function resetRun() {
 <template>
   <div class="bench">
     <div class="row crumb">
-      <RouterLink class="back" to="/tools/fault-lab"><ToolIcon n="chevron-left" :s="16" />实验大厅</RouterLink>
+      <RouterLink class="back" to="/tools/fault-lab"><ToolIcon n="chevron-left" :s="16" />{{ $t('实验大厅') }}</RouterLink>
       <div class="actions">
         <button class="bare" :class="{ pinned }" :aria-pressed="pinned" @click="$emit('pin')">
-          <ToolIcon :n="pinned ? 'saved' : 'bookmark'" :s="16" />{{ pinned ? '已收藏' : '收藏' }}
+          <ToolIcon :n="pinned ? 'saved' : 'bookmark'" :s="16" />{{ pinned ? $t('已收藏') : $t('收藏', 'Save') }}
         </button>
-        <button class="bare" @click="confirmReset"><ToolIcon n="rotate-clockwise" :s="16" />重置</button>
+        <button class="bare" @click="confirmReset"><ToolIcon n="rotate-clockwise" :s="16" />{{ $t('重置') }}</button>
       </div>
     </div>
     <div class="row bench-heading">
-      <h1>{{ lab.name }}</h1>
+      <h1>{{ $t(lab.name) }}</h1>
       <span class="status" :class="phase" role="status"
         ><ToolIcon
           :n="phase === 'fixed' ? 'circle-check' : phase === 'fault' ? 'alert-triangle' : 'activity'"
           :s="16"
-        />{{ status }}</span
+        />{{ $t(status) }}</span
       >
     </div>
-    <section class="measurements" aria-label="运行指标">
+    <section class="measurements" :aria-label="$t('运行指标')">
       <div v-for="(m, i) in frame.metrics" :key="m.label" class="measure">
-        <div>{{ m.label }}</div>
+        <div>{{ $t(m.label) }}</div>
         <strong :class="{ red: m.bad, green: phase === 'fixed' && previous[i].bad && !m.bad }"
-          >{{ m.value }}<small>{{ m.unit }}</small></strong
+          >{{ m.value }}<small>{{ metricUnit(m.unit, t) }}</small></strong
         >
-        <span v-if="phase !== 'base'">{{ phase === 'fixed' ? '故障时' : '基线' }} {{ formatMetric(previous[i]) }}</span>
+        <span v-if="phase !== 'base'">{{ phase === 'fixed' ? $t('故障时') : $t('基线') }} {{ formatMetric(previous[i], t) }}</span>
       </div>
     </section>
     <div class="bench-grid">
@@ -197,7 +198,7 @@ function resetRun() {
         @speed="save({ speed: speed === 1 ? 2 : speed === 2 ? 0.5 : 1 })"
       />
       <aside class="surface task">
-        <div class="stepper" aria-label="实验进度">
+        <div class="stepper" :aria-label="$t('实验进度')">
           <div
             v-for="(name, i) in ['复现', '诊断', '修复', '验证']"
             :key="name"
@@ -205,14 +206,14 @@ function resetRun() {
           >
             <b
               ><ToolIcon v-if="i < stage" n="check" :s="13" /><template v-else>{{ i + 1 }}</template></b
-            >{{ name }}
+            >{{ $t(name) }}
           </div>
         </div>
         <template v-if="stage === 0">
-          <h2>复现故障</h2>
-          <p>{{ lab.goal }}</p>
+          <h2>{{ $t('复现故障') }}</h2>
+          <p>{{ $t(lab.goal) }}</p>
           <label for="lab-param" class="row param"
-            >{{ lab.slider }}<b>{{ record.value }} {{ lab.unit }}</b></label
+            >{{ $t(lab.slider) }}<b>{{ record.value }} {{ $t(lab.unit) }}</b></label
           >
           <input
             id="lab-param"
@@ -226,56 +227,56 @@ function resetRun() {
           <div class="row limits">
             <span>{{ lab.range[0] }}</span><span>{{ lab.range[1] }}</span>
           </div>
-          <p class="desc">{{ lab.desc }}</p>
-          <button class="btn yellow" @click="start('fault')"><ToolIcon n="bolt" />注入故障</button>
+          <p class="desc">{{ $t(lab.desc) }}</p>
+          <button class="btn yellow" @click="start('fault')"><ToolIcon n="bolt" />{{ $t('注入故障') }}</button>
         </template>
         <template v-else-if="stage === 3">
-          <h2>{{ record.completed ? '修复验证通过' : '验证修复' }}</h2>
-          <p>{{ lab.fixes[0].reason }}</p>
+          <h2>{{ record.completed ? $t('修复验证通过') : $t('验证修复') }}</h2>
+          <p>{{ $t(lab.fixes[0].reason) }}</p>
           <div class="comparison">
-            <span>{{ run.result[lab.metric].label }}</span>
+            <span>{{ $t(run.result[lab.metric].label) }}</span>
             <b
-              >{{ formatMetric(previous[lab.metric]) }}<ToolIcon n="arrow-right" /><strong class="green">{{
-                record.completed ? formatMetric(run.result[lab.metric]) : '验证中'
+              >{{ formatMetric(previous[lab.metric], t) }}<ToolIcon n="arrow-right" /><strong class="green">{{
+                record.completed ? formatMetric(run.result[lab.metric], t) : $t('验证中')
               }}</strong></b
             >
           </div>
           <RouterLink v-if="record.completed" class="btn yellow" :to="'/tools/fault-lab/report/' + lab.id"
-            >查看实验复盘<ToolIcon n="arrow-right" :s="17"
+            >{{ $t('查看实验复盘') }}<ToolIcon n="arrow-right" :s="17"
           /></RouterLink>
           <button v-else class="btn" @click="seek(run.total)">
-            查看回放终点<ToolIcon n="player-skip-forward" :s="15" />
+            {{ $t('查看回放终点') }}<ToolIcon n="player-skip-forward" :s="15" />
           </button>
         </template>
         <template v-else-if="!record.watched">
-          <h2>观察故障</h2>
-          <p>{{ lab.goal }}</p>
-          <p class="desc">注意指标变化。可以暂停回放，或者拖动下方的时间轴。</p>
-          <button class="btn" @click="seek(run.total)">跳到诊断<ToolIcon n="player-skip-forward" :s="15" /></button>
+          <h2>{{ $t('观察故障') }}</h2>
+          <p>{{ $t(lab.goal) }}</p>
+          <p class="desc">{{ $t('注意指标变化。可以暂停回放，或者拖动下方的时间轴。') }}</p>
+          <button class="btn" @click="seek(run.total)">{{ $t('跳到诊断') }}<ToolIcon n="player-skip-forward" :s="15" /></button>
         </template>
         <template v-else>
-          <h2>{{ stage === 1 ? '定位原因' : '选择修复方案' }}</h2>
-          <p v-if="stage === 2" class="success"><ToolIcon n="circle-check" :s="17" />诊断正确</p>
-          <p>{{ stage === 1 ? lab.question : lab.feedback[lab.culprit] }}</p>
-          <div class="options" role="group" :aria-label="stage === 1 ? '故障原因' : '修复方式'">
+          <h2>{{ stage === 1 ? $t('定位原因') : $t('选择修复方案') }}</h2>
+          <p v-if="stage === 2" class="success"><ToolIcon n="circle-check" :s="17" />{{ $t('诊断正确') }}</p>
+          <p>{{ $t(stage === 1 ? lab.question : lab.feedback[lab.culprit]) }}</p>
+          <div class="options" role="group" :aria-label="stage === 1 ? $t('故障原因') : $t('修复方式')">
             <button
               v-for="(index, i) in stage === 1 ? [0, 1, 2] : lab.order"
               :key="index"
               :aria-pressed="pick === index"
               @click="select(index)"
             >
-              <b>{{ 'ABC'[i] }}</b><span>{{ stage === 1 ? lab.choices[index] : lab.fixes[index].label }}</span>
+              <b>{{ 'ABC'[i] }}</b><span>{{ $t(stage === 1 ? lab.choices[index] : lab.fixes[index].label) }}</span>
             </button>
           </div>
-          <p v-if="error" class="explain" role="alert">{{ error }}</p>
+          <p v-if="error" class="explain" role="alert">{{ $t(error) }}</p>
           <button class="btn yellow" :disabled="pick === null || !!error" @click="choose">
-            {{ stage === 1 ? '确认诊断' : '应用修复并回放' }}<ToolIcon n="arrow-right" :s="17" />
+            {{ stage === 1 ? $t('确认诊断') : $t('应用修复并回放') }}<ToolIcon n="arrow-right" :s="17" />
           </button>
           <template v-if="stage === 1">
             <button class="bare hint" :aria-expanded="hint" @click="toggleHint">
-              <ToolIcon n="bulb" :s="16" />{{ hint ? '收起提示' : '给我一点提示' }}
+              <ToolIcon n="bulb" :s="16" />{{ hint ? $t('收起提示') : $t('给我一点提示') }}
             </button>
-            <p v-if="hint" class="hint-text">{{ lab.hint }}</p>
+            <p v-if="hint" class="hint-text">{{ $t(lab.hint) }}</p>
           </template>
         </template>
       </aside>
@@ -283,13 +284,13 @@ function resetRun() {
     </div>
     <dialog ref="reset" class="dialog-inner" aria-labelledby="lab-reset-title" data-lenis-prevent>
       <div class="row">
-        <h2 id="lab-reset-title">重新开始这次实验？</h2>
-        <button class="square" aria-label="关闭" @click="reset.close()"><ToolIcon n="x" /></button>
+        <h2 id="lab-reset-title">{{ $t('重新开始这次实验？') }}</h2>
+        <button class="square" :aria-label="$t('关闭')" @click="reset.close()"><ToolIcon n="x" /></button>
       </div>
-      <p>将恢复默认参数并清除这次实验的进度。其他实验和收藏不受影响。</p>
+      <p>{{ $t('将恢复默认参数并清除这次实验的进度。其他实验和收藏不受影响。') }}</p>
       <div class="actions end">
-        <button class="btn" @click="reset.close()">取消</button
-        ><button class="btn primary" @click="resetRun">确认重置</button>
+        <button class="btn" @click="reset.close()">{{ $t('取消') }}</button
+        ><button class="btn primary" @click="resetRun">{{ $t('确认重置') }}</button>
       </div>
     </dialog>
   </div>

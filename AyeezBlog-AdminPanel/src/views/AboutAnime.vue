@@ -219,10 +219,6 @@ export default {
 </script>
 
 <style scoped>
-.about-anime-page {
-  padding: 16px;
-}
-
 .toolbar-hint {
   margin-left: 12px;
   font-size: 13px;

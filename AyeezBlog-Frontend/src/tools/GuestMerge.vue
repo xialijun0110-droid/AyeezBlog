@@ -40,9 +40,7 @@ async function confirm() {
     await records.mergeGuestRecords(groups.value, () => active)
     complete.value = true
   } catch (e) {
-    const partial = groups.value.some(group => group.result)
-    const message = e instanceof TypeError ? '网络连接失败，请稍后重试。' : e.message
-    error.value = (partial ? '部分记录已合并，重试只处理剩余记录。' : '') + message
+    error.value = e instanceof TypeError ? '网络连接失败，请稍后重试。' : e.message
   } finally {
     busy.value = false
   }
@@ -57,34 +55,34 @@ function close() {
 
 <template>
   <SkillDialog v-if="groups.length || error" class="guest-merge"
-    :title="complete ? '合并完成' : '合并本机游客记录？'" @close="close">
+    :title="complete ? $t('合并完成') : $t('合并本机游客记录？')" @close="close">
     <template v-if="groups.length">
-      <p v-if="!complete">是否将以下记录合并到{{ name ? '「' + name + '」' : '当前账号' }}？</p>
-      <p v-else-if="total('favorites') || total('skills') || total('runs')" role="status">已同步到当前账号，以下为本次新增的记录。</p>
-      <p v-else role="status">账号中已有对应记录，本次没有新增数据。</p>
+      <p v-if="!complete">{{ $t('是否将以下记录合并到') }}{{ name ? $t('「' + name + '」', name) : $t('当前账号', 'the current account') }}{{ $t('？', '?') }}</p>
+      <p v-else-if="total('favorites') || total('skills') || total('runs')" role="status">{{ $t('已同步到当前账号，以下为本次新增的记录。') }}</p>
+      <p v-else role="status">{{ $t('账号中已有对应记录，本次没有新增数据。') }}</p>
       <dl>
-        <div><dt>收藏</dt><dd>{{ total('favorites') }}</dd></div>
-        <div><dt>自建技能</dt><dd>{{ total('skills') }}</dd></div>
-        <div><dt>实验进度</dt><dd>{{ total('runs') }}</dd></div>
+        <div><dt>{{ $t('收藏', 'Favorites') }}</dt><dd>{{ total('favorites') }}</dd></div>
+        <div><dt>{{ $t('自建技能') }}</dt><dd>{{ total('skills') }}</dd></div>
+        <div><dt>{{ $t('实验进度') }}</dt><dd>{{ total('runs') }}</dd></div>
       </dl>
       <template v-if="!complete">
-        <p>重复收藏只保留一份。技能标识相同但内容不同时，游客技能另存为副本。同一实验保留账号已有进度。</p>
-        <p>本机记录会保留。请确认这些记录属于你。</p>
+        <p>{{ $t('重复收藏只保留一份。技能标识相同但内容不同时，游客技能另存为副本。同一实验保留账号已有进度。') }}</p>
+        <p>{{ $t('本机记录会保留。请确认这些记录属于你。') }}</p>
       </template>
       <template v-else>
-        <p v-if="total('copies')">已将 {{ total('copies') }} 个技能另存为游客副本。</p>
-        <p v-if="total('skippedRuns')">有 {{ total('skippedRuns') }} 个实验保留了账号原有进度。</p>
-        <p v-if="groups.some(group => group.unmarked)">浏览器无法记住这次选择，下次可能再次提示。</p>
+        <p v-if="total('copies')">{{ $t('已将') }} {{ total('copies') }} {{ $t('个技能另存为游客副本。', total('copies') === 1 ? 'skill as a guest copy.' : 'skills as guest copies.') }}</p>
+        <p v-if="total('skippedRuns')">{{ $t('有') }} {{ total('skippedRuns') }} {{ $t('个实验保留了账号原有进度。', total('skippedRuns') === 1 ? 'lab.' : 'labs.') }}</p>
+        <p v-if="groups.some(group => group.unmarked)">{{ $t('浏览器无法记住这次选择，下次可能再次提示。') }}</p>
       </template>
     </template>
-    <p v-if="error" role="alert">{{ error }}</p>
+    <p v-if="error" role="alert"><template v-if="groups.some(group => group.result)">{{ $t('部分记录已合并，重试只处理剩余记录。') }}</template>{{ $t(error) }}</p>
     <div class="choices">
-      <button v-if="complete" type="button" class="accept" @click="close">完成</button>
+      <button v-if="complete" type="button" class="accept" @click="close">{{ $t('完成') }}</button>
       <template v-else>
-        <button type="button" :disabled="busy" @click="close">{{ error ? '关闭' : '暂不合并' }}</button>
-        <button v-if="!groups.length" type="button" class="accept" @click="prepare">重新检查</button>
+        <button type="button" :disabled="busy" @click="close">{{ error ? $t('关闭') : $t('暂不合并') }}</button>
+        <button v-if="!groups.length" type="button" class="accept" @click="prepare">{{ $t('重新检查') }}</button>
         <button v-else type="button" class="accept" :disabled="busy" @click="confirm">
-          {{ busy ? '正在合并…' : error ? '重试合并' : '确认合并' }}
+          {{ busy ? $t('正在合并…') : error ? $t('重试合并') : $t('确认合并') }}
         </button>
       </template>
     </div>

@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import { installLocale, t } from './i18n/index.js'
 import { siteReady } from './startup'
 import { site } from './studio'
 import App from './App.vue'
@@ -15,14 +16,14 @@ import './assets/css/interactions.css'
 const app = createApp(App)
 
 app.config.globalProperties.$site = site
-siteReady.then(async () => {
+Promise.all([siteReady, installLocale(app)]).then(async () => {
   app.use(router)
   // 首次进入时一起显示导航和正文，避免懒加载期间先露出空路由和页脚。
   try {
     await router.isReady()
   } catch (error) {
     console.error('首次页面加载失败', error)
-    document.querySelector('#app [role="status"]').textContent = '页面加载失败，请刷新重试。'
+    document.querySelector('#app [role="status"]').textContent = t('页面加载失败，请刷新重试。', 'Could not load the page. Please refresh to try again.')
     return
   }
   app.mount('#app')

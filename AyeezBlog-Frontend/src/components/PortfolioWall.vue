@@ -1,32 +1,113 @@
 <script setup>
 import '@/assets/css/portfolio.css'
 import { settings } from '../center/member'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { site, sectionEnabled } from '../studio'
+import { useSkills } from '@/useSkills'
+import { usePortfolioFocus } from '@/usePortfolioFocus'
 import { fetchTwikooComments, getTwikooEnvId, htmlToText } from '@/utils/twikoo'
-import { skillColumns, splitGuestbook, displayDate } from '@/utils/portfolio'
+import { guestbookRepeats, isPortfolioItemVisible, splitGuestbook } from '@/utils/portfolio'
 import GuestNote from './GuestNote.vue'
-import { marks } from '../assets/portfolioMarks'
+import SkillList from './SkillList.vue'
 
 const wall = ref()
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-const paused = ref(reduced.matches)
-watch(() => settings.value.motion, value => {
-  paused.value = reduced.matches || ['reduced', 'off'].includes(value)
-}, { immediate: true })
+const systemReduced = ref(reduced.matches)
+const reduceMotion = computed(() => systemReduced.value || ['reduced', 'off'].includes(settings.value.motion))
 const hidden = ref(false)
-const logoHover = ref(false)
-const step = ref(0)
-const columns = computed(() => skillColumns(site.skills, Object.keys(marks)))
+const { skills, loading: postsLoading, failed: postsFailed, reload: reloadPosts } = useSkills()
 const envId = getTwikooEnvId()
 const demo = import.meta.env.DEV && sectionEnabled('guestPreview') && !envId && !site.offline
 const items = ref([])
 const loading = ref(false)
 const failed = ref(false)
 const notes = computed(() => splitGuestbook(items.value))
-// 每段至少 4 张留言卡，覆盖首页最宽的 992px，循环时不留空。
-const laneRepeats = (lane) => Math.ceil(4 / lane.length)
-let observer, clock
+const scrollFeatured = computed(() => !reduceMotion.value && notes.value.featured.length > 1)
+const focusedControl = ref(null)
+const { checkFocus } = usePortfolioFocus(focusedControl)
+const heading = ref()
+const streams = ref()
+const scrollable = ref([])
+const laneWidth = ref(0)
+const cardWidth = ref(0)
+const repeats = computed(() => notes.value.lanes.map(lane =>
+  guestbookRepeats(lane.length, laneWidth.value, cardWidth.value)))
+let observer
+let headingLane = null
+
+// 原控件已滚出视野时只转移键盘焦点，避免把读者拉回留言区。
+function focusControl(target, wasVisible, lane = 0) {
+  if (!target?.isConnected) return
+  if (target === heading.value) headingLane = lane
+  target.focus({ preventScroll: true })
+  if (wasVisible && document.activeElement === target) {
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+}
+
+async function measureManual(lanes) {
+  const active = document.activeElement
+  const index = lanes.indexOf(active)
+  scrollable.value = lanes.map(lane => lane.scrollWidth > lane.clientWidth)
+  if (index >= 0 && !scrollable.value[index]) {
+    // 在 Vue 移除 tabindex 之前接住焦点。再次收窄时，只从临时停留的标题回到原行。
+    focusControl(heading.value, isPortfolioItemVisible(active), index)
+  } else if (active === heading.value && headingLane !== null && scrollable.value[headingLane]) {
+    const wasVisible = isPortfolioItemVisible(active)
+    await nextTick()
+    if (document.activeElement === active && reduceMotion.value && scrollable.value[headingLane]) {
+      focusControl(lanes[headingLane], wasVisible)
+    }
+  }
+}
+
+// 留言异步加载和切换动效都会创建新轨道。两行共用卡片宽度，容器断点变化时重新测量。
+watch(streams, (element, previous, onCleanup) => {
+  if (!element) return
+  const lanes = [...element.querySelectorAll('.xa-lane')]
+  const card = element.querySelector('.xa-comment')
+  function measure() {
+    if (reduceMotion.value) {
+      measureManual(lanes)
+    } else {
+      laneWidth.value = lanes[0].getBoundingClientRect().width
+      cardWidth.value = card.getBoundingClientRect().width
+    }
+  }
+  measure()
+  if (typeof ResizeObserver !== 'undefined') {
+    const resize = new ResizeObserver(measure)
+    resize.observe(lanes[0])
+    resize.observe(card)
+    onCleanup(() => resize.disconnect())
+  } else {
+    // 与 ResizeObserver 保持相同顺序，先校正焦点，再判断留言行是否需要移交给标题。
+    let frame
+    function onResize() {
+      checkFocus()
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(measure)
+    }
+    window.addEventListener('resize', onResize)
+    onCleanup(() => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('resize', onResize)
+    })
+  }
+}, { flush: 'post' })
+
+// 自动滚动会重建留言行。标题暂存原行号，切回手动浏览时由 measureManual 恢复焦点。
+watch(reduceMotion, async manual => {
+  if (manual || !streams.value) return
+  const active = document.activeElement
+  const index = Array.from(streams.value.children).indexOf(active)
+  if (index < 0) return
+  const wasVisible = isPortfolioItemVisible(active)
+  await nextTick()
+  if (reduceMotion.value) return
+  if (document.activeElement !== document.body && document.activeElement !== active) return
+  focusControl(heading.value, wasVisible, index)
+})
 
 async function loadNotes() {
   loading.value = true
@@ -39,9 +120,9 @@ async function loadNotes() {
       if (!Array.isArray(response?.data)) throw new Error('留言响应格式错误')
       items.value = response.data
         .map((comment) => ({
-          name: String(comment.nick || '匿名').slice(0, 24),
+          name: String(comment.nick || '').slice(0, 24),
           quote: String(comment.commentText || comment.text || htmlToText(comment.comment)).trim(),
-          label: displayDate(comment.created) || '读者',
+          created: comment.created,
         }))
         .filter((note) => note.quote)
     }
@@ -52,7 +133,7 @@ async function loadNotes() {
   }
 }
 function motionChanged(event) {
-  paused.value = event.matches || ['reduced', 'off'].includes(settings.value.motion)
+  systemReduced.value = event.matches
 }
 onMounted(() => {
   loadNotes()
@@ -61,46 +142,19 @@ onMounted(() => {
   })
   observer.observe(wall.value)
   reduced.addEventListener('change', motionChanged)
-  clock = setInterval(() => {
-    if (!paused.value && !hidden.value && !document.hidden && !logoHover.value) step.value++
-  }, 2400)
 })
 onBeforeUnmount(() => {
   observer?.disconnect()
-  clearInterval(clock)
   reduced.removeEventListener('change', motionChanged)
 })
 </script>
 
 <template>
-  <section ref="wall" class="xa-wall" :class="{ paused: paused || hidden }" aria-label="常用技术和读者留言">
-    <h2>常用技术<span>TOOLBOX</span></h2>
-    <div
-      class="xa-logos"
-      :style="{ '--columns': columns.length }"
-      @mouseenter="logoHover = true"
-      @mouseleave="logoHover = false"
-    >
-      <div
-        v-for="(column, index) in columns"
-        :key="index"
-        class="xa-cell"
-        :style="{ '--delay': index * 125 + 'ms' }"
-      >
-        <Transition name="rotate">
-          <div class="xa-logo" :key="column[step % column.length]" :title="column[step % column.length]">
-            <svg
-              v-if="Object.hasOwn(marks, column[step % column.length])"
-              viewBox="0 0 32 32"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <use :href="'#' + marks[column[step % column.length]]" />
-            </svg>
-            <span>{{ column[step % column.length] }}</span>
-          </div>
-        </Transition>
-      </div>
+  <section ref="wall" class="xa-wall" :class="{ paused: hidden || reduceMotion }"
+    :aria-label="skills.length ? $t('常用技术和读者留言') : $t('读者留言')">
+    <h2 v-if="skills.length">{{ $t('常用技术') }}<span>TOOLBOX</span></h2>
+    <div v-if="skills.length" class="xa-logos" :class="{ 'xa-static': reduceMotion }">
+      <SkillList :skills="skills" :loading="postsLoading" :carousel="!reduceMotion" :offscreen="hidden" />
       <div aria-hidden="true" class="xa-hint">
         my stack<svg
           viewBox="0 0 42 27"
@@ -113,36 +167,37 @@ onBeforeUnmount(() => {
         </svg>
       </div>
     </div>
-    <div class="xa-hatch"></div>
+    <p v-if="postsFailed" role="alert">{{ $t('相关文章暂时无法加载。') }}<button @click="reloadPosts">{{ $t('重试') }}</button></p>
+    <div v-if="skills.length" class="xa-hatch"></div>
     <div class="xa-comments-title">
-      <h2>
-        <router-link v-if="envId" to="/comments">读者留言 ↗</router-link><template v-else>读者留言</template
-        ><span>GUESTBOOK</span><small v-if="demo">示例</small>
+      <h2 ref="heading" tabindex="-1" @focus="focusedControl = $event.currentTarget"
+        @blur="headingLane = null; focusedControl = null">
+        <router-link v-if="envId" to="/comments">{{ $t('读者留言 ↗') }}</router-link><template v-else>{{ $t('读者留言') }}</template
+        ><span v-if="$locale !== 'en'">GUESTBOOK</span>
       </h2>
-      <button
-        type="button"
-        :aria-label="paused ? '播放滚动' : '暂停滚动'"
-        :title="paused ? '播放滚动' : '暂停滚动'"
-        @click="paused = !paused"
-      >
-        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-          <path :d="paused ? 'M5 3v14l12-7Z' : 'M5 3h3v14H5zM12 3h3v14h-3z'" />
-        </svg>
-      </button>
     </div>
     <div v-if="items.length" class="xa-comments">
       <div class="xa-feature">
-        <GuestNote v-for="(item, i) in notes.featured" :key="i" :item="item" :index="i" pinned />
+        <!-- 首尾两组相同，窄屏将中间一组上下对调，让每行都能交替读到两条留言。 -->
+        <div class="xa-feature-track" :class="{ scrolling: scrollFeatured }">
+          <div v-for="copy in (scrollFeatured ? 3 : 1)" :key="copy" class="xa-feature-pair" :aria-hidden="copy > 1">
+            <GuestNote v-for="(item, i) in notes.featured" :key="i" :item="item" :index="i" pinned />
+          </div>
+        </div>
       </div>
-      <div v-if="notes.lanes.length" class="xa-streams">
-        <div v-for="(lane, i) in notes.lanes" :key="i" class="xa-lane">
-          <!-- 两段完全相同的轨道连续衔接，小样本补齐可视宽度。 -->
+      <!-- 切回自动滚动时重建轨道，避免沿用手动浏览时的横向偏移。 -->
+      <div v-if="notes.lanes.length" ref="streams" :key="reduceMotion ? 'manual' : 'auto'" class="xa-streams" :class="{ 'xa-manual': reduceMotion }">
+        <div v-for="(lane, i) in notes.lanes" :key="i" class="xa-lane"
+          @focus="focusedControl = $event.currentTarget" @blur="focusedControl = null"
+          :tabindex="reduceMotion && scrollable[i] ? 0 : null" :role="reduceMotion ? 'group' : null"
+          :aria-label="reduceMotion ? $t(`读者留言第 ${i + 1} 行`, `Guestbook row ${i + 1}`) : null">
+          <!-- 手动浏览时每条只展示一次，自动滚动时使用两段相同内容无缝衔接。 -->
           <div
             class="xa-belt"
             :class="{ reverse: i === 1 }"
-            :style="{ '--count': lane.length * laneRepeats(lane) }"
+            :style="reduceMotion ? null : { '--count': lane.length * repeats[i] }"
           >
-            <template v-for="copy in 2 * laneRepeats(lane)" :key="copy">
+            <template v-for="copy in (reduceMotion ? 1 : 2 * repeats[i])" :key="copy">
               <GuestNote
                 v-for="(item, j) in lane"
                 :key="j"
@@ -155,10 +210,10 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
-    <p v-else-if="loading" role="status">正在加载留言…</p>
-    <p v-else-if="failed" role="alert">留言暂时无法加载。<button @click="loadNotes">重试</button></p>
-    <p v-else-if="envId"><router-link to="/comments">还没有留言，写下第一条 ↗</router-link></p>
-    <p v-else>暂未开启留言</p>
+    <p v-else-if="loading" role="status">{{ $t('正在加载留言…') }}</p>
+    <p v-else-if="failed" role="alert">{{ $t('留言暂时无法加载。') }}<button @click="loadNotes">{{ $t('重试') }}</button></p>
+    <p v-else-if="envId"><router-link to="/comments">{{ $t('还没有留言，写下第一条 ↗') }}</router-link></p>
+    <p v-else>{{ $t('暂未开启留言') }}</p>
     <div class="xa-hatch"></div>
   </section>
 </template>

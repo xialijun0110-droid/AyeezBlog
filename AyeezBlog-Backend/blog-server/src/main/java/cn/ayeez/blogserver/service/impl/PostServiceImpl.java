@@ -21,6 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -37,6 +38,7 @@ public class PostServiceImpl implements PostService {
     private final BlogPostTagMapper blogPostTagMapper;
     private final ArticleSummaryAiService articleSummaryAiService;
     private final RuntimeConfigManager runtimeConfigManager;
+    private final TransactionTemplate transaction;
 
     /**
      * 获取文章列表（详细）
@@ -102,14 +104,23 @@ public class PostServiceImpl implements PostService {
      * @param postBody 文章新增参数
      */
     @Override
-    @Transactional
     public void add(PostBody postBody) {
         String requestedId = postBody.getId() == null ? "" : postBody.getId().trim();
         if (!requestedId.isEmpty() && !requestedId.matches("[A-Za-z0-9_-]{1,64}")) {
             throw new IllegalArgumentException("短链接须由 1 到 64 位字母、数字、横线或下划线组成");
         }
+        preparePost(postBody);
+        transaction.executeWithoutResult(status -> insertPost(postBody, requestedId));
+        log.info("添加文章成功，id：{}", postBody.getId());
+    }
+
+    // AI 可能需要等待外部模型返回，新增和编辑都在开启写事务前完成简介生成。
+    private void preparePost(PostBody postBody) {
         normalizeCardBadges(postBody);
         articleSummaryAiService.fillDescriptionIfBlank(postBody);
+    }
+
+    private void insertPost(PostBody postBody, String requestedId) {
         // 1. 解析并落库分类，得到最终 categoryId
         Long categoryId = taxonomyService.resolveCategoryPath(postBody.getCategories());
         postBody.setCategoryId(categoryId);
@@ -125,7 +136,6 @@ public class PostServiceImpl implements PostService {
         // 3. 处理标签：创建不存在的标签，并写入 blog_post_tag 关联表
         syncPostTags(postBody.getId(), postBody.getTags());
         memberWriting.ifAvailable(MemberWriting::record);
-        log.info("添加文章成功，id：{}", postBody.getId());
     }
 
     private void insertWithGeneratedId(PostBody postBody) {
@@ -149,15 +159,16 @@ public class PostServiceImpl implements PostService {
      * @param postBody 文章更新参数
      */
     @Override
-    @Transactional
     public void update(PostBody postBody) {
         log.info("更新文章，id：{}", postBody.getId());
         if (postBody.getId() == null || postBody.getId().isEmpty()) {
             throw new IllegalArgumentException("更新文章时，id 不能为空");
         }
-        normalizeCardBadges(postBody);
-        articleSummaryAiService.fillDescriptionIfBlank(postBody);
+        preparePost(postBody);
+        transaction.executeWithoutResult(status -> updatePost(postBody));
+    }
 
+    private void updatePost(PostBody postBody) {
         if (postMapper.saveRevision(postBody.getId()) != 1) {
             throw new IllegalArgumentException("原文章已不存在，请重新加载");
         }

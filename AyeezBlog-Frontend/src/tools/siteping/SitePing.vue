@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../i18n/index.js'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
 import ToolIcon from '../ToolIcon.vue'
 import WorkbenchHeader from './WorkbenchHeader.vue'
@@ -34,6 +35,7 @@ const hasTray = ref(false)
 const editing = ref(false)
 const hover = ref(-1)
 const warning = ref('')
+const warningText = computed(() => typeof warning.value === 'function' ? warning.value() : t(warning.value))
 const message = ref('')
 const job = shallowRef(null)
 const task = shallowRef(null)
@@ -141,8 +143,12 @@ async function importShot(file, example = false) {
     if (!width || !height || width * height > 36000000 || Math.max(width / height, height / width) > 16) {
       return notify('图片过长或分辨率过大，请截取需要修改的部分。')
     }
+    const number = sources.length - 1
     sources.push({
-      name: example ? '博客作品页' : web ? web.name + ' 截图' : '网页截图 ' + (sources.length - 1),
+      get name() {
+        if (example) return t('博客作品页')
+        return web ? web.name + t(' 截图', ' screenshot') : t('网页截图 ', 'Screenshot ') + number
+      },
       // 仅本机预览保留路由参数。站点匹配和发送给模型的任务仍去掉查询串和片段。
       url: example ? '/projects' : web ? (local && localPreviewURL(web.url)) || web.url.split(/[?#]/)[0] : '',
       previewUrl: '',
@@ -228,7 +234,7 @@ function prepare() {
   const missing = d.list.findIndex((item) => !item.note.trim())
   if (missing !== -1) {
     choose(missing, true)
-    warning.value = '请先填写第 ' + (missing + 1) + ' 条标注的修改要求。'
+    warning.value = () => t(`请先填写第 ${missing + 1} 条标注的修改要求。`, `Describe the change for annotation ${missing + 1} first.`)
     return
   }
   stage.value.cancel()
@@ -355,14 +361,14 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="page-width siteping-page" data-no-trail>
-    <RouterLink class="siteping-back" to="/projects"><ToolIcon n="chevron-left" :s="16" />返回作品页</RouterLink>
-    <section id="sp-workbench" ref="root" aria-label="SitePing 网页标注工作台"
+    <RouterLink class="siteping-back" to="/projects"><ToolIcon n="chevron-left" :s="16" />{{ $t('返回作品页') }}</RouterLink>
+    <section id="sp-workbench" ref="root" :aria-label="$t('SitePing 网页标注工作台')"
       :class="{locked:job,'task-open':task,'focus-mode':collapsed}"
       @keydown="shortcut" @dragover="($event.dataTransfer.types.includes('Files') && $event.preventDefault())" @drop="drop">
       <WorkbenchHeader ref="header" :sources="sources" :site="site" :tool="tool" :hide-marks="hideMarks"
         :collapsed="collapsed" :locked="!!job || reviewing" @site="switchSource" @tool="tool=$event" @toggle="collapsed=!collapsed"
         @web="openWebsite" @hide="hideMarks=!hideMarks" @import="importShot" @tray="hasTray=$event" />
-      <Transition name="sp-fade"><div v-if="message" id="sp-message" class="banner" role="status">{{ message }}</div></Transition>
+      <Transition name="sp-fade"><div v-if="message" id="sp-message" class="banner" role="status">{{ $t(message) }}</div></Transition>
       <WebPreview v-if="source.live" :key="site" :url="source.url" :inert="hasTray" @capture="importShot" @back="switchSource(previousSite)" />
       <div v-else id="sp-edit" class="parts" :hidden="!!task" :inert="hasTray">
         <AnnotationStage :key="key" ref="stage" :source="source" :site="site" :view="view" :tool="tool" :list="draft.list"
@@ -370,7 +376,7 @@ onBeforeUnmount(() => {
           @view="switchSource(site,$event)" @url="source.url=$event.trim(); source.previewUrl=''" @preview-url="source.previewUrl=$event"
           @add="add" @edit="choose($event,true)" @hover="hover=$event" />
         <Inspector v-if="!job" ref="inspector" :source="source" :list="draft.list" :active="draft.active" :previewing="!!task"
-          :hover="hover" :editing="editing" :can-undo="!!draft.removed" :warning="warning"
+          :hover="hover" :editing="editing" :can-undo="!!draft.removed" :warning="warningText"
           @choose="choose" @edit="choose($event,true)" @hover="hover=$event" @note="current.note=$event;warning=''"
           @scope="current.scope=$event" @finish="finish" @cancel="editing=false;warning=''" @remove="remove" @undo="undo"
           @project="source.project=$event;warning=''" @preview="openPreview()" @copy="quickCopy" @direct="sendDirect" @send="send" />

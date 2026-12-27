@@ -1,5 +1,5 @@
 <template>
-  <section class="albums-page" aria-label="摄影相册">
+  <section class="albums-page" :aria-label="$t('摄影相册')">
     <div v-if="albums.length" class="albums-grid">
       <router-link
         v-for="album in albums"
@@ -8,28 +8,41 @@
         class="album-card project-glass glass-poster"
         data-no-trail
         v-on="posterEvents"
+        @pointerenter="$event.pointerType === 'mouse' && (hovered = album.id)"
+        @pointerleave="hovered = null"
+        @focus="$event.target.matches(':focus-visible') && (focused = album.id)"
+        @blur="focused = null"
       >
         <div class="album-stack">
-          <div v-for="src in album.previews" :key="src" class="stack-photo art">
-            <img :src="src" alt="" loading="lazy" decoding="async" @error="removePreview(album, src)" />
+          <div v-for="(src, index) in album.previews" :key="src" class="stack-photo art">
+            <!-- 第二张缩略图加载成功后才允许切换，不拦截原来的相册链接。 -->
+            <PixelTransition v-if="!index && album.previews.length > 1" :key="album.previews[1]"
+              :active="album.ready.has(album.previews[1]) && (hovered === album.id || focused === album.id)"
+              v-slot="{ second }">
+              <img :src="second ? album.previews[1] : src" alt="" loading="lazy" decoding="async"
+                @load="album.ready.add($event.target.getAttribute('src'))"
+                @error="removePreview(album, $event.target.getAttribute('src'))" />
+            </PixelTransition>
+            <img v-else :src="src" alt="" loading="lazy" decoding="async" @load="album.ready.add(src)"
+              @error="removePreview(album, src)" />
           </div>
           <span v-if="!album.previews.length" class="album-placeholder">
-            <Icon name="stack" />{{ album.previewFailed ? '封面加载失败' : '暂无封面' }}
+            <Icon name="stack" />{{ album.previewFailed ? $t('封面加载失败') : $t('暂无封面') }}
           </span>
         </div>
         <div class="album-caption">
-          <h2 class="album-title">{{ album.title }}</h2>
-          <span v-if="album.photoCount != null" class="album-count">{{ album.photoCount }} 张</span>
+          <h2 class="album-title">{{ album.id === 'covers' ? $t(album.title) : album.title }}</h2>
+          <span v-if="album.photoCount != null" class="album-count">{{ album.photoCount }} {{ $t('张', album.photoCount === 1 ? 'photo' : 'photos') }}</span>
           <span class="glass-arrow" aria-hidden="true"><Icon name="right" /></span>
         </div>
-        <p v-if="album.description" class="album-desc">{{ album.description }}</p>
+        <p v-if="album.description" class="album-desc">{{ album.id === 'covers' ? $t(album.description, album.photos.length + ' covers · Click a title to read the post') : album.description }}</p>
       </router-link>
     </div>
     <p v-if="isLoading" class="state motion-loading" role="status">
-      <span class="motion-busy" aria-hidden="true"></span> 正在加载相册…
+      <span class="motion-busy" aria-hidden="true"></span> {{ $t('正在加载相册…') }}
     </p>
-    <p v-else-if="error" class="state" role="alert">{{ error }}加载失败。<button type="button" @click="loadAlbums">重试</button></p>
-    <p v-else-if="!albums.length" class="state" role="status">暂无相册内容</p>
+    <p v-else-if="error" class="state" role="alert">{{ error.split('、').map(item => $t(item)).join($t('、', ' and ')) }}{{ $t('加载失败。') }}<button type="button" @click="loadAlbums">{{ $t('重试') }}</button></p>
+    <p v-else-if="!albums.length" class="state" role="status">{{ $t('暂无相册内容') }}</p>
   </section>
 </template>
 
@@ -39,12 +52,13 @@ import { readPublications } from '@/usePublications';
 import { coverAlbum, mediaCardUrl } from '@/utils/publications';
 import { fetchAlbums } from '@/api';
 import Icon from '@/components/ReadingIcon.vue';
+import PixelTransition from '@/components/PixelTransition.vue';
 import { usePosterMotion } from '@/usePosterMotion';
 import '@/assets/css/project-glass.css';
 
 export default {
   name: 'Albums',
-  components: { Icon },
+  components: { Icon, PixelTransition },
   setup() {
     return { posterEvents: usePosterMotion() };
   },
@@ -52,6 +66,8 @@ export default {
     return {
       withGallery: sectionEnabled('gallery'),
       albums: [],
+      hovered: null,
+      focused: null,
       error: '',
       isLoading: true
     };
@@ -73,10 +89,14 @@ export default {
       } else {
         failed.push('文章封面');
       }
+      // 补位或部分重试时，Vue 会复用同一张缩略图，不会再次触发 load。
+      const previous = new Map(this.albums.map(album => [album.id, album.ready]));
       this.albums = rows.map(album => {
         const covers = Array.isArray(album.coverImages) ? album.coverImages : [];
         const urls = covers.filter(src => typeof src === 'string' && src.trim()).map(src => mediaCardUrl(src.trim()));
-        return { ...album, previews: [...new Set(urls)].slice(0, 3) };
+        const previews = [...new Set(urls)].slice(0, 3);
+        const ready = new Set(previews.filter(src => previous.get(album.id)?.has(src)));
+        return { ...album, previews, ready };
       });
       this.error = failed.join('、');
       this.isLoading = false;
@@ -84,6 +104,7 @@ export default {
     removePreview(album, src) {
       // 仅移除当前卡片里失效的缩略图，下一张自动补到封面位置。
       album.previewFailed = true;
+      album.ready.delete(src);
       album.previews = album.previews.filter(url => url !== src);
     }
   }

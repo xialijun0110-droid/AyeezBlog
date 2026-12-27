@@ -1,3 +1,5 @@
+import type { ResumeTemplate } from './templates'
+
 export const categories = [
   ['热门','prism/fire'],
   ['专业','prism/star'],
@@ -9,7 +11,11 @@ export const categories = [
 export const topics = ['前端开发','后端开发','Java','Golang','C++','校招','实习','社招']
 
 // 本机收藏和跨标签页同步使用相同的增删规则，旧收藏可以只有模板编号。
-export function updateFavorites(state,id,on,color) {
+interface Favorites {
+  favorites: string[]
+  favoriteColors?: Record<string, string>
+}
+export function updateFavorites(state: Favorites | null | undefined, id: string, on: boolean, color?: string) {
   const ids=new Set(state?.favorites)
   const favoriteColors={...state?.favoriteColors}
   if(on){
@@ -23,8 +29,8 @@ export function updateFavorites(state,id,on,color) {
 }
 
 // 预览与列表使用同一组筛选条件。分享、登录只使用模板 ID。
-export function readCatalogQuery(query) {
-  const tag=value=>typeof value==='string' && value && value.length<=120 ? value : '全部'
+export function readCatalogQuery(query: Record<string, unknown>) {
+  const tag=(value: unknown)=>typeof value==='string' && value && value.length<=120 ? value : '全部'
   return {
     term:typeof query.q==='string' ? query.q.slice(0,60) : '',
     category:categories.find(([name])=>name===query.category)?.[0] || '热门',
@@ -34,8 +40,8 @@ export function readCatalogQuery(query) {
   }
 }
 
-export function catalogQuery({term,category,filters,favoritesOnly,sort}) {
-  const query={}
+export function catalogQuery({term,category,filters,favoritesOnly,sort}: ReturnType<typeof readCatalogQuery>) {
+  const query: Record<string, string> = {}
   if(term) query.q=term
   if(category!=='热门') query.category=category
   if(filters.roles!=='全部') query.role=filters.roles
@@ -45,10 +51,10 @@ export function catalogQuery({term,category,filters,favoritesOnly,sort}) {
   return query
 }
 
-export function matchesTemplate(t,category,term) {
+export function matchesTemplate(t: Pick<ResumeTemplate, 'roles' | 'styles' | 'name' | 'title'>, category: string, term: string) {
   const roles=t.roles.split(' ')
   const devRoles=roles.filter(r=>['前端','后端','全栈','算法','Java','Golang','C++'].includes(r))
-  const matchesCategory={
+  const matchesCategory: Record<string, boolean> = {
     热门:true,
     专业:t.styles.includes('商务') || roles.includes('社招'),
     程序员:devRoles.length>0,

@@ -22,15 +22,15 @@ watch(
 <template>
   <section class="surface evidence">
     <div class="row evidence-head">
-      <div class="tabs" role="group" aria-label="排查工具">
+      <div class="tabs" role="group" :aria-label="$t('排查工具')">
         <button v-for="(_, name) in tabs" :key="name" :aria-pressed="tab === name" @click="tab = name">
-          {{ name }}
+          {{ $t(name) }}
         </button>
       </div>
       <ToolIcon :n="tabs[tab]" :s="17" />
     </div>
     <div v-if="tab === '系统日志'" ref="logArea" class="logs" data-lenis-prevent>
-      <button v-for="({ at, text, level }, i) in logs" :key="i" title="回到这个时间点" @click="$emit('seek', at)">
+      <button v-for="({ at, text, level }, i) in logs" :key="i" :title="$t('回到这个时间点')" @click="$emit('seek', at)">
         <time>{{ Math.round(at * 10) / 10 }} ms</time><b :class="level">{{ level }}</b
         ><span>{{ text }}</span>
       </button>
@@ -39,18 +39,18 @@ watch(
       <table>
         <thead>
           <tr>
-            <th v-for="col in run.cols" :key="col">{{ col }}</th>
+            <th v-for="col in run.cols" :key="col">{{ col === '返回' ? $t(col, 'Received') : $t(col) }}</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="(row, i) in rows" :key="i">
-            <td v-for="(value, k) in row" :key="k">{{ value }}</td>
+            <td v-for="(value, k) in row" :key="k">{{ $t(value) }}</td>
           </tr>
         </tbody>
       </table>
     </div>
     <div v-else class="codeblock" data-lenis-prevent>
-      <small>{{ phase === 'fixed' ? '修复后' : '当前实现' }} · {{ lab.language }}</small>
+      <small>{{ phase === 'fixed' ? $t('修复后') : $t('当前实现') }} · {{ $t(lab.language) }}</small>
       <pre>{{ phase === 'fixed' ? lab.after : lab.before }}</pre>
     </div>
   </section>

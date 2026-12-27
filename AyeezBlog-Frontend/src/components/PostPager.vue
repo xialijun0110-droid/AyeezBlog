@@ -6,10 +6,10 @@ defineEmits(['change'])
 </script>
 
 <template>
-  <nav v-if="totalPages > 1" class="pager article-glass" aria-label="文章翻页" data-no-trail>
-    <button class="pager-btn" type="button" :disabled="loading || page <= 1" @click="$emit('change', page - 1)">上一页</button>
+  <nav v-if="totalPages > 1" class="pager article-glass" :aria-label="$t('文章翻页')" data-no-trail>
+    <button class="pager-btn" type="button" :disabled="loading || page <= 1" @click="$emit('change', page - 1)">{{ $t('上一页') }}</button>
     <span aria-live="polite" aria-atomic="true">{{ page }} / {{ totalPages }}</span>
-    <button class="pager-btn" type="button" :disabled="loading || page >= totalPages" @click="$emit('change', page + 1)">下一页</button>
+    <button class="pager-btn" type="button" :disabled="loading || page >= totalPages" @click="$emit('change', page + 1)">{{ $t('下一页') }}</button>
   </nav>
 </template>
 

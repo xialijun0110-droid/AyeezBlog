@@ -64,9 +64,9 @@ function retry() {
 <template>
   <div class="lab-tool page-width">
     <div v-if="!current" class="row">
-      <RouterLink class="back" to="/projects"><ToolIcon n="chevron-left" :s="16" />返回作品页</RouterLink>
+      <RouterLink class="back" to="/projects"><ToolIcon n="chevron-left" :s="16" />{{ $t('返回作品页') }}</RouterLink>
     </div>
-    <p v-if="warning" role="alert">{{ warning }} <button v-if="storage.canRetry" class="bare" @click="storage.retry()">重新同步</button></p>
+    <p v-if="warning" role="alert">{{ $t(warning) }} <button v-if="storage.canRetry" class="bare" @click="storage.retry()">{{ $t('重新同步') }}</button></p>
     <Experiment
       v-if="section === 'run' && current && record"
       :key="current.id"

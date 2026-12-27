@@ -52,7 +52,7 @@
     #picker-folders p { color: var(--soft); padding: 22px 6px; text-align: center; }
     #picker-current { font: 13px/1.5 "SFMono-Regular", Consolas, monospace; white-space: pre-wrap; }
     #picker-error { color: var(--danger); font-size: 13px; }
-    .actions { justify-content: flex-end; margin-top: 12px; }
+    .actions { justify-content: flex-end; flex-wrap: wrap; margin-top: 12px; }
     #picker-choose { background: #275ddd; color: white; border-color: transparent; font-weight: 550; }
     #picker-choose:enabled:hover { background: #174bc9; }
     @media (pointer: coarse) {
@@ -90,6 +90,45 @@
     const el = id => document.getElementById('picker-' + id)
     const path = el('path'), folders = el('folders'), choose = el('choose'), cancel = el('cancel')
     const notify = state => parent.postMessage('siteping-picker-' + state, document.referrer)
+    const english = location.hash === '#en'
+    const t = (zh, en) => english ? en : zh
+    if (english) {
+      document.documentElement.lang = 'en'
+      document.title = 'SitePing · Choose project folder'
+      document.querySelector('h1').textContent = 'Choose project folder'
+      el('up').textContent = 'Up'
+      path.setAttribute('aria-label', 'Project folder path')
+      path.placeholder = 'Path or ~/…'
+      el('go').textContent = 'Go'
+      folders.setAttribute('aria-label', 'Subfolders')
+      el('current').setAttribute('aria-label', 'Current folder')
+      cancel.textContent = 'Cancel'
+      choose.textContent = 'Choose this folder'
+    }
+
+    const errors = {
+      '目录选择已失效，请重新选择。': 'Folder selection expired. Choose again.',
+      '请输入有效目录。': 'Enter a valid folder path.',
+      '请输入以 / 或 ~/ 开头的目录。': 'Enter a path starting with / or ~/.',
+      '不能选择隐藏目录。': 'Hidden folders cannot be selected.',
+      '请选择本机当前用户拥有、其他用户不可写入的项目目录。': 'Choose a folder owned by the current user that other users cannot write to.',
+      '请选择有效的项目目录，不能选择系统根目录或用户主目录。': 'Choose a project folder other than the system root or home directory.',
+      '无法访问目录，请检查路径和权限。': 'Cannot access this folder. Check the path and permissions.'
+    }
+    const actions = {
+      '选择后将发送任务、标注图和相关源码给 Codex，写入前仍需确认。': 'Choosing a folder sends the task, annotated image and related source files to Codex. Writing files still requires your approval.',
+      '只保存绑定，不发送代码。': 'Only the link will be saved. No code will be sent.',
+      '下一步手动选择源码。': 'Next, choose the source files manually.'
+    }
+    // 只翻译已知的授权提示。服务端提示变化时完整保留原文，避免遗漏授权范围。
+    function promptText(text) {
+      if (!english) return text
+      const match = /^(?:为 (https?:\/\/\S+) 绑定本机项目。|仅本次使用，不保存绑定。)(.+)$/.exec(text)
+      if (!match || !Object.hasOwn(actions, match[2])) return text
+      const scope = match[1] ? 'Link a local project to ' + match[1] + '. ' : 'Use this folder once without saving a link. '
+      return scope + actions[match[2]]
+    }
+
     let current = '', allowed = false, atHome = true, busy = '', cancelling = false
 
     function refresh() {
@@ -99,18 +138,18 @@
       folders.inert = !!busy
       cancel.disabled = cancelling || (!!busy && busy !== 'list')
       choose.disabled = !!busy || changed || !allowed
-      el('status').textContent = busy === 'list' ? '正在读取目录…'
-        : busy === 'choose' ? '正在确认目录…'
+      el('status').textContent = busy === 'list' ? t('正在读取目录…', 'Reading folder…')
+        : busy === 'choose' ? t('正在确认目录…', 'Confirming folder…')
         : busy || el('error').textContent ? ''
-        : changed ? '路径已编辑，请先按回车或点「前往」。'
-        : !allowed ? '请进入一个可用的项目目录。' : ''
+        : changed ? t('路径已编辑，请先按回车或点「前往」。', 'Path changed. Press Enter or select Go first.')
+        : !allowed ? t('请进入一个可用的项目目录。', 'Open an available project folder.') : ''
     }
 
     function show(result) {
       current = path.value = result.path
       allowed = result.canChoose === true
       atHome = !allowed
-      el('prompt').textContent = result.prompt
+      el('prompt').textContent = promptText(result.prompt)
       el('current').textContent = current
       folders.replaceChildren()
       for (const name of result.folders) {
@@ -123,7 +162,7 @@
       }
       if (!result.folders.length) {
         const empty = document.createElement('p')
-        empty.textContent = '没有子目录'
+        empty.textContent = t('没有子目录', 'No subfolders')
         folders.append(empty)
       }
       folders.scrollTop = 0
@@ -148,17 +187,18 @@
         })
         const data = await response.json()
         if (!response.ok) {
-          el('error').textContent = data.error || '无法完成操作，请重试。'
+          el('error').textContent = english && Object.hasOwn(errors, data.error)
+            ? errors[data.error] : data.error || t('无法完成操作，请重试。', 'Could not finish this action. Try again.')
         } else if (action === 'list') {
           show(data)
         } else if (data.done === true) {
           notify(action === 'cancel' ? 'cancel' : 'done')
           return
         } else {
-          el('error').textContent = '未能确认选择结果，请重试。'
+          el('error').textContent = t('未能确认选择结果，请重试。', 'Could not confirm the selection. Try again.')
         }
       } catch {
-        el('error').textContent = '本机连接已中断，请关闭后重试。'
+        el('error').textContent = t('本机连接已中断，请关闭后重试。', 'Local connection lost. Close the dialog and try again.')
       }
       if (el('error').textContent) allowed = false
       busy = ''

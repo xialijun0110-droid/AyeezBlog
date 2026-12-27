@@ -1,6 +1,7 @@
 services:
   mysql:
-    image: mysql:9.6.0
+    # 保留旧卷所用的默认版本。全新环境可显式选择已验证的 9.7 LTS。
+    image: mysql:${AYEEZ_MYSQL_VERSION:-9.6.0}
     container_name: mysql
     # 与 blog_post 主键保持一致，避免新库按 MySQL 默认排序规则创建不兼容的外键。
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]

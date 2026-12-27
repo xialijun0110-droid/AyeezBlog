@@ -367,10 +367,10 @@ html.dark .skill-tool .star.marked, html.dark .skill-tool .chosen .icon { color:
 .skill-tool .mini-label { display: none; }
 
 @media (max-width:475px) {
-  .skill-tool .filters-inner[aria-label="技能分类"] { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 4px; }
-  .skill-tool .filters-inner[aria-label="技能分类"] button { padding: 8px 0; }
-  .skill-tool .filters-inner[aria-label="技能分类"] button span:first-child { display: none; }
-  .skill-tool .filters-inner[aria-label="技能分类"] .mini-label { display: inline; }
+  .skill-tool .filters-inner.categories { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 4px; }
+  .skill-tool .filters-inner.categories button { padding: 8px 0; }
+  .skill-tool .filters-inner.categories button span:first-child { display: none; }
+  .skill-tool .filters-inner.categories .mini-label { display: inline; }
 }
 
 @media (min-width:476px) and (max-width:520px) {
@@ -399,4 +399,21 @@ html.dark .skill-tool .star.marked, html.dark .skill-tool .chosen .icon { color:
 
 @media (min-width:860px) and (max-width:1023px) {
   .skill-tool .cards:not(.list) { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+
+/* 英文的操作和标签较长，窄屏优先换行，保持按钮可点。 */
+.skill-tool:lang(en) :is(.editor-title,.actions,.workspace-bar) { flex-wrap: wrap; }
+@media (max-width:600px) {
+  .skill-tool:lang(en) .hero h1 { max-width: 66%; }
+  .skill-tool:lang(en) .overview .menu { margin-left: auto; }
+  .skill-tool:lang(en) .filters-inner.categories button { font-size: 12px; }
+  .skill-tool .editor-fields textarea { min-height: calc(3.2em + 22px); }
+}
+@media (max-width:440px) {
+  .skill-tool:lang(en) .editor-title .actions .primary { flex-basis: 100%; }
+  .skill-tool:lang(en) .overview .btn { padding-inline: 7px; }
+}
+@media (max-width:359px) {
+  .skill-tool .editor-fields { grid-template-columns: minmax(0,1fr); }
+  .skill-tool:lang(en) .filters-inner:not(.categories) button { padding-inline: 8px; }
 }

@@ -54,7 +54,7 @@ onBeforeUnmount(() => document.removeEventListener('click', close))
 </script>
 <template>
   <details v-if="member" ref="menu" class="member-menu" @keydown.esc="dismiss" @focusout="leave">
-    <summary :aria-label="'个人中心，未读 ' + unread">
+    <summary :aria-label="$t('个人中心，未读 ') + unread">
       <Avatar :user="member" :size="30" /><i v-if="unread"></i>
     </summary>
     <div class="panel" data-lenis-prevent @click="close()">
@@ -64,15 +64,15 @@ onBeforeUnmount(() => document.removeEventListener('click', close))
       </div>
       <router-link v-for="entry in entries" :key="entry.to" :to="entry.to">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="entry.icon" /></svg>
-        {{ entry.label }}
+        {{ $t(entry.label) }}
         <b v-if="entry.inbox && unread">{{ unread }}</b>
       </router-link>
       <hr />
       <button type="button" @click="exit">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M10 12h11m-5-5 5 5-5 5" /></svg>
-        退出登录
+        {{ $t('退出登录') }}
       </button>
-      <small role="alert" v-if="error">{{ error }}</small>
+      <small role="alert" v-if="error">{{ $t(error) }}</small>
     </div>
   </details>
 </template>
@@ -117,6 +117,7 @@ i {
   border-radius: 16px;
   font-size: 14px;
 }
+.panel:lang(en) { width: min(218px, 100vw - 32px); }
 .blog-header .member-menu .panel {
   top: calc(100% + 21px);
   border-radius: 18px;

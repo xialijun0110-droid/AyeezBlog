@@ -150,9 +150,3 @@ export default {
   }
 }
 </script>
-
-<style scoped>
-.tag-page {
-  padding: 16px;
-}
-</style>

@@ -108,61 +108,63 @@ onDeactivated(() => window.removeEventListener('keydown', keydown))
 <template>
   <section class="hero">
     <div class="intro">
-      <h1>AI Skill 知识库<span class="period">.</span></h1>
-      <p>从审查代码到整理周报，找到适合你的 AI 技能。</p>
+      <h1>{{$t('AI Skill 知识库')}}<span class="period">.</span></h1>
+      <p>{{$t('从审查代码到整理周报，找到适合你的 AI 技能。')}}</p>
       <form class="search" role="search" @submit.prevent="doSearch">
         <ToolIcon n="search" :s="21" />
-        <input ref="search" v-model="query" type="text" aria-label="搜索技能" placeholder="搜索技能，或输入你想做的事…"
+        <input ref="search" v-model="query" type="text" :aria-label="$t('搜索技能')" :placeholder="$t('搜索技能，或输入你想做的事…')"
           @input="typedInPlaza = !personal" @keydown.esc="query = ''; search.blur()" />
-        <button v-if="query" class="square" aria-label="清空搜索" type="button" @click="query = ''; search.focus()"><ToolIcon n="x" /></button>
+        <button v-if="query" class="square" :aria-label="$t('清空搜索')" type="button" @click="query = ''; search.focus()"><ToolIcon n="x" /></button>
         <kbd v-else>/</kbd>
       </form>
       <div v-if="popular.length" class="quick">
-        <span>热门搜索</span>
+        <span>{{$t('热门搜索')}}</span>
         <button v-for="q in popular" :key="q" @click="quick(q)">{{ q }}</button>
       </div>
     </div>
-    <button class="mascot" aria-label="随机看看一个技能" @click="random">
-      <img src="@/assets/imgs/ai-skills-drawer.webp" alt="装有文字、代码和图片卡片的技能索引盒" />
-      <span class="bubble">随机抽一张技能卡！</span>
+    <button class="mascot" :aria-label="$t('随机看看一个技能')" @click="random">
+      <img src="@/assets/imgs/ai-skills-drawer.webp" :alt="$t('装有文字、代码和图片卡片的技能索引盒')" />
+      <span class="bubble">{{$t('随机抽一张技能卡！')}}</span>
     </button>
   </section>
   <div class="workspace-bar">
-    <div class="tabs" role="group" aria-label="技能导航">
-      <button :aria-pressed="!personal" @click="router.push(base)">技能广场</button>
-      <button :aria-pressed="personal" @click="router.push(base + '/mine')">我的技能</button>
+    <div class="tabs" role="group" :aria-label="$t('技能导航')">
+      <button :aria-pressed="!personal" @click="router.push(base)">{{$t('技能广场')}}</button>
+      <button :aria-pressed="personal" @click="router.push(base + '/mine')">{{$t('我的技能')}}</button>
     </div>
     <div class="actions">
-      <button class="bare import" @click="$emit('import')"><ToolIcon n="upload" :s="17" />导入</button>
-      <router-link class="btn primary" :to="base + '/create/' + source"><ToolIcon n="plus" :s="18" />创建技能</router-link>
+      <button class="bare import" @click="$emit('import')"><ToolIcon n="upload" :s="17" />{{$t('导入')}}</button>
+      <router-link class="btn primary" :to="base + '/create/' + source"><ToolIcon n="plus" :s="18" />{{$t('创建技能')}}</router-link>
     </div>
   </div>
   <div ref="filters" class="filters">
-    <div class="filters-inner" role="group" :aria-label="personal ? '我的分类' : '技能分类'">
+    <div class="filters-inner" :class="{ categories: !personal }" role="group" :aria-label="personal ? $t('我的分类') : $t('技能分类')">
       <button v-for="label in personal ? mineTabs : ['全部', ...categories]" :key="label"
-        :aria-pressed="library[activeFilter] === label" :aria-label="label" @click="library[activeFilter] = label">
-        <span>{{ label }}</span><span class="mini-label">{{ mini[label] || label }}</span>
+        :aria-pressed="library[activeFilter] === label" :aria-label="$t(label)" @click="library[activeFilter] = label">
+        <span>{{ $t(label) }}</span><span class="mini-label">{{ $t(mini[label] || label) }}</span>
       </button>
     </div>
     <div class="filter-controls">
-      <SkillMenu :label="'排序，' + library.sort">
-        <template #trigger>{{ library.sort }}</template>
+      <SkillMenu :label="$t('排序，') + $t(library.sort)">
+        <template #trigger>{{ $t(library.sort) }}</template>
         <button v-for="option in sorts" :key="option" @click="library.sort = option">
-          {{ option }}<ToolIcon v-if="library.sort === option" n="check" :s="16" />
+          {{ $t(option) }}<ToolIcon v-if="library.sort === option" n="check" :s="16" />
         </button>
       </SkillMenu>
-      <div class="display" role="group" aria-label="显示方式">
-        <button class="square" title="网格视图" aria-label="网格视图" :aria-pressed="!library.list" @click="library.list = false"><ToolIcon n="layout-grid" :s="19" /></button>
-        <button class="square" title="列表视图" aria-label="列表视图" :aria-pressed="library.list" @click="library.list = true"><ToolIcon n="list" :s="20" /></button>
+      <div class="display" role="group" :aria-label="$t('显示方式')">
+        <button class="square" :title="$t('网格视图')" :aria-label="$t('网格视图')" :aria-pressed="!library.list" @click="library.list = false"><ToolIcon n="layout-grid" :s="19" /></button>
+        <button class="square" :title="$t('列表视图')" :aria-label="$t('列表视图')" :aria-pressed="library.list" @click="library.list = true"><ToolIcon n="list" :s="20" /></button>
       </div>
     </div>
   </div>
-  <p v-if="personal" class="search-notice">收藏和自建技能{{ cloud ? '跟随当前账号跨设备同步' : '保存在当前浏览器' }}，最近查看记录刷新后清空。</p>
+  <p v-if="personal" class="search-notice">{{ cloud
+    ? $t('收藏和自建技能跟随当前账号跨设备同步，最近查看记录刷新后清空。', 'Favorites and custom skills sync across devices with this account. Refreshing clears recent views.')
+    : $t('收藏和自建技能保存在当前浏览器，最近查看记录刷新后清空。', 'Favorites and custom skills are saved in this browser. Refreshing clears recent views.') }}</p>
   <div v-if="query && found.length" class="search-notice row" role="status">
-    <span>找到 {{ found.length }} 个匹配的技能</span><button class="bare" @click="quick('')">清空筛选 <ToolIcon n="x" :s="15" /></button>
+    <span>{{ $t(`找到 ${found.length} 个匹配的技能`, `${found.length} matching ${found.length === 1 ? 'skill' : 'skills'}`) }}</span><button class="bare" @click="quick('')">{{$t('清空筛选')}} <ToolIcon n="x" :s="15" /></button>
   </div>
   <div ref="resultsArea" :style="{ minHeight: reservedHeight }">
-    <section v-if="found.length" class="cards" :class="{ list: library.list }" aria-label="技能列表">
+    <section v-if="found.length" class="cards" :class="{ list: library.list }" :aria-label="$t('技能列表')">
       <article v-for="skill in pagination.items" :key="skill.id" class="card">
         <div class="card-top">
           <SkillBadge :id="skill.id" />
@@ -170,37 +172,37 @@ onDeactivated(() => window.removeEventListener('keydown', keydown))
             <h3><router-link :to="detail(skill.id)" @click="selectResult">{{ skill.name }}</router-link></h3>
             <small>{{ skill.github ? 'GitHub · ' + skill.github.author : skill.id }}</small>
           </div>
-          <button class="square star" :class="{ marked: starred(skill.id) }" :title="starred(skill.id) ? '取消收藏' : '加入我的收藏'"
-            :aria-pressed="starred(skill.id)" :aria-label="(starred(skill.id) ? '取消收藏 ' : '收藏 ') + skill.name" @click="$emit('favorite', skill.id)">
+          <button class="square star" :class="{ marked: starred(skill.id) }" :title="starred(skill.id) ? $t('取消收藏', 'Remove from favorites') : $t('加入我的收藏')"
+            :aria-pressed="starred(skill.id)" :aria-label="(starred(skill.id) ? $t('取消收藏 ', 'Remove from favorites: ') : $t('收藏 ', 'Favorite ')) + skill.name" @click="$emit('favorite', skill.id)">
             <ToolIcon :n="starred(skill.id) ? 'saved' : 'bookmark'" :s="20" />
           </button>
         </div>
         <p>{{ skill.desc }}</p>
         <div class="card-tail">
-          <div class="tags"><span v-for="tag in skill.tags" :key="tag">{{ tag }}</span></div>
-          <button class="bare copy" title="复制 SKILL.md" :aria-label="'复制 ' + skill.name" @click="$emit('copy', contentOf(skill))">
-            <ToolIcon n="copy" :s="16" /><span>复制</span>
+          <div class="tags"><span v-for="tag in skill.tags" :key="tag">{{ skill.private ? $t(tag) : tag }}</span></div>
+          <button class="bare copy" :title="$t('复制 SKILL.md')" :aria-label="$t('复制 ') + skill.name" @click="$emit('copy', contentOf(skill))">
+            <ToolIcon n="copy" :s="16" /><span>{{$t('复制')}}</span>
           </button>
         </div>
       </article>
     </section>
     <div v-else class="empty">
       <ToolIcon :n="filter ? 'search' : 'folder-open'" :s="42" />
-      <h2>{{ filter ? '没有匹配的技能' : empty }}</h2>
-      <button v-if="filter" class="btn" @click="quick('')">清空筛选</button>
-      <router-link v-else-if="library.mineTab === '我创建的'" class="btn" :to="base + '/create/mine'">创建第一个技能</router-link>
-      <router-link v-else class="btn" :to="base">去技能广场看看</router-link>
+      <h2>{{ filter ? $t('没有匹配的技能') : $t(empty) }}</h2>
+      <button v-if="filter" class="btn" @click="quick('')">{{$t('清空筛选')}}</button>
+      <router-link v-else-if="library.mineTab === '我创建的'" class="btn" :to="base + '/create/mine'">{{$t('创建第一个技能')}}</router-link>
+      <router-link v-else class="btn" :to="base">{{$t('去技能广场看看')}}</router-link>
     </div>
-    <nav v-if="pagination.count > 1" class="skill-pages" aria-label="技能分页" data-no-trail>
-      <span role="status">共 {{ found.length }} 个技能 · 第 {{ pagination.page }} / {{ pagination.count }} 页</span>
+    <nav v-if="pagination.count > 1" class="skill-pages" :aria-label="$t('技能分页')" data-no-trail>
+      <span role="status">{{ $t(`共 ${found.length} 个技能 · 第 ${pagination.page} / ${pagination.count} 页`, `${found.length} skills · Page ${pagination.page} / ${pagination.count}`) }}</span>
       <div class="page-buttons">
-        <button aria-label="上一页" :disabled="pagination.page === 1" @click="changePage(pagination.page - 1)">
-          <ToolIcon n="chevron-left" :s="16" /><span>上一页</span>
+        <button :aria-label="$t('上一页')" :disabled="pagination.page === 1" @click="changePage(pagination.page - 1)">
+          <ToolIcon n="chevron-left" :s="16" /><span>{{$t('上一页')}}</span>
         </button>
-        <button v-for="n in pagination.numbers" :key="n" :aria-label="'第 ' + n + ' 页'"
+        <button v-for="n in pagination.numbers" :key="n" :aria-label="$t(`第 ${n} 页`, `Page ${n}`)"
           :aria-current="n === pagination.page ? 'page' : undefined" @click="changePage(n)">{{ n }}</button>
-        <button aria-label="下一页" :disabled="pagination.page === pagination.count" @click="changePage(pagination.page + 1)">
-          <span>下一页</span><ToolIcon class="next-arrow" n="chevron-left" :s="16" />
+        <button :aria-label="$t('下一页')" :disabled="pagination.page === pagination.count" @click="changePage(pagination.page + 1)">
+          <span>{{$t('下一页')}}</span><ToolIcon class="next-arrow" n="chevron-left" :s="16" />
         </button>
       </div>
     </nav>

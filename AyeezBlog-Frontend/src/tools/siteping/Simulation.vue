@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { t } from '../../i18n/index.js'
 import { motionEnabled } from '@/utils/motion'
 import PingIcon from './PingIcon.vue'
 
@@ -26,7 +27,19 @@ const adjust = computed(() => {
   if (['approval', 'result'].includes(phase.value)) return '退回调整'
   return '返回标注'
 })
-const raw = job.body + '\n\n核对要点\n' + job.rows.map(row => `#${row.index + 1} ${row.context} ${row.guard}`).join('\n')
+const raw = computed(() => job.body + '\n\n' + t('核对要点') + '\n' +
+  job.rows.map(row => `#${row.index + 1} ${t(row.context)} ${t(row.guard)}`).join('\n'))
+
+// 只翻译模拟器生成的样式名称，原站文案和用户输入的替换文字原样展示。
+function changeText(row, side) {
+  return row.details.map((pair, index) => {
+    const value = pair[side]
+    if (row.actions[index].kind !== 'style') return value
+    const [label, ...size] = value.split(' ')
+    const text = label === '字号' ? t(label, 'Font size') : t(label)
+    return [text, ...size].join(' ')
+  }).join(' · ')
+}
 
 // 计时仅用于呈现原型中的处理过程，返回标注或离开页面时一起取消。
 let timer
@@ -53,24 +66,24 @@ watch(phase, next => {
 </script>
 
 <template>
-  <aside id="sp-review" class="editor" aria-label="Codex 模拟处理">
-    <div id="sp-steps" class="progress-steps" aria-label="模拟任务进度">
+  <aside id="sp-review" class="editor" :aria-label="$t('Codex 模拟处理')">
+    <div id="sp-steps" class="progress-steps" :aria-label="$t('模拟任务进度')">
       <template v-for="(title, i) in steps" :key="title">
         <i v-if="i"></i>
         <span :class="{ completed: i < step, current: i === step }">
-          <b><PingIcon v-if="i < step" name="tick" /><template v-else>{{ i + 1 }}</template></b>{{ title }}
+          <b><PingIcon v-if="i < step" name="tick" /><template v-else>{{ i + 1 }}</template></b>{{ $t(title) }}
         </span>
       </template>
     </div>
     <div class="line"></div>
     <div id="sp-summary" ref="summary" aria-live="polite">
-      <h3 id="sp-phase" class="flow-title"><span v-if="pending" class="spin-disc"></span>{{ descriptions[phase][0] }}</h3>
-      <div id="sp-sub" class="flow-text">{{ descriptions[phase][1] }}</div>
+      <h3 id="sp-phase" class="flow-title"><span v-if="pending" class="spin-disc"></span>{{ $t(descriptions[phase][0]) }}</h3>
+      <div id="sp-sub" class="flow-text">{{ $t(descriptions[phase][1]) }}</div>
     </div>
     <div class="flow-links">
       <div class="flow-item">
-        <span><PingIcon name="folder" /></span><b id="sp-runrepo">{{ job.project }}</b>
-        <span id="sp-runcount" class="muted">{{ job.rows.length }} 条标注 · {{ job.isShot ? '1 张截图' : job.view ? '手机预览' : '电脑预览' }}</span>
+        <span><PingIcon name="folder" /></span><b id="sp-runrepo">{{ $t(job.project) }}</b>
+        <span id="sp-runcount" class="muted">{{ job.rows.length }} {{ $t('条标注', job.rows.length === 1 ? 'annotation' : 'annotations') }} · {{ job.isShot ? $t('1 张截图') : job.view ? $t('手机预览') : $t('电脑预览') }}</span>
       </div>
     </div>
     <div class="line"></div>
@@ -80,37 +93,37 @@ watch(phase, next => {
         <section class="sp-plan">
           <div class="flex">
             <span class="bubble">{{ row.index + 1 }}</span>
-            <b class="grow">{{ row.title }}</b>
-            <span class="sample">{{ scopes[row.scope] }}</span>
+            <b class="grow">{{ $t(row.title) }}</b>
+            <span class="sample">{{ $t(scopes[row.scope]) }}</span>
           </div>
-          <div v-if="job.read" class="mono muted">{{ row.locate }}</div>
+          <div v-if="job.read" class="mono muted">{{ row.locate.replace(/^区域位置和尺寸　/, $t('区域位置和尺寸　')) }}</div>
           <div v-if="results && row.details.length" class="change-lines">
             <div v-for="(type, i) in ['remove-line', 'add-line']" :key="type" :class="['diffline', type]">
-              <b>{{ i ? '+' : '−' }}</b><span>{{ row.details.map(pair => pair[i]).join(' · ') }}</span>
+              <b>{{ i ? '+' : '−' }}</b><span>{{ changeText(row, i) }}</span>
             </div>
           </div>
-          <p v-else class="annotation">{{ row.note }}</p>
-          <div v-if="job.read" class="proof-note">{{ row.context }} {{ row.guard }}</div>
+          <p v-else class="annotation">{{ job.freeform ? $t(row.note) : row.note }}</p>
+          <div v-if="job.read" class="proof-note">{{ $t(row.context) }} {{ $t(row.guard) }}</div>
           <div v-else-if="results && !row.details.length" class="proof-note">
-            {{ row.shown ? '这条要求需结合源码验证，演示只标出位置，未模拟画面变化。' : '修改范围未包含当前设备，预览保持原样。' }}
+            {{ row.shown ? $t('这条要求需结合源码验证，演示只标出位置，未模拟画面变化。') : $t('修改范围未包含当前设备，预览保持原样。') }}
           </div>
         </section>
       </template>
     </div>
     <details id="sp-payload" :open="job.custom && phase === 'approval'">
-      <summary>查看任务详情</summary>
-      <div id="sp-runsource" class="mono muted">{{ job.origin }}</div>
+      <summary>{{ $t('查看任务详情') }}</summary>
+      <div id="sp-runsource" class="mono muted">{{ job.origin === '未填写页面来源' ? $t(job.origin) : job.origin }}</div>
       <div id="sp-raw" class="review-text" data-lenis-prevent>{{ raw }}</div>
     </details>
     <div class="bottom">
       <button v-if="!job.read && !results" id="sp-approve" class="primary" :disabled="pending" @click="approve">
-        <template v-if="pending"><span class="spin-disc"></span>{{ phase === 'sending' ? '整理标注中' : '生成预览中' }}</template>
-        <template v-else><PingIcon name="tick" />同意并模拟修改</template>
+        <template v-if="pending"><span class="spin-disc"></span>{{ phase === 'sending' ? $t('整理标注中') : $t('生成预览中') }}</template>
+        <template v-else><PingIcon name="tick" />{{ $t('同意并模拟修改') }}</template>
       </button>
       <button v-if="phase === 'result'" id="sp-accept" class="primary" @click="phase = 'done'">
-        <PingIcon name="tick" />{{ job.visual ? '验收通过' : '确认验收清单' }}
+        <PingIcon name="tick" />{{ job.visual ? $t('验收通过') : $t('确认验收清单') }}
       </button>
-      <button id="sp-adjust" class="plain" @click="emit('exit')">{{ adjust }}</button>
+      <button id="sp-adjust" class="plain" @click="emit('exit')">{{ $t(adjust) }}</button>
     </div>
   </aside>
 </template>

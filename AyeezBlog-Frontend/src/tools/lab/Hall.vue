@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../i18n/index.js'
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ToolIcon from '../ToolIcon.vue'
@@ -30,7 +31,7 @@ const next = computed(
     labs.find((lab) => props.records[lab.id] && !props.records[lab.id].completed) ||
     labs.find((lab) => !props.records[lab.id]?.completed)
 )
-const found = computed(() => searchLabs(query.value))
+const found = computed(() => searchLabs(query.value, t))
 const mine = computed(() =>
   labs.filter(({ id }) => {
     const item = props.records[id]
@@ -42,8 +43,8 @@ const mine = computed(() =>
 )
 function progress(id) {
   const state = props.records[id]
-  if (!state) return '未开始'
-  if (state.completed) return '已通过验证'
+  if (!state) return t('未开始')
+  if (state.completed) return t('已通过验证')
   const step =
     state.phase === 'fixed'
       ? '验证修复'
@@ -52,7 +53,7 @@ function progress(id) {
         : state.phase === 'fault'
           ? '定位原因'
           : '观察基线'
-  return '进行中 · ' + step
+  return t('进行中') + ' · ' + t(step)
 }
 function start(lab) {
   help.value.close()
@@ -85,30 +86,30 @@ onBeforeUnmount(() => document.removeEventListener('keydown', shortcut))
 <template>
   <section class="hero">
     <div class="intro">
-      <h1>程序员故障实验室<span class="period">.</span></h1>
-      <p>在这里，让系统出一次故障。然后，亲手把它修好。</p>
+      <h1>{{ $t('程序员故障实验室') }}<span class="period">.</span></h1>
+      <p>{{ $t('在这里，让系统出一次故障。然后，亲手把它修好。') }}</p>
       <div class="actions">
         <button class="btn primary" @click="start(next)">
           <ToolIcon :n="next ? 'player-play' : 'trophy'" :s="17" />
-          {{ next ? (records[next.id] ? '继续实验' : '开始实验') : '查看我的复盘' }}
+          {{ next ? (records[next.id] ? $t('继续实验') : $t('开始实验')) : $t('查看我的复盘') }}
         </button>
-        <button class="bare guide-link" @click="help.showModal()"><ToolIcon n="book" />玩法说明</button>
+        <button class="bare guide-link" @click="help.showModal()"><ToolIcon n="book" />{{ $t('玩法说明') }}</button>
       </div>
     </div>
-    <button class="mascot" aria-label="随机进入一个实验" @click="start(labs[Math.floor(Math.random() * labs.length)])">
-      <img src="@/assets/imgs/fault-lab-debug.webp" alt="放大镜在电脑波形图上定位程序故障" />
-      <span class="bubble">随机挑个故障试试？</span>
+    <button class="mascot" :aria-label="$t('随机进入一个实验')" @click="start(labs[Math.floor(Math.random() * labs.length)])">
+      <img src="@/assets/imgs/fault-lab-debug.webp" :alt="$t('放大镜在电脑波形图上定位程序故障')" />
+      <span class="bubble">{{ $t('随机挑个故障试试？') }}</span>
     </button>
   </section>
   <div class="workspace-bar" :class="{ 'with-search': section === 'hall' }">
-    <div class="tabs" role="group" aria-label="实验导航">
+    <div class="tabs" role="group" :aria-label="$t('实验导航')">
       <button
         v-for="(title, key) in tabs"
         :key="key"
         :aria-pressed="section === key"
         @click="router.push(key === 'hall' ? '/tools/fault-lab' : '/tools/fault-lab/' + key)"
       >
-        {{ title }}
+        {{ $t(title) }}
       </button>
     </div>
     <form
@@ -121,22 +122,23 @@ onBeforeUnmount(() => document.removeEventListener('keydown', shortcut))
       <input
         v-model="query"
         ref="search"
-        aria-label="搜索实验"
-        placeholder="搜索实验或技术栈"
+        :aria-label="$t('搜索实验')"
+        :placeholder="$t('搜索实验或技术栈')"
         @keydown.esc="clearSearch(true)"
       />
       <kbd v-if="!query">/</kbd>
-      <button v-else-if="found.length" type="button" aria-label="清空搜索" class="square" @click="clearSearch()">
+      <button v-else-if="found.length" type="button" :aria-label="$t('清空搜索')" class="square" @click="clearSearch()">
         <ToolIcon n="x" :s="17" />
       </button>
     </form>
   </div>
   <section v-if="section === 'path'" class="road">
     <div class="row">
-      <h2>从浏览器到数据库</h2>
-      <span>{{ completed }} / {{ labs.length }} 已完成</span>
+      <h2>{{ $t('从浏览器到数据库') }}</h2>
+      <span>{{ completed }} / {{ labs.length }} {{ $t('已完成') }}</span>
     </div>
-    <p>共 {{ labs.length }} 个实验，约 {{ duration }} 分钟。可以按顺序学习，也能直接跳到感兴趣的部分。</p>
+    <p>{{ $t(`共 ${labs.length} 个实验，约 ${duration} 分钟。可以按顺序学习，也能直接跳到感兴趣的部分。`,
+      `${labs.length} labs, about ${duration} minutes. Follow the sequence or jump to any lab.`) }}</p>
     <RouterLink
       v-for="lab in labs"
       :key="lab.id"
@@ -150,11 +152,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', shortcut))
         }}</template></span
       >
       <div>
-        <h3>{{ lab.name }}</h3>
-        <p>{{ lab.learn }}</p>
+        <h3>{{ $t(lab.name) }}</h3>
+        <p>{{ $t(lab.learn) }}</p>
       </div>
       <span class="go"
-        >{{ records[lab.id]?.completed ? '已完成' : records[lab.id] ? '继续实验' : '开始实验'
+        >{{ records[lab.id]?.completed ? $t('已完成') : records[lab.id] ? $t('继续实验') : $t('开始实验')
         }}<ToolIcon n="arrow-right" :s="16"
       /></span>
     </RouterLink>
@@ -168,61 +170,61 @@ onBeforeUnmount(() => document.removeEventListener('keydown', shortcut))
           :aria-pressed="filter === key"
           @click="filter = key"
         >
-          {{ key }}
+          {{ $t(key) }}
         </button>
       </div>
-      <span>{{ storageNote }}</span>
+      <span>{{ $t(storageNote) }}</span>
     </div>
     <div v-for="lab in mine" :key="lab.id" class="saved" :class="lab.id">
       <div class="miniCover"><img :src="covers[lab.id]" alt="" /></div>
       <div>
-        <h3>{{ lab.name }}</h3>
-        <p>{{ progress(lab.id) }}{{ bookmarks.has(lab.id) ? ' · 已收藏' : '' }}</p>
+        <h3>{{ $t(lab.name) }}</h3>
+        <p>{{ progress(lab.id) }}{{ bookmarks.has(lab.id) ? ' · ' + $t('已收藏') : '' }}</p>
       </div>
       <RouterLink class="go" :to="'/tools/fault-lab/' + (records[lab.id]?.completed ? 'report/' : 'run/') + lab.id">
-        {{ records[lab.id]?.completed ? '查看复盘' : records[lab.id] ? '继续实验' : '进入实验'
+        {{ records[lab.id]?.completed ? $t('查看复盘') : records[lab.id] ? $t('继续实验') : $t('进入实验')
         }}<ToolIcon n="arrow-up-right" />
       </RouterLink>
     </div>
     <div v-if="!mine.length" class="empty">
       <ToolIcon n="flask" :s="36" />
-      <p>{{ filter === '全部' ? '开始或收藏一个实验，就能在这里找到它。' : '暂时没有这类实验记录。' }}</p>
-      <RouterLink class="btn" to="/tools/fault-lab">去实验大厅</RouterLink>
+      <p>{{ filter === '全部' ? $t('开始或收藏一个实验，就能在这里找到它。') : $t('暂时没有这类实验记录。') }}</p>
+      <RouterLink class="btn" to="/tools/fault-lab">{{ $t('去实验大厅') }}</RouterLink>
     </div>
   </section>
-  <section v-else-if="found.length" class="catalog" aria-label="故障实验">
+  <section v-else-if="found.length" class="catalog" :aria-label="$t('故障实验')">
     <article v-for="lab in found" :key="lab.id" class="experiment" :class="lab.id">
       <div class="cover"><img :src="covers[lab.id]" alt="" /></div>
       <div class="card-body">
         <div class="row metadata">
           <span class="meta"
-            ><span class="level">{{ lab.level }}</span
-            ><ToolIcon n="clock" :s="15" />{{ lab.time }} 分钟</span
+            ><span class="level">{{ $t(lab.level) }}</span
+            ><ToolIcon n="clock" :s="15" />{{ lab.time }} {{ $t('分钟') }}</span
           >
           <button
             class="square pin"
             :class="{ pinned: bookmarks.has(lab.id) }"
             :aria-pressed="bookmarks.has(lab.id)"
-            :aria-label="(bookmarks.has(lab.id) ? '取消收藏 ' : '收藏 ') + lab.name"
+            :aria-label="(bookmarks.has(lab.id) ? $t('取消收藏 ', 'Remove bookmark for ') : $t('收藏 ', 'Bookmark ')) + $t(lab.name)"
             @click="$emit('pin', lab.id)"
           >
             <ToolIcon :n="bookmarks.has(lab.id) ? 'saved' : 'bookmark'" :s="19" />
           </button>
         </div>
         <h2>
-          <RouterLink :to="'/tools/fault-lab/run/' + lab.id">{{ lab.name }}</RouterLink>
+          <RouterLink :to="'/tools/fault-lab/run/' + lab.id">{{ $t(lab.name) }}</RouterLink>
         </h2>
-        <p>{{ lab.summary }}</p>
+        <p>{{ $t(lab.summary) }}</p>
         <div class="row go-row">
           <span class="tags">
-            <span v-if="records[lab.id]?.completed" class="done"><ToolIcon n="circle-check" :s="15" />已完成</span>
+            <span v-if="records[lab.id]?.completed" class="done"><ToolIcon n="circle-check" :s="15" />{{ $t('已完成') }}</span>
             <template v-else
-              ><span>{{ lab.tag }}</span
-              ><span>{{ lab.topic }}</span></template
+              ><span>{{ $t(lab.tag) }}</span
+              ><span>{{ $t(lab.topic) }}</span></template
             >
           </span>
           <span class="go"
-            >{{ records[lab.id]?.completed ? '查看实验' : records[lab.id] ? '继续实验' : '进入实验'
+            >{{ records[lab.id]?.completed ? $t('查看实验') : records[lab.id] ? $t('继续实验') : $t('进入实验')
             }}<ToolIcon n="arrow-up-right" :s="17"
           /></span>
         </div>
@@ -231,27 +233,27 @@ onBeforeUnmount(() => document.removeEventListener('keydown', shortcut))
   </section>
   <div v-else class="empty">
     <ToolIcon n="search" :s="36" />
-    <p>没有匹配的实验，试试 Vue、Java 或 Redis。</p>
-    <button class="btn" @click="clearSearch()">清空搜索</button>
+    <p>{{ $t('没有匹配的实验，试试 Vue、Java 或 Redis。') }}</p>
+    <button class="btn" @click="clearSearch()">{{ $t('清空搜索') }}</button>
   </div>
   <dialog ref="help" aria-labelledby="lab-help-title" class="dialog-inner" data-lenis-prevent>
     <div class="row">
-      <h2 id="lab-help-title">实验怎么玩？</h2>
-      <button class="square" aria-label="关闭" @click="help.close()"><ToolIcon n="x" /></button>
+      <h2 id="lab-help-title">{{ $t('实验怎么玩？') }}</h2>
+      <button class="square" :aria-label="$t('关闭')" @click="help.close()"><ToolIcon n="x" /></button>
     </div>
     <ol class="guide">
       <li v-for="[icon, title, text] in guide" :key="icon">
         <ToolIcon :n="icon" :s="21" />
         <div>
-          <strong>{{ title }}</strong>
-          <p>{{ text }}</p>
+          <strong>{{ $t(title) }}</strong>
+          <p>{{ $t(text) }}</p>
         </div>
       </li>
     </ol>
     <div class="actions help-actions">
-      <span class="help-note">{{ storageNote }}。</span>
+      <span class="help-note">{{ $t(storageNote) }}{{ $t('。', '.') }}</span>
       <button class="btn primary" @click="start(next)">
-        {{ next ? '开始实验' : '查看我的复盘' }}<ToolIcon n="arrow-right" />
+        {{ next ? $t('开始实验') : $t('查看我的复盘') }}<ToolIcon n="arrow-right" />
       </button>
     </div>
   </dialog>

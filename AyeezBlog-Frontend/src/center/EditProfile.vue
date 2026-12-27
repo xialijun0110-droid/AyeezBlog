@@ -33,21 +33,21 @@ async function save(event) {
 }
 </script>
 <template>
-  <section class="panel profile-media settings-group" aria-label="个人形象">
+  <section class="panel profile-media settings-group" :aria-label="$t('个人形象')">
     <AvatarEditor kind="cover" />
     <AvatarEditor kind="avatar" />
-    <small>图片单独保存。头像和昵称会随站内评论展示，移除头像后显示首字。</small>
+    <small>{{ $t('图片单独保存。头像和昵称会随站内评论展示，移除头像后显示首字。') }}</small>
   </section>
   <form class="panel profile-fields" novalidate @submit.prevent="save">
     <fieldset :disabled="busy">
-      <div class="segments" role="group" aria-label="编辑资料">
+      <div class="segments" role="group" :aria-label="$t('编辑资料')">
         <button v-for="name in ['基本信息', '社交链接']" :key="name" type="button"
-          :aria-pressed="part === name" @click="part = name">{{ name }}</button>
+          :aria-pressed="part === name" @click="part = name">{{ $t(name) }}</button>
       </div>
-      <div v-show="part === '基本信息'" class="settings-group" aria-label="基本信息">
+      <div v-show="part === '基本信息'" class="settings-group" :aria-label="$t('基本信息')">
         <div class="pairs">
           <label v-for="(label, k) in fields" :key="k">
-            <span>{{ label }}</span>
+            <span>{{ $t(label) }}</span>
             <small>{{ form[k]?.length || 0 }} / {{ limits[k] }}</small>
             <input
               v-model="form[k]"
@@ -58,23 +58,23 @@ async function save(event) {
           </label>
         </div>
         <label class="bio">
-          <span>个人简介</span>
+          <span>{{ $t('个人简介', 'Bio') }}</span>
           <small>{{ form.bio?.length || 0 }} / {{ limits.bio }}</small>
-          <textarea v-model="form.bio" :maxlength="limits.bio" rows="3" placeholder="写下你正在研究的事…"></textarea>
+          <textarea v-model="form.bio" :maxlength="limits.bio" rows="3" :placeholder="$t('写下你正在研究的事…')"></textarea>
         </label>
-        <small>修改昵称不会改变登录用户名</small>
+        <small>{{ $t('修改昵称不会改变登录用户名') }}</small>
       </div>
-      <div v-show="part === '社交链接'" class="settings-group social-links" aria-label="社交链接">
+      <div v-show="part === '社交链接'" class="settings-group social-links" :aria-label="$t('社交链接')">
         <label v-for="(label, k) in links" :key="k" class="line">
-          <span><i :class="k" aria-hidden="true"></i>{{ label }}</span>
+          <span><i :class="k" aria-hidden="true"></i>{{ $t(label) }}</span>
           <input v-model.trim="form[k]" type="url" pattern="https://.+" :maxlength="limits.link" placeholder="https://" />
           <small>{{ form[k]?.length || 0 }} / {{ limits.link }}</small>
         </label>
       </div>
-      <p role="alert" v-if="error">{{ error }}</p>
+      <p role="alert" v-if="error">{{ $t(error) }}</p>
       <div class="actions profile-save">
-        <small v-if="admin">保存后，昵称、简介和技能将公开显示在站长介绍中。</small>
-        <button class="primary">{{ busy ? '保存中…' : '保存资料' }}</button>
+        <small v-if="admin">{{ $t('保存后，昵称、简介和技能将公开显示在站长介绍中。') }}</small>
+        <button class="primary">{{ busy ? $t('保存中…') : $t('保存资料') }}</button>
       </div>
     </fieldset>
   </form>

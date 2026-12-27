@@ -1,4 +1,6 @@
 <script setup>
+import { t } from '@/i18n/index.js'
+import { toolProject } from '@/tools/projects'
 import { usePosterMotion } from '@/usePosterMotion'
 import { hasProjectPage as hasPage, isFeaturedTool } from '@/utils/projectShowcase'
 import ProjectArt from './ProjectArt.vue'
@@ -11,6 +13,11 @@ const props = defineProps({
 const emit = defineEmits(['notes'])
 
 const posterEvents = usePosterMotion()
+
+// 仅翻译内置工具的界面标签，后台配置的同名作品保持原文。
+function toolLabel(item, value) {
+  return item.kind && toolProject(item.kind) ? t(value) : value
+}
 
 function labels(item) {
   return props.resume ? item.techStack : item.tags || item.techStack
@@ -31,17 +38,17 @@ function link(item) {
       <ProjectArt :cover="item.cover" :kind="item.path === '/' ? 'notebook' : item.kind" :icon="item.icon" :topics="topics" :covers="covers"
         :static-tool="staticTools && isFeaturedTool(item)" />
       <div class="caption">
-        <strong :role="resume ? 'heading' : undefined" :aria-level="resume ? 3 : undefined">{{ item.name }}</strong>
+        <strong :role="resume ? 'heading' : undefined" :aria-level="resume ? 3 : undefined">{{ toolLabel(item, item.name) }}</strong>
         <p v-if="item.description">{{ item.description }}</p>
-        <ul v-if="labels(item)?.length" :aria-label="!resume && item.tags && item.path !== '/' ? '功能' : '技术栈'">
-          <li v-for="tag in labels(item)" :key="tag">{{ tag }}</li>
+        <ul v-if="labels(item)?.length" :aria-label="!resume && item.tags && item.path !== '/' ? $t('功能') : $t('技术栈')">
+          <li v-for="tag in labels(item)" :key="tag">{{ toolLabel(item, tag) }}</li>
         </ul><span v-if="!hasPage(item)" class="glass-arrow" aria-hidden="true">↗</span>
       </div>
       </component>
       <component v-if="hasPage(item) && !(home && item.path === '/')" :is="item.path.startsWith('/') ? 'router-link' : 'a'"
-        class="direct" v-bind="link(item)" :aria-label="item.action || '直接访问 '+item.name"
-        :title="item.action || '在线体验'">{{ item.action }} ↗</component>
-      <span v-else-if="home && item.path === '/'" aria-hidden="true" class="direct hint">项目详情 ↗</span>
+        class="direct" v-bind="link(item)" :aria-label="toolLabel(item, item.action) || $t('直接访问 ') + toolLabel(item, item.name)"
+        :title="toolLabel(item, item.action) || $t('在线体验')">{{ toolLabel(item, item.action) }} ↗</component>
+      <span v-else-if="home && item.path === '/'" aria-hidden="true" class="direct hint">{{ $t('项目详情 ↗') }}</span>
     </div>
   </div>
 </template>

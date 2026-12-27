@@ -73,8 +73,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div v-if="error || !storage" class="page-width sync-status" :role="error ? 'alert' : 'status'">
-    <template v-if="error">{{ error }} <button @click="load">重试</button></template>
-    <template v-else>正在读取保存记录…</template>
+    <template v-if="error">{{ $t(error) }} <button @click="load">{{ $t('重试') }}</button></template>
+    <template v-else>{{ $t('正在读取保存记录…') }}</template>
   </div>
   <component v-if="storage" :is="page" :key="revision" :storage="storage" />
 </template>

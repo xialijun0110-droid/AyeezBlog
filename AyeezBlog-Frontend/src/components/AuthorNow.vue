@@ -11,16 +11,16 @@ const notes = computed(() => currentNotes(site.profile))
 <template>
   <section v-if="notes.length" class="now" :class="{ compact }">
     <div>
-      <h2>最近在做什么</h2>
+      <h2>{{ $t('最近在做什么') }}</h2>
       <time v-if="site.profile.nowUpdated" :datetime="site.profile.nowUpdated">
-        更新于 {{ site.profile.nowUpdated.replaceAll('-', '.') }}
+        {{ $t('更新于') }} {{ site.profile.nowUpdated.replaceAll('-', '.') }}
       </time>
     </div>
     <div>
       <ul>
         <li v-for="(note, index) in compact ? notes.slice(0, 3) : notes" :key="index">{{ note }}</li>
       </ul>
-      <router-link v-if="compact && notes.length > 3" to="/about">查看全部近况 <Icon name="right" /></router-link>
+      <router-link v-if="compact && notes.length > 3" to="/about">{{ $t('查看全部近况') }} <Icon name="right" /></router-link>
     </div>
   </section>
 </template>

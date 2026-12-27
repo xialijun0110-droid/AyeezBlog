@@ -27,58 +27,8 @@ export function getTwikooEnvId() {
   return site.comments || import.meta.env?.VITE_TWIKOO_URL || ''
 }
 
-export function mapCommentPathToPagePath(raw) {
-  const s = (raw || '').toString();
-  if (!s) return s;
-  // 友链页：历史评论聚合在 /link，但实际页面是 /links
-  if (s === '/link') return '/links';
-  return s;
-}
-
-// Twikoo 拉取评论时，尝试的 url key 集合（兼容相对路径 / 完整 URL / 历史映射）
-export function twikooKeysForUrl(rawUrl) {
-  const origin = (window && window.location && window.location.origin) ? window.location.origin : '';
-  const raw = (rawUrl || '').toString();
-  const pagePath = mapCommentPathToPagePath(raw);
-
-  const candidates = [];
-  if (raw) candidates.push(raw);
-  if (origin && raw && !/^https?:\/\//i.test(raw)) candidates.push(`${origin}${raw}`);
-  if (pagePath && pagePath !== raw) candidates.push(pagePath);
-  if (origin && pagePath && pagePath !== raw && !/^https?:\/\//i.test(pagePath)) candidates.push(`${origin}${pagePath}`);
-
-  return Array.from(new Set(candidates.filter(Boolean)));
-}
-
-export function htmlToText(html) {
-  const s = (html || '').toString();
-  if (!s) return '';
-  if (typeof document === 'undefined') return s;
-  // 评论来自第三方，只在惰性的模板中解析 HTML，避免触发资源事件。
-  const template = document.createElement('template');
-  template.innerHTML = s;
-  return template.content.textContent.trim();
-}
-
-export async function fetchTwikooComments(envId, { url, before }) {
-  const payload = { event: 'COMMENT_GET', url };
-  if (before) payload.before = before;
-  const r = await fetch(envId, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
-  if (!r.ok) {
-    let detail = '';
-    try {
-      detail = await r.text();
-    } catch (_) {
-      // ignore
-    }
-    throw new Error(`Twikoo 请求失败：${r.status}${detail ? ` ${detail}` : ''}`);
-  }
-  return await r.json();
-}
+export { fetchTwikooComments, htmlToText, mapCommentPathToPagePath } from '../../../AyeezBlog-AuthUI/twikoo.mjs'
+export { twikooKeysForUrl } from './siteComments.js'
 
 // Twikoo 在初始化和点击回复时动态创建表单，仅补充访客字段与缺少原生计数的正文。
 const visitorLimits = { nick: 40, mail: 254, link: 240 }

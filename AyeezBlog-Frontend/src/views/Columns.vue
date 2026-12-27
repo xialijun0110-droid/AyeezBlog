@@ -67,56 +67,56 @@ onBeforeUnmount(() => { alive = false; revision++ })
 <template>
   <section class="project-page page-width columns">
     <PageBack class="back-link" :fallback="route.params.slug ? '/columns' : '/archive'"
-      :fallback-label="route.params.slug ? '返回技术专栏' : '返回文章归档'" />
-    <p v-if="error" class="status" role="alert">{{ error }}　<button @click="load">重试</button></p>
-    <p v-else-if="!volumes" class="status" role="status">正在读取专栏…</p>
-    <p v-else-if="!volume" class="status">{{ volumes.length?'专栏不存在或已下线':'暂无已发布的专栏' }}　
-      <router-link :to="volumes.length?'/columns':'/archive'">{{ volumes.length?'查看其他专栏':'查看文章归档' }} ↗</router-link>
+      :fallback-label="route.params.slug ? $t('返回技术专栏') : $t('返回文章归档')" />
+    <p v-if="error" class="status" role="alert">{{ $t(error) }}　<button @click="load">{{ $t('重试') }}</button></p>
+    <p v-else-if="!volumes" class="status" role="status">{{ $t('正在读取专栏…') }}</p>
+    <p v-else-if="!volume" class="status">{{ volumes.length?$t('专栏不存在或已下线'):$t('暂无已发布的专栏') }}　
+      <router-link :to="volumes.length?'/columns':'/archive'">{{ volumes.length?$t('查看其他专栏'):$t('查看文章归档') }} ↗</router-link>
     </p>
     <template v-else>
-      <nav v-if="volumes.length>1" aria-label="切换专栏">
+      <nav v-if="volumes.length>1" :aria-label="$t('切换专栏')">
         <router-link v-for="item in volumes" :key="item.slug" :aria-current="item===volume?'page':undefined"
           :to="item === volume ? route.fullPath : { path:'/columns/'+item.slug, query:route.query }">{{ item.name }}</router-link>
       </nav>
       <header class="tile hero">
         <ColumnBook :name="volume.name" />
         <div class="copy">
-          <p class="eyebrow">{{ site.name }}　/　技术专栏</p>
+          <p class="eyebrow">{{ site.displayName }}　{{ $t('/　技术专栏') }}</p>
           <h1>{{ volume.name }}</h1>
-          <p class="summary">{{ volume.description || '从《' + volume.chapters[0].title + '》开始阅读。' }}</p>
-          <p class="numbers">共 {{ visible.length }} 篇　·　约 {{ reading.minutes }} 分钟</p>
+          <p class="summary">{{ volume.description || $t('从《') + volume.chapters[0].title + $t('》开始阅读。') }}</p>
+          <p class="numbers">{{ $t('共') }} {{ visible.length }} {{ $t('篇　·　约') }} {{ reading.minutes }} {{ $t('分钟') }}</p>
           <div class="progress">
-            <progress :value="reading.count" :max="visible.length" aria-label="专栏阅读进度"></progress>
-            <span v-if="member && !personal">{{ syncError?'记录不可用':'正在同步…' }}</span>
-            <span v-else-if="member">已读 {{ reading.count }} / {{ visible.length }} 篇</span>
-            <span v-else>登录后同步进度</span>
+            <progress :value="reading.count" :max="visible.length" :aria-label="$t('专栏阅读进度')"></progress>
+            <span v-if="member && !personal">{{ syncError?$t('记录不可用'):$t('正在同步…') }}</span>
+            <span v-else-if="member">{{ $t('已读') }} {{ reading.count }} / {{ visible.length }} {{ $t('篇') }}</span>
+            <span v-else>{{ $t('登录后同步进度') }}</span>
           </div>
           <div class="buttons">
             <router-link class="page-action primary" :to="link(reading.next)">
-              {{ reading.count===visible.length ? '重新阅读' : reading.last?'继续阅读':'开始阅读' }} →
+              {{ reading.count===visible.length ? $t('重新阅读') : reading.last?$t('继续阅读'):$t('开始阅读') }} →
             </router-link>
-            <router-link v-if="!member" class="page-action" to="/account" title="登录后收藏专栏">
-              <Icon name="bookmark" />收藏专栏
+            <router-link v-if="!member" class="page-action" to="/account" :title="$t('登录后收藏专栏')">
+              <Icon name="bookmark" />{{ $t('收藏专栏') }}
             </router-link>
             <button v-else-if="allowed('library') || saved" class="page-action" :aria-busy="busy" :disabled="busy || !personal" :aria-pressed="saved" @click="bookmark">
-              <span v-if="busy" class="motion-busy" aria-hidden="true"></span><Icon v-else name="bookmark" />{{ saved?'已收藏':'收藏专栏' }}
+              <span v-if="busy" class="motion-busy" aria-hidden="true"></span><Icon v-else name="bookmark" />{{ saved?$t('已收藏'):$t('收藏专栏') }}
             </button>
           </div>
-          <p v-if="syncError" role="alert">{{ syncError }} <button @click="state">重新同步</button></p>
-          <router-link v-else-if="member && settings.history!=='1'" class="pref" to="/account?tab=preferences">在阅读偏好中开启进度同步 ↗</router-link>
+          <p v-if="syncError" role="alert">{{ $t(syncError) }} <button @click="state">{{ $t('重新同步') }}</button></p>
+          <router-link v-else-if="member && settings.history!=='1'" class="pref" to="/account?tab=preferences">{{ $t('在阅读偏好中开启进度同步 ↗') }}</router-link>
         </div>
       </header>
       <div class="list-head">
-        <h2>章节目录</h2>
-        <button type="button" @click="toggleOrder" aria-label="切换章节顺序">{{ reverse?'倒序 ↑':'正序 ↓' }}</button>
+        <h2>{{ $t('章节目录') }}</h2>
+        <button type="button" @click="toggleOrder" :aria-label="$t('切换章节顺序')">{{ reverse?$t('倒序 ↑'):$t('正序 ↓') }}</button>
       </div>
       <ol>
         <li v-for="row in visible" :key="row.id" :class="{ current:reading.last && reading.next===row && !row.done }">
           <router-link :to="link(row)">
             <span class="number">{{ String(row.number).padStart(2,'0') }}</span>
-            <strong>{{ row.title }}<small v-if="reading.last===row && !row.done">上次读到</small></strong>
-            <span class="duration"><Icon name="clock" />{{ row.minutes }} 分钟</span>
-            <span :class="{done:row.done}" :aria-label="row.done?'已读':'未读'"><Icon :name="row.done?'check':'circle'" /></span>
+            <strong>{{ row.title }}<small v-if="reading.last===row && !row.done">{{ $t('上次读到') }}</small></strong>
+            <span class="duration"><Icon name="clock" />{{ row.minutes }} {{ $t('分钟') }}</span>
+            <span :class="{done:row.done}" :aria-label="row.done?$t('已读'):$t('未读')"><Icon :name="row.done?'check':'circle'" /></span>
           </router-link>
         </li>
       </ol>

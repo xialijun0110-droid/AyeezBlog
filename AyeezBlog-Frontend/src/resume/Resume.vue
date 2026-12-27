@@ -84,23 +84,23 @@ watch([mine,retry],async (_,previous,onCleanup)=>{
 
 <template>
   <div ref="shell" class="cv-shell project-page page-width" :class="{'cv-editor-shell':editing,'cv-switching':switching}">
-    <PageBack v-if="route.name==='ResumeHome'" :fallback="{name:'ResumeIntro'}" fallback-label="返回简历介绍"/>
-    <PageBack v-else-if="!editing && !previewing" :fallback="resumePage('ResumeHome',route)" fallback-label="返回简历制作"/>
-    <PageBack v-else-if="editing && offline" :fallback="resumePage('ResumeMine',route)" fallback-label="返回我的简历"/>
+    <PageBack v-if="route.name==='ResumeHome'" :fallback="{name:'ResumeIntro'}" :fallback-label="$t('返回简历介绍')"/>
+    <PageBack v-else-if="!editing && !previewing" :fallback="resumePage('ResumeHome',route)" :fallback-label="$t('返回简历制作')"/>
+    <PageBack v-else-if="editing && offline" :fallback="resumePage('ResumeMine',route)" :fallback-label="$t('返回我的简历')"/>
     <Shared v-if="shared"/>
     <div v-if="offline" class="cv-error cv-between" role="alert">
-      {{editing?'暂时无法加载简历编辑器，请重试。':'暂时无法连接账号服务，请重试后再制作简历。'}}
-      <button class="cv-btn" @click="retry++">重新连接</button>
+      {{editing?$t('暂时无法加载简历编辑器，请重试。'):$t('暂时无法连接账号服务，请重试后再制作简历。')}}
+      <button class="cv-btn" @click="retry++">{{$t('重新连接')}}</button>
     </div>
     <p v-if="!offline && ((mine && !uid) || (editing && !ready))" class="cv-empty cv-pending" role="status">
-      {{editing?'正在载入简历…':'正在读取简历空间…'}}
+      {{editing?$t('正在载入简历…'):$t('正在读取简历空间…')}}
     </p>
     <component :is="Editor" v-if="editing && repo?.cloud" ref="editor" :key="route.params.id" :repo="repo" :id="route.params.id" :signed="!!uid"/>
     <div v-else-if="!editing && !shared && (!mine || uid)">
       <div v-if="mine" class="cv-storage">
-        <strong><Icon :name="legacy?'desktop':'cloud'"/>{{legacy?'本机草稿':'账号空间'}}</strong>
-        <span>{{legacy?'复制到账号后，原稿仍保留在本机。':'自动保存，登录同一账号即可跨设备编辑。'}}</span>
-        <button @click="switchStorage">{{legacy?'返回账号空间':'查看本机草稿'}}<Icon name="right"/></button>
+        <strong><Icon :name="legacy?'desktop':'cloud'"/>{{legacy?$t('本机草稿'):$t('账号空间')}}</strong>
+        <span>{{legacy?$t('复制到账号后，原稿仍保留在本机。'):$t('自动保存，登录同一账号即可跨设备编辑。')}}</span>
+        <button @click="switchStorage">{{legacy?$t('返回账号空间'):$t('查看本机草稿')}}<Icon name="right"/></button>
       </div>
       <Library ref="library" :uid="uid" :key="legacy" :repo="repo" :checking="checking || offline" @login="login"/>
     </div>

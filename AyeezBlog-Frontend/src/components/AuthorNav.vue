@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '@/i18n/index.js'
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { preloadPage } from '@/router'
@@ -8,6 +9,7 @@ import Icon from './ReadingIcon.vue'
 
 const route = useRoute()
 const router = useRouter()
+const shortLabels = { About: 'About', resume: 'Résumé', Journey: 'Journey', projects: 'Work', opensource: 'GitHub' }
 const links = computed(() => authorTabs.filter(tab => tab.name === route.name || site.menu.includes(tab.menu)))
 const fallback = computed(() => authorReturn(route, router.options.history.state?.back, site.menu))
 const backLabel = computed(() => fallback.value === 'Home' ? '返回首页' : fallback.value === 'About' ? '返回关于我' : '返回上一页')
@@ -33,14 +35,14 @@ onBeforeUnmount(cancelPreview)
 
 <template>
   <div class="author-bar">
-    <nav class="page-width" aria-label="更多个人信息">
-      <button type="button" :aria-label="backLabel" :title="backLabel" @click="goBack">
-        <Icon name="left" /><span>返回</span>
+    <nav class="page-width" :aria-label="$t('更多个人信息')">
+      <button type="button" :aria-label="$t(backLabel)" :title="$t(backLabel)" @click="goBack">
+        <Icon name="left" /><span>{{ $t('返回') }}</span>
       </button>
       <router-link v-for="{ name, label } in links" :key="name"
         :to="name === route.name ? route.fullPath : { name }"
         @pointerenter="preview(name, $event)" @pointerleave="cancelPreview" @focus="preview(name, $event)">
-        {{ label }}
+        {{ t(label, shortLabels[name]) }}
       </router-link>
     </nav>
   </div>
@@ -88,6 +90,7 @@ a[aria-current="page"]::after { transform: scaleX(1); }
   button { margin-left: -10px; font-size: 19px; }
   button::after, button span { display: none; }
   a { font-size: clamp(12px, 3.55vw, 14px); }
+  a:lang(en) { font-size: clamp(11px, 3.25vw, 14px); }
 }
 @media print, (width > 780px) { .author-bar { display: none; } }
 </style>
