@@ -1,6 +1,38 @@
+import { nextTick } from 'vue'
+
 export const parentPages = {
   AddArticle: '/article', EditArticle: '/article', AddTalk: '/talk', EditTalk: '/talk',
   LogsView: '/logs', AboutAnimeCards: '/about-anime', TalkSidebar: '/talk',
+}
+
+function currentFade(el) {
+  return el?.getAnimations?.().find(animation => animation.id === 'studio-fade')
+}
+
+// 子页 mounted 早于外层指令更新。等本次渲染提交后再取实际动效，直达和减少动态效果时不用等。
+export async function afterPageEnter(el) {
+  await nextTick()
+  const fade = currentFade(el?.closest('.studio-body'))
+  if (!fade) return
+  try {
+    await fade.finished
+  } catch (error) {
+    // 快速离开时浏览器会取消动画，调用方仍应核对当前页面和请求。
+    if (error.name !== 'AbortError') throw error
+  }
+}
+
+// 路由和共用表单的页签只过渡内容，不重新挂载表单，也不移动吸顶工具栏。
+export const vFadeOnChange = {
+  updated(el, { value, oldValue, arg }) {
+    if (!value || value === oldValue || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // 只在实际切换后过渡内容。首次挂载交给路由，快速连点沿用上一帧，不让透明度叠乘。
+    const target = arg === 'tabs' ? el.querySelector('.el-tabs__content') : el
+    if (!target?.animate || currentFade(target) || currentFade(target.parentElement?.closest('.studio-body'))) return
+    target.animate([{ opacity: .8 }, { opacity: 1 }], {
+      id: 'studio-fade', duration: 180, easing: 'cubic-bezier(.2, .75, .25, 1)',
+    })
+  },
 }
 
 // 只回到同一个后台路由器记录的页面，直达或登录后的首个页面使用站内上级。

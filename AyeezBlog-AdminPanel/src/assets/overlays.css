@@ -1,0 +1,169 @@
+/* 弹窗和确认框可能挂载到 body，统一在管理端入口加载。 */
+.el-overlay {
+  --el-overlay-color-lighter: #12110e66;
+  --el-overlay-color: #12110e66;
+  --overlay-inset: 24px;
+  --overlay-padding: 18px;
+  --el-transition-duration: .18s;
+  overscroll-behavior: contain;
+}
+html.dark .el-overlay {
+  --el-overlay-color-lighter: #0009;
+  --el-overlay-color: #0009;
+}
+.el-overlay-dialog {
+  display: flex;
+  padding: var(--overlay-inset);
+}
+.el-dialog,
+.el-message-box {
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--base);
+  box-shadow: 0 20px 60px #0002, 0 4px 12px #0001;
+  overflow-wrap: anywhere;
+}
+.el-dialog {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  max-width: 100%;
+  max-height: calc(100dvh - 2 * var(--overlay-inset));
+}
+.el-message-box {
+  max-width: min(420px, 100% - 24px);
+}
+.el-dialog__header,
+.el-message-box__header,
+.el-drawer__header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  margin: 0;
+  padding: 12px var(--overlay-padding);
+  border-bottom: 1px solid var(--thin);
+  color: var(--ink);
+}
+.el-dialog__header.show-close,
+.el-message-box__header.show-close { padding-right: 54px; }
+.el-dialog__title,
+.el-message-box__title,
+.el-drawer__title {
+  font: 650 16px/1.5 var(--el-font-family);
+  overflow-wrap: anywhere;
+}
+.el-dialog__headerbtn,
+.el-message-box__headerbtn,
+.el-drawer__close-btn {
+  width: 36px;
+  height: 36px;
+  top: 8px;
+  right: 8px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+}
+:is(.el-dialog__headerbtn, .el-message-box__headerbtn, .el-drawer__close-btn):hover {
+  background: var(--wash);
+}
+:is(.el-dialog__headerbtn, .el-message-box__headerbtn, .el-drawer__close-btn):focus-visible {
+  outline: 2px solid var(--note);
+}
+/* 长表单保留可见的关闭按钮和操作区，表单校验信息仍有独立空间。 */
+.el-dialog__body, .el-drawer__body, .el-message-box__content {
+  min-height: 0;
+  padding: 16px var(--overlay-padding);
+  overflow: auto;
+  overscroll-behavior: contain;
+  line-height: 1.6;
+}
+.el-message-box__content { max-height: calc(100dvh - 158px); }
+.el-message-box__message p { line-height: 1.65; }
+.el-dialog__body > .el-form > .el-form-item:last-child:not(.is-error) { margin-bottom: 0; }
+.el-dialog__footer, .el-message-box__btns {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px var(--overlay-padding);
+  border-top: 1px solid var(--thin);
+  background: var(--paper);
+  border-radius: 0 0 14px 14px;
+}
+.el-dialog__footer > .row-actions { width: 100%; }
+:is(.el-dialog__footer, .el-message-box__btns) .el-button--danger {
+  --el-button-bg-color: var(--danger);
+  --el-button-border-color: var(--danger);
+  --el-button-text-color: var(--base);
+  --el-button-hover-bg-color: color-mix(in srgb, var(--danger) 85%, var(--ink));
+  --el-button-hover-border-color: var(--el-button-hover-bg-color);
+  --el-button-hover-text-color: var(--base);
+}
+:is(.el-dialog__footer, .el-message-box__btns) .el-button + .el-button { margin-left: 0; }
+:is(.el-dialog__footer, .el-message-box__btns) .el-button { min-width: 72px; }
+@media (max-width: 768px), (max-height: 540px) {
+  .el-overlay {
+    --overlay-inset: 12px;
+    --overlay-padding: 14px;
+  }
+  .el-dialog__headerbtn, .el-message-box__headerbtn, .el-drawer__close-btn {
+    width: 44px;
+    height: 44px;
+    top: 4px;
+    right: 4px;
+  }
+  :is(.el-dialog__footer, .el-message-box__btns) .el-button { height: 44px; }
+  .el-dialog__body, .el-message-box__content { padding-block: 12px; }
+}
+@media (max-width: 550px) {
+  .el-dialog__body > .el-form:not(.el-form--label-top) > .el-form-item {
+    flex-direction: column;
+    margin-bottom: 12px;
+  }
+  .el-dialog__body > .el-form:not(.el-form--label-top) > .el-form-item > .el-form-item__label {
+    justify-content: flex-start;
+    width: auto !important; /* 覆盖横排表单在标签上写入的固定宽度 */
+    height: auto;
+    line-height: 1.5;
+    margin-bottom: 5px;
+  }
+  .el-dialog__body :is(.el-input-number, .el-date-editor) { max-width: 100%; }
+  .el-dialog__body, .el-message-box__content { --el-component-size: 40px; }
+  .el-dialog__body .el-select__wrapper { min-height: 40px; }
+  :is(.el-dialog__body, .el-message-box__content) :is(.el-input__inner, .el-textarea__inner) { font-size: 16px; }
+}
+/* 弹窗与确认框共用一条时间线。遮罩负责淡入淡出，内容仅位移，反向操作时从当前位置接续。 */
+@media (prefers-reduced-motion: no-preference) {
+  .el-overlay:is(.dialog-fade-enter-active, .fade-in-linear-enter-active) {
+    --overlay-motion: .18s var(--admin-ease);
+    --overlay-offset: 6px;
+    animation: none;
+    transition: opacity var(--overlay-motion);
+  }
+  .el-overlay:is(.dialog-fade-leave-active, .fade-in-linear-leave-active) {
+    --overlay-motion: .14s ease-in;
+    --overlay-offset: 4px;
+    animation: none;
+    transition: opacity var(--overlay-motion);
+  }
+  .el-overlay > :is(.el-overlay-dialog, .el-overlay-message-box) {
+    animation: none;
+    transform: var(--overlay-transform, none);
+    transition: transform var(--overlay-motion, 0s);
+  }
+  .el-overlay:is(.dialog-fade-enter-from, .fade-in-linear-enter-from, .dialog-fade-leave-to, .fade-in-linear-leave-to) {
+    --overlay-transform: translateY(var(--overlay-offset));
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .el-overlay, .el-overlay .el-overlay-dialog, .el-overlay .el-overlay-message-box, .el-overlay .el-drawer {
+    animation: none;
+    transition: none;
+  }
+}

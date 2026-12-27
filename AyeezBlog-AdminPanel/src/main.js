@@ -6,6 +6,7 @@ import {
 import App from './App.vue'
 import router from './router'
 import './assets/element'
+import './assets/overlays.css'
 import './assets/main.css'
 
 localStorage.removeItem('token')

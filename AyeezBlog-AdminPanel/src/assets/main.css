@@ -2,6 +2,8 @@
 
 /* 图表在主题 class 改变时从 html 读取最终色，页面组件在 body 继承过渡色。 */
 :root {
+  --panel-padding: 12px;
+  --admin-ease: cubic-bezier(.2, .75, .25, 1);
   --ink: #191918;
   --quiet: #666560;
 }
@@ -191,18 +193,7 @@ html[data-theme-changing] :is(.el-select__caret, .el-input__prefix, .el-input__s
   padding: 16px 20px;
   font-weight: 600;
 }
-.el-dialog,
-.el-message-box {
-  border-radius: 15px;
-  max-width: calc(100vw - 24px);
-}
 html { scroll-padding-top: 76px; }
-@media (max-width: 768px) {
-  .el-dialog { --el-dialog-margin-top: 6vh; }
-  .el-dialog .el-dialog__body { max-height: 66dvh; overflow: auto; overscroll-behavior: contain; }
-  .el-dialog__footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-  .el-dialog__footer .el-button + .el-button { margin-left: 0; }
-}
 .el-button {
   font-weight: 500;
   border-radius: 20px;

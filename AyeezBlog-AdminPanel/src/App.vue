@@ -10,7 +10,7 @@ import Brand from './components/Brand.vue'
 import { headings } from './components/navigation'
 import { ArrowLeft, Expand, TopRight } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { goBack, parentPages, previousPage } from './utils/navigation'
+import { goBack, parentPages, previousPage, vFadeOnChange } from './utils/navigation'
 import { navigationError, pendingRoute } from './router'
 const site = reactive({ name: '博客管理端', logo: '' })
 provide('site', site)
@@ -54,7 +54,6 @@ const isMobile = ref(window.innerWidth <= 768)
 provide('isMobile', isMobile)
 const mobileMenuVisible = ref(false)
 const menuButton = ref(null)
-const body = ref(null)
 
 const updateViewportState = () => {
   isMobile.value = window.innerWidth <= 768
@@ -74,13 +73,7 @@ const closeMobileMenu = () => {
 
 watch(
   () => route.path,
-  (path, previous, onCleanup) => {
-    if (isMobile.value) closeMobileMenu()
-    if (!previous || !showAside.value || !body.value?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    // 新页直接接管布局，不叠放旧表格，不移动弹窗和固定定位工具栏。
-    const fade = body.value.animate([{ opacity: .84 }, { opacity: 1 }], { duration: 135, easing: 'ease-out' })
-    onCleanup(() => fade.cancel())
-  },
+  () => { if (isMobile.value) closeMobileMenu() },
   { flush: 'post' }
 )
 
@@ -135,7 +128,7 @@ onBeforeUnmount(() => {
           <ThemeSwitch />
         </div>
       </header>
-      <div ref="body" class="studio-body" :aria-busy="!!pendingRoute">
+      <div v-fade-on-change="showAside && route.path" class="studio-body" :aria-busy="!!pendingRoute">
         <header v-if="collectionLabels[route.name]" class="collection-head">
           <span class="edition">{{ collectionLabels[route.name] }}</span>
           <h1>{{ headings[route.path] }}</h1>

@@ -21,18 +21,19 @@ function drawThumbs(){
 
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { exportPDF, height, paginate, paperPages, setPaperColor, width } from './paper'
+import { exportPDF, height, paginate, paperPages, prepareSinglePage, setPaperColor, width } from './paper'
 import { readPages, screenResume } from './screening'
 import './paper.css'
 
-const props=defineProps({ doc:Object, samplePhoto:String, zoom:{type:Number,default:0}, thumb:Boolean, eager:Boolean, progressive:Boolean })
+const props=defineProps({ doc:Object, samplePhoto:String, zoom:{type:Number,default:0}, thumb:Boolean, singlePageTrial:Boolean, enqueue:Function, eager:Boolean, progressive:Boolean })
 const emit=defineEmits(['pages','error','pending'])
 const host=ref(null)
 const error=ref('')
-let pages=[], observer, timer, viewport, thumbWidth=0, building
+let pages=[], observer, timer, viewport, measuredWidth=0, building, pageCheck, firstFrame, dequeue
 function scale(){
-  return props.thumb ? thumbWidth/width :
-    props.zoom>0 ? props.zoom/100 : Math.min(host.value.clientWidth/width,1)
+  if(props.thumb) return measuredWidth/width
+  if(props.zoom>0) return props.zoom/100
+  return Math.min((props.singlePageTrial ? measuredWidth : host.value.clientWidth)/width,1)
 }
 function fit(el,ratio){
   el.style.width=ratio*width+'px'
@@ -105,10 +106,36 @@ async function preview(){
     failed(e)
   }
 }
-function render(){
+function trySinglePage(){
+  const trial=prepareSinglePage(props.doc,props.samplePhoto)
+  if(!trial) return false
+  const frame=frameFor(trial.page,0,1,scale())
+  frame.style.visibility='hidden'
+  host.value.replaceChildren(frame)
+  // ResizeObserver 在布局完成后触发。跨页或侧栏溢出时，仍交给完整的首页分页算法。
+  pageCheck=new ResizeObserver(()=>{
+    pageCheck.disconnect()
+    pageCheck=undefined
+    if(!trial.fits(scale())) return render(true)
+    pages=[trial.page]
+    frame.style.visibility=''
+    error.value=''
+    emit('pages',1)
+  })
+  pageCheck.observe(trial.page)
+  return true
+}
+function cancelPendingRender(){
+  if(firstFrame!==undefined) cancelAnimationFrame(firstFrame)
+  firstFrame=undefined
   clearTimeout(timer)
   timer=undefined
-  pending.delete(render)
+  pageCheck?.disconnect()
+  pageCheck=undefined
+}
+function render(forcePagination=false){
+  cancelPendingRender()
+  cancelThumb()
   viewport?.disconnect()
   viewport=undefined
   if(!props.doc || !host.value) return
@@ -117,7 +144,10 @@ function render(){
   try{
     const cached=props.thumb && thumbnails.get(props.doc)
     if(cached) thumbnails.delete(props.doc)
-    if(props.thumb && !thumbWidth) thumbWidth=cached?.width || host.value.getBoundingClientRect().width
+    if(props.thumb && !measuredWidth) measuredWidth=cached?.width || host.value.getBoundingClientRect().width
+    // 普通单页样张首次预览只排一次。智能一页的缩放、长文及手动分页仍使用完整算法。
+    if(props.singlePageTrial && (props.thumb || !props.doc.layout.smart) &&
+        !forcePagination && !cached && !pages.length && trySinglePage()) return
     pages=cached && cached.photo===props.samplePhoto ? [cached.page] : paginate(props.doc,props.thumb,props.samplePhoto)
     const ratio=scale()
     host.value.replaceChildren(...pages.map((page,i)=>frameFor(page,i,pages.length,ratio)))
@@ -125,13 +155,22 @@ function render(){
     emit('pages',pages.length)
   }catch(e){failed(e)}
 }
+function cancelThumb(){
+  pending.delete(render)
+  dequeue?.()
+  dequeue=undefined
+}
+function enqueueThumb(){
+  if(props.enqueue) dequeue??=props.enqueue(render)
+  else scheduleThumb(render)
+}
 function queueVisibleThumb(){
   if(!host.value || viewport) return
-  if(!window.IntersectionObserver) return scheduleThumb(render)
+  if(!window.IntersectionObserver) return enqueueThumb()
   viewport=new IntersectionObserver(entries=>{
     if(!viewport) return
-    if(entries.at(-1).isIntersecting) scheduleThumb(render)
-    else pending.delete(render)
+    if(entries.at(-1).isIntersecting) enqueueThumb()
+    else cancelThumb()
   },{rootMargin:'200px 0px'})
   viewport.observe(host.value)
 }
@@ -162,41 +201,58 @@ watch(()=>props.eager,eager=>{
   if(eager && props.thumb && !pages.length) render()
 },{flush:'post'})
 onMounted(()=>{
+  // 后台预览随弹窗挂载。等容器有实际宽度再首绘，避免读取 clientWidth 强制整页重排。
+  const waitForWidth=props.singlePageTrial && !props.thumb
   observer=new ResizeObserver(([entry])=>{
     // 模板页被暂存时没有布局宽度，保留上次的缩放比例。
-    if((props.thumb && !entry.contentRect.width) || (props.progressive && entry.contentRect.width===thumbWidth)) return
-    thumbWidth=entry.contentRect.width
+    if((props.thumb || waitForWidth) && !entry.contentRect.width) return
+    if((props.progressive || waitForWidth) && entry.contentRect.width===measuredWidth) return
+    measuredWidth=entry.contentRect.width
+    if(waitForWidth && !pages.length && !pageCheck && !error.value) {
+      firstFrame??=requestAnimationFrame(()=>render())
+      return
+    }
     layout()
   })
   observer.observe(host.value)
+  if(waitForWidth) return
   if(props.thumb && !props.eager && !thumbnails.has(props.doc)) queueVisibleThumb()
   else render()
   // PDF 导入使用本机系统字体，不因站点图标等其他字体加载结束而再次排完整份文档。
-  if(!props.progressive && document.fonts.status==='loading') document.fonts.ready.then(()=>{
+  if(!props.progressive && !props.singlePageTrial && document.fonts.status==='loading') document.fonts.ready.then(()=>{
     if(!props.thumb) render()
     else if(pages.length) queueVisibleThumb()
   })
 })
-onBeforeUnmount(()=>{
-  clearTimeout(timer)
+// 弹窗开始退出就停止首绘、试排和输入防抖，保留已经显示的纸张到动画结束。
+function stopPreview(){
+  cancelPendingRender()
   cancelBuild()
   observer?.disconnect()
+}
+onBeforeUnmount(()=>{
+  stopPreview()
   const ready=props.thumb && !viewport && pages.length && document.fonts.status==='loaded'
   viewport?.disconnect()
   viewport=undefined
-  pending.delete(render)
+  cancelThumb()
   if(ready){
     pages[0].remove()
-    thumbnails.set(props.doc,{page:pages[0],photo:props.samplePhoto,width:thumbWidth})
+    thumbnails.set(props.doc,{page:pages[0],photo:props.samplePhoto,width:measuredWidth})
   }
 })
+// 保存和打印必须拿到最终分页，包括用户在首次试排完成前立即提交的情形。
+function flushRender(){
+  if(timer || pageCheck || (props.singlePageTrial && !pages.length)) render(true)
+}
 function currentPages(){
-  if(timer) render()
+  flushRender()
   if(!pages.length) throw Error(error.value || '请等待预览完成')
   return pages
 }
 defineExpose({
-  render:()=>{if(timer) render()},
+  render:flushRender,
+  stopPreview,
   inspect:()=>screenResume(readPages(currentPages()),!!pages[0]?.querySelector('.cv-sidebar')),
   print:()=>exportPDF(currentPages(),props.doc.title)
 })

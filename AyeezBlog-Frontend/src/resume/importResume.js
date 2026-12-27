@@ -1,4 +1,4 @@
-import { blank } from './templates.js'
+import { blank } from './templates.ts'
 import { createPdfReader } from './pdfText.js'
 
 const sections=/^(?:基本信息|个人信息|联系方式|求职意向|个人简介|自我介绍|个人优势|自我评价|教育背景|教育经历|学历|工作经[历验]|实习经[历验]|项目经[历验]|项目介绍|专业技能|技术[栈能力]+|职业技能|技能特长|校园经历|荣誉奖项|获奖经历|资格证书|兴趣爱好|education|(?:work |professional )?experience|projects?|skills|summary|certifications|awards)$/i

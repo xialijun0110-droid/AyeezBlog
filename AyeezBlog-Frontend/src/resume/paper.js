@@ -119,6 +119,33 @@ const heading=node=>node?.matches(section) || (node?.firstElementChild?.matches(
     node.textContent.trim()===node.firstElementChild.textContent.trim())
 const manual=node=>node?.matches('.cv-break')
 
+function numberPage(page,index,total) {
+  const number=div('cv-number')
+  number.textContent=(index+1)+' / '+total
+  page.append(number)
+}
+
+// 后台短样张直接组装到最终容器。等浏览器完成布局再检查，避免先在屏外逐段测量、再搬到预览区。
+export function prepareSinglePage(doc,samplePhoto) {
+  if(doc.body.length>4096) return
+  const items=blocks(doc,samplePhoto)
+  if(!items.length || items.length>64 || items.some(manual)) return
+  const sidebar=items[0].matches('.cv-sidebar') ? items.shift() : null
+  const page=sheet(doc.layout,1,sidebar)
+  const body=page.firstElementChild
+  body.append(...items)
+  if(doc.layout.numbers) numberPage(page,0,1)
+  return {page,fits(ratio){
+    if(sidebar) {
+      const side=page.querySelector('.cv-sidebar')
+      if(side.scrollHeight>side.clientHeight || side.scrollWidth>side.clientWidth) return false
+    }
+    // 容器内的坐标已缩放，沿用 A4 分页的 1px 安全余量。
+    return !body.lastElementChild || body.lastElementChild.getBoundingClientRect().bottom-
+      body.getBoundingClientRect().top <= (body.clientHeight-1)*ratio
+  }}
+}
+
 // 极长段落按实际排版后的字符边界拆开。Range 保留内联强调和链接，不拆分代理对。
 function splitBlock(node,body,limit) {
   const left=node.cloneNode()
@@ -295,13 +322,7 @@ export function* paperPages(doc,firstOnly=false,samplePhoto) {
         node=rest
       }
     }
-    pages.forEach((paper,i)=>{
-      if(doc.layout.numbers) {
-        const number=div('cv-number')
-        number.textContent=(i+1)+' / '+pages.length
-        paper.append(number)
-      }
-    })
+    if(doc.layout.numbers) pages.forEach((paper,i)=>numberPage(paper,i,pages.length))
     yield pages.at(-1)
   } finally { rack.remove() }
 }
