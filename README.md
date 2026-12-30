@@ -1,10 +1,10 @@
-# XIA · 个人博客与开发者工具
+# XIA · 个人网站
 
 [访问首页](https://blog-production-c8cbd520.up.railway.app/) · [浏览作品](https://blog-production-c8cbd520.up.railway.app/projects) · [技术栈](#技术栈) · [登录与安全](#登录与安全) · [本地运行](#本地运行) · [Apache 2.0](LICENSE)
 
 `Vue 3` `TypeScript` `Vite 8` `Java 21` `Spring Boot 4` `Spring Security` `MyBatis` `MySQL`
 
-XIA 将[技术博客](https://blog-production-c8cbd520.up.railway.app/archive)、个人作品集和四个在线工具放在同一个站点。你可以制作简历、整理 AI 技能、回放程序故障，或在网页截图上标注修改意见。登录后，可以跨设备继续编辑简历和查看实验进度。
+XIA 是一个集个人作品展示、[技术笔记](https://blog-production-c8cbd520.up.railway.app/archive)和开发者工具于一体的个人网站。你可以制作简历、整理 AI 技能、回放程序故障，或在网页截图上标注修改意见。登录后，可以跨设备继续编辑简历和查看实验进度。
 
 前台和管理后台共用一套账号，支持 **GitHub 登录（OAuth 2.0）**、账号密码和通行密钥（WebAuthn）。管理员即使用 GitHub 登录，也需要完成站内的 **双因子验证（2FA）**。
 
@@ -20,7 +20,7 @@ XIA 将[技术博客](https://blog-production-c8cbd520.up.railway.app/archive)�
 | [![实验大厅中的 Vue、Java 和 Redis 故障案例](docs/screenshots/lab.jpg)](docs/screenshots/lab.jpg) | [![SitePing 演示模式中的页面选区和修改意见](docs/screenshots/siteping.jpg)](docs/screenshots/siteping.jpg) |
 | 在模拟环境里复现 Vue 搜索结果错乱、Java 连接池耗尽和 Redis 缓存击穿。根据日志判断原因，选择修复方案，再回放请求验证结果。 | 在示例页面或导入的截图上点选、框选，给每个位置写下修改意见。可以导出带编号的标注图，或复制整理好的任务说明。 |
 
-## 博客与管理后台
+## 网站内容与管理后台
 
 - **阅读与检索** · 通过归档、技术专栏和站内搜索查找文章。阅读页支持目录定位、代码高亮和数学公式。站点支持中英文切换、明暗主题和移动端布局。
 - **内容管理** · 在后台编辑和预览 Markdown，管理文章、分类、标签、作品、相册与说说。控制台可按日期查看访问量和访客趋势。
@@ -30,12 +30,12 @@ XIA 将[技术博客](https://blog-production-c8cbd520.up.railway.app/archive)�
 
 | 模块 | 主要技术 | 在项目中的用途 |
 | --- | --- | --- |
-| [博客前台](AyeezBlog-Frontend/) | Vue 3、JavaScript / TypeScript、Vite 8、Vue Router、Axios | 按路由加载页面，获取文章、作品和用户数据 |
+| [网站前台](AyeezBlog-Frontend/) | Vue 3、JavaScript / TypeScript、Vite 8、Vue Router、Axios | 按路由加载页面，获取文章、作品和用户数据 |
 | [文章阅读](AyeezBlog-Frontend/src/utils/postRenderer.js) | markdown-it、DOMPurify、highlight.js、KaTeX | 渲染 Markdown、过滤 HTML、实现代码高亮和数学公式排版 |
 | [管理后台](AyeezBlog-AdminPanel/) | Element Plus、ECharts、Vue Draggable | 管理表单和列表、绘制访问趋势、拖动排序 |
 | [统一认证](AyeezBlog-Backend/blog-auth/) | Spring Security、OAuth 2.0、OpenID Connect、BCrypt | 接入 GitHub 登录，校验密码，管理应用授权和服务端会话 |
 | [登录组件](AyeezBlog-AuthUI/) | WebAuthn、TOTP、二维码 | 前后台共用通行密钥登录、验证器绑定和动态码验证流程 |
-| [业务服务](AyeezBlog-Backend/blog-server/) | Java 21、Spring Boot 4.2.1、Spring MVC、Maven | 提供博客、会员、简历和管理端 API |
+| [业务服务](AyeezBlog-Backend/blog-server/) | Java 21、Spring Boot 4.2.1、Spring MVC、Maven | 提供文章、会员、简历和管理端 API |
 | [消息通知](AyeezBlog-Frontend/src/center/member.js) | Server-Sent Events（SSE）、EventSource | 收件箱内容变更时，[服务端](AyeezBlog-Backend/blog-server/src/main/java/cn/ayeez/blogserver/identity/MessageStream.java)通知前台刷新 |
 | [数据存储](db/) | MySQL、MyBatis、PageHelper、Spring JDBC | 文章分页查询、简历保存、工具状态同步和登录审计 |
 | [AI 与媒体服务](AyeezBlog-Backend/blog-server/src/main/java/cn/ayeez/blogserver/service/)（可选） | Spring AI、DeepSeek、火山引擎即梦、七牛云 Kodo | 按配置启用文章摘要、封面生成和图片存储 |
