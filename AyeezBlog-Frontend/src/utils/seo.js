@@ -63,7 +63,7 @@ export function updatePageSeo(options = {}) {
 
 // 详情页可覆盖路由标题。切换语言只重绘当前元数据，避免覆盖正文标题或移除 JSON-LD。
 let currentSeo
-watch(locale, () => {
+watch([locale, () => site.offline], () => {
   if (currentSeo?.localize || currentSeo?.siteName) renderSeo(currentSeo)
 })
 

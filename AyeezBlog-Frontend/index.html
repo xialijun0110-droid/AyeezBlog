@@ -27,6 +27,15 @@
       }
       .boot-scene svg { width: clamp(210px, 21vw, 272px); max-width: 100%; color: #33332e }
       .boot-scene span { letter-spacing: .08em }
+      .boot-scene button {
+        border: 1px solid currentColor;
+        border-radius: 24px;
+        background: transparent;
+        color: inherit;
+        padding: 8px 20px;
+        font: inherit;
+        cursor: pointer;
+      }
       .boot-scene .night, .dark .boot-scene .day { display: none }
       .dark .boot-scene { color: #bdbbb4 }
       .dark .boot-scene svg { color: #efeee6 }
@@ -65,7 +74,7 @@
   </head>
   <body style="margin:0">
     <div id="app">
-      <div class="boot-scene" role="status">
+      <div class="boot-scene">
         <svg viewBox="0 0 240 112" fill="none" stroke="currentColor" stroke-width="1.6"
           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <g class="orb" fill="var(--sun)" stroke="none">
@@ -95,17 +104,35 @@
           <path class="wake" opacity=".7" d="M20 94h14m7-5h10m1 10h10m8 3h18m6 0h12m-22 5h14m78-15h19m-8 6h28m-16-11h11" />
           <path class="reflection" d="M126 81h29m-22 6h18m-25 6h8m6 0h18m-23 6h12" stroke="var(--sun)" stroke-width="2.6" />
         </svg>
-        <span>正在加载…</span>
+        <span role="status">正在加载…</span>
+        <button type="button" hidden>重新加载</button>
       </div>
     </div>
     <script>
-      try {
-        if (localStorage.getItem('xia-locale') === 'en') {
-          document.documentElement.lang = 'en'
-          document.title = 'Tech Blog'
-          document.querySelector('.boot-scene span').textContent = 'Loading…'
-        }
-      } catch { /* 无法读取偏好时默认中文 */ }
+      {
+        const retry = document.querySelector('.boot-scene button')
+        const message = document.querySelector('.boot-scene span')
+        try {
+          if (localStorage.getItem('xia-locale') === 'en') {
+            document.documentElement.lang = 'en'
+            document.title = 'Tech Blog'
+            message.textContent = 'Loading…'
+            retry.textContent = 'Reload'
+          }
+        } catch { /* 无法读取偏好时默认中文 */ }
+        // 脚本尚未下载完成时也能提示慢连接。挂载后不再更新首屏占位。
+        retry.onclick = () => location.reload()
+        setTimeout(() => {
+          if (retry.isConnected && retry.hidden) {
+            message.textContent = document.documentElement.lang === 'en'
+              ? 'Still connecting. The first visit may take a little longer.'
+              : '正在连接服务，首次访问可能需要多等几秒…'
+          }
+        }, 3500)
+        setTimeout(() => {
+          if (retry.isConnected) retry.hidden = false
+        }, 12000)
+      }
     </script>
     <script type="module" src="/src/main.js"></script>
   </body>

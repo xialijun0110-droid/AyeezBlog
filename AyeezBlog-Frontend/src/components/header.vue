@@ -1,7 +1,7 @@
 <script setup>
 import { t } from '@/i18n/index.js'
 import AccountMenu from '../center/AccountMenu.vue'
-import { loadAuthOptions, member } from '../center/member'
+import { identityEnabled, loadAuthOptions, member } from '../center/member'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { preloadPage } from '../router'
@@ -58,7 +58,6 @@ const more = computed(() => site.menu.filter(key => {
   return key !== 'explore' && !primaryKeys.value.includes(key) && labels[key]
 }))
 const menu = ref(null)
-const identityEnabled = ref(false)
 // 刷新沿用本标签页上次的头像占位，只记布局，不用它判断登录状态。
 const avatarSlotKey = 'xia-nav-avatar-slot'
 const reserveAvatar = ref(false)
@@ -78,7 +77,7 @@ watch(() => Boolean(member.value), syncAvatarSlot)
 const hasMore = computed(() => more.value.length > 0 || (identityEnabled.value && !member.value && !reserveAvatar.value))
 onMounted(async () => {
   try {
-    identityEnabled.value = Boolean((await loadAuthOptions())?.issuer)
+    await loadAuthOptions()
   } catch { /* 认证服务离线时仍允许阅读 */ }
   if (!identityEnabled.value) reserveAvatar.value = false
 })

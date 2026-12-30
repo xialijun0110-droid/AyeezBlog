@@ -6,7 +6,7 @@ import { isResumeReturn } from '../resume/navigation'
 import { mountGalaxy } from '../../../AyeezBlog-AuthUI/galaxy.js'
 import { createAccountGalaxy } from './accountGalaxy'
 import { passkey } from '../../../AyeezBlog-AuthUI/passkey.js'
-import { member, latestEvent, clearMember, loadAuthOptions } from '../center/member'
+import { member, latestEvent, clearMember, loadAuthOptions, loadAccountSession } from '../center/member'
 import { deviceLabel, eventLabel, eventTime, methodLabel } from '../center/accountEvents'
 import PageBack from '@/components/PageBack.vue'
 import CountedInput from '../center/CountedInput.vue'
@@ -38,15 +38,18 @@ const stage = ref(null)
 const router = useRouter()
 const route = useRoute()
 const query = route.query
-const checkingSession = ref(false)
 const options = ref(null),
   profile = ref(null),
   setup = ref(null),
   codes = ref([])
-const quietSky = computed(() => !!profile.value || (query.step === 'ok' && (!options.value || checkingSession.value)))
+const quietSky = computed(() => !!profile.value || (query.step === 'ok' && !options.value))
 const pendingProvider = ref('')
 const submitting = ref(false)
 const busy = computed(() => submitting.value || !!pendingProvider.value)
+const connectingSeconds = ref(0)
+const loadingText = computed(() => connectingSeconds.value >= 4
+  ? t('正在连接账号服务，首次加载可能稍慢…', 'Connecting to the sign-in service. The first visit may take a little longer…')
+  : t('正在连接认证服务…'))
 const message = ref(''),
   error = ref(''),
   countdown = ref(0)
@@ -134,7 +137,8 @@ function discardLogin() {
   clearTimeout(expiry)
   pendingLogin = null
 }
-onUnmounted(() => { cancelRestore(); discardLogin() })
+let disposed = false
+onUnmounted(() => { disposed = true; cancelRestore(); discardLogin() })
 function prepareLogin() {
   let credential
   if (window.isSecureContext && window.PasswordCredential && navigator.credentials?.store) {
@@ -192,7 +196,10 @@ async function refreshImage(manual = false) {
   } catch (e) {
     if (!captcha.isCurrent(id) || !showImage.value) return
     replacement = null
-    if (!blocked(e)) error.value = e.message
+    // 自动换图与第三方登录独立进行，不能覆盖先到的授权提示。
+    if (!manual && error.value) {
+      if (e.retryAfter) captcha.lock(e.retryAfter)
+    } else if (!blocked(e)) error.value = e.message || '图形验证码加载失败，请重试'
   } finally {
     captcha.finishRefresh(replacement, id)
   }
@@ -201,6 +208,7 @@ function verification() {
   return { captchaId: challenge.value?.id, captcha: answer.value }
 }
 const timer = setInterval(() => {
+  if (!options.value && busy.value) connectingSeconds.value++
   if (countdown.value) countdown.value--
   if (!busy.value && captcha.tick() && showImage.value) refreshImage()
 }, 1000)
@@ -224,13 +232,18 @@ async function run(task, { independentLogin = false, providerName = '' } = {}) {
     await task()
   } catch (e) {
     pendingProvider.value = ''
-    // 设备验证或第三方授权失败时，保留密码表单中已填写的验证码。
-    if (independentLogin) {
-      error.value = e.message
+    if (!options.value) {
+      error.value = (e.status && e.message) || '认证服务暂不可用，请稍后再试'
       return
     }
-    if (imageMode.value && blocked(e)) return
-    error.value = e.message
+    // 设备验证或第三方授权失败时，保留密码表单中已填写的验证码。
+    const networkFailure = providerName && (e instanceof TypeError || [502, 503, 504].includes(e.status))
+    if (independentLogin) {
+      error.value = networkFailure ? providerFailure('network') : e.message
+      return
+    }
+    if (options.value && imageMode.value && blocked(e)) return
+    error.value = networkFailure ? providerFailure('network') : e.message
     if (imageMode.value && options.value) {
       if (useEmail.value && form.ticket) {
         form.ticket = form.code = ''
@@ -295,28 +308,37 @@ function resume() {
     else location.replace(adminHref.value)
   }
 }
-onMounted(() =>
-  run(async () => {
-    options.value = await loadAuthOptions()
+function providerFailure(reason) {
+  switch (reason) {
+    case 'github-unlinked': return '此 GitHub 账号尚未绑定。请用原账号登录，在「登录与安全」的「登录方式」中绑定 GitHub。'
+    case 'unlinked': return '此第三方账号尚未绑定。请先登录原账号，再到「登录方式」中绑定。'
+    case 'cancelled': return '已取消第三方授权，可重新授权或使用密码登录。'
+    case 'network': return '暂时无法连接授权服务，请检查网络后重试。'
+    default: return '第三方授权未完成，请重新授权或使用密码登录。'
+  }
+}
+function connect() {
+  return run(async () => {
+    connectingSeconds.value = 0
+    // 与导航共用登录配置，同时复核当前身份。二次验证回调尚无正式会话。
+    const [config, current] = await Promise.all([
+      loadAuthOptions(),
+      query.step === 'mfa' ? null : loadAccountSession(),
+    ])
+    if (disposed) return
+    options.value = config
     if (query.admin === '1') sessionStorage.setItem('xia-return', 'admin')
     else if (isResumeReturn(query.continue) || (typeof query.continue === 'string' && query.continue.startsWith('/oauth2/authorize?')))
       sessionStorage.setItem('xia-return', query.continue)
     else if (!query.step && target) sessionStorage.removeItem('xia-return')
     if (query.step === 'mfa') return choose('mfa')
-    if (query.step === 'failed') error.value = '第三方登录未完成。首次使用请先注册，已有账号请登录后绑定。'
+    if (query.step === 'failed') error.value = providerFailure(query.reason)
     mode.value =
       options.value.email && localStorage.getItem('xia-method') !== 'password' ? 'email' : 'password'
-    // 回调只确认会话，不重新挂载登录框播放退场动画。资料赋值和结束检查在同一次更新中完成。
-    checkingSession.value = true
-    try {
-      const current = await api('me')
-      if (!current || (member.value && current.id !== member.value.id)) clearMember()
-      profile.value = current
-      // 第三方登录由后端回调建立会话，没有前端登录请求的成功响应。
-      if (current && query.step === 'ok') notifySessionChange()
-    } finally {
-      checkingSession.value = false
-    }
+    if (!current || (member.value && current.id !== member.value.id)) clearMember()
+    profile.value = current
+    // 第三方登录由后端回调建立会话，没有前端登录请求的成功响应。
+    if (current && query.step === 'ok') notifySessionChange()
     if (!profile.value && query.step === 'ok') error.value = '登录未生效，请检查浏览器是否允许本站 Cookie。'
     if (profile.value && query.recovered === '1') {
       message.value = '已使用恢复码，请尽快重新绑定验证器。'
@@ -329,8 +351,9 @@ onMounted(() =>
     // 登录图加载期间也允许直接发起通行密钥和 GitHub 登录。
     if (signup.value) await refreshImage()
     else if (showImage.value) refreshImage()
-  }),
-)
+  })
+}
+onMounted(connect)
 function send() {
   return run(async () => {
     if (imageMode.value && form.ticket) {
@@ -382,15 +405,16 @@ function submit(key = false) {
       throw Error('登录未生效，请检查浏览器是否允许本站 Cookie。')
     }
     await rememberLogin(current)
-    // 二次验证分支已提前返回，只有会话生效后才播放成功动效。
-    if (!adminLogin || Number(current.role) === 1) await stage.value?.celebrate()
     if (!stage.value) return
+    // 会话已生效，成功动效不阻塞跳转。
+    if (!adminLogin || Number(current.role) === 1) void stage.value.celebrate()
     profile.value = current
     resume()
   }, { independentLogin: key === true })
 }
 async function verified(current, recovery) {
   await rememberLogin(current)
+  if (disposed) return
   clear()
   mode.value = 'password'
   profile.value = current
@@ -487,7 +511,7 @@ function edit(key) {
   </div>
   <AuthChallenge show-count v-if="!profile && !codes.length && (mode === 'mfa' || mode === 'enroll')" :admin="!!adminLogin"
     :appearance="appearance" :setup="setup" @back="choose('password')" @verified="verified" @saved="saved" />
-  <AuthStage v-else-if="options && !checkingSession && !profile && !codes.length" ref="stage" :admin="!!adminLogin" :signup="signup"
+  <AuthStage v-else-if="options && !profile && !codes.length" ref="stage" :admin="!!adminLogin" :signup="signup"
     :failure="error || !!cooldown" :appearance="appearance"
     :subtitle="!adminLogin && !connecting && !signup && mode !== 'reset' ? $t('登录你的 ' + appearance.name + ' 账号', 'Sign in to your ' + appearance.name + ' account') : ''"
     :title="mode === 'reset' || signup ? $t(names[mode]) : connecting ? $t('授权登录') : adminLogin ? $t('后台登录') : $t('欢迎回来')">
@@ -563,7 +587,7 @@ function edit(key) {
   </AuthStage>
   <MemberCenter v-else :profile="profile" :admin-href="adminHref" :recovery="!!codes.length" :attention="!!message || !!error">
   <template v-if="query.step === 'ok' && !error" #loading>
-    <div class="member-loading" role="status">{{ $t('正在加载…') }}</div>
+    <div class="member-loading" role="status">{{ options ? $t('正在加载…') : loadingText }}</div>
   </template>
   <section class="identity" :class="{ wide: profile && !codes.length }">
     <p v-if="message" role="status">{{ $t(message) }}</p>
@@ -576,9 +600,9 @@ function edit(key) {
       </div>
       <button class="primary" @click="closeCodes">{{ $t('我已安全保存') }}</button>
     </article>
-    <article v-else-if="!options || checkingSession">
-      <p v-if="error">{{ $t('请联系站点管理员或稍后重试。') }}</p>
-      <div v-else class="member-loading" role="status">{{ $t('正在连接认证服务…') }}</div>
+    <article v-else-if="!options">
+      <button v-if="error" type="button" class="primary" :disabled="busy" @click="connect">{{ $t('重试') }}</button>
+      <div v-else class="member-loading" role="status">{{ loadingText }}</div>
     </article>
     <template v-else>
       <fieldset :disabled="busy">

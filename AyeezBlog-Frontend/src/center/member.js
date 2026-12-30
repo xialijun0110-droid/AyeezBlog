@@ -1,6 +1,7 @@
 import { locale } from '../i18n/index.js'
 import { ref, computed, watch } from 'vue'
 import { api } from '../../../AyeezBlog-AuthUI/authRequest.js'
+import { publicRead } from '../api/publicRead.js'
 import { loadSite } from '@/studio'
 import { createAppearance } from './appearance'
 import './member.css'
@@ -25,10 +26,21 @@ export const stamp = (value) =>
 export const allowed = (key) => member.value?.features[key] !== '0'
 export const article = (id) => '/posts/' + encodeURIComponent(id)
 
+// 仅在初始化读取时等待服务唤醒。身份按页面重新确认，不与其他请求复用。
+function initialRead(path) {
+  return publicRead(timeout => api(path, undefined, AbortSignal.timeout?.(timeout)))
+}
+export const loadAccountSession = () => initialRead('me')
+
 // 导航栏和账号页同时挂载时共用一次请求，完成后不缓存登录方式和注册开关。
+export const identityEnabled = ref(false)
 let optionsRequest
 export function loadAuthOptions() {
-  optionsRequest ??= api('options').finally(() => { optionsRequest = null })
+  optionsRequest ??= initialRead('options').then(options => {
+    // 账号页手动重试成功后，导航也应立即恢复账号菜单。
+    identityEnabled.value = Boolean(options?.issuer)
+    return options
+  }).finally(() => { optionsRequest = null })
   return optionsRequest
 }
 

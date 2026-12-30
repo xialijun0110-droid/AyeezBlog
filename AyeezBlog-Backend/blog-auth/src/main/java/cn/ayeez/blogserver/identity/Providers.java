@@ -12,6 +12,7 @@ import org.springframework.security.oauth2.client.authentication.OAuth2Authentic
 import org.springframework.security.oauth2.client.web.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -90,6 +91,8 @@ class Providers {
                     require("login".equals(target), 403, "该账号已绑定，请使用登录入口");
                     return linked.getFirst();
                 }
+                // 只有授权完成并按第三方身份查无绑定时，才提示用户绑定已有账号。
+                if ("login".equals(target)) return null;
                 require("register".equals(target) && registration.open(),403,"请使用原账号登录后绑定");
                 String email=principal.getAttribute("email");
                 require(email==null || sessions.find("email",email)==null,409,"请使用原账号登录后绑定");
@@ -102,14 +105,30 @@ class Providers {
                 p.db.update("insert into auth_identity values(?,?,?)",name,subject,id);
                 return id;
             });
+            if (uid==null) {
+                reject(r,response,"github".equals(name) ? "github-unlinked" : "unlinked");
+                return;
+            }
             var step=sessions.start(sessions.find("id",uid),name,r,response);
             response.sendRedirect(p.issuer+"/account?step="+step.get("next"));
-        } catch(RuntimeException e) {failure(r,response);}
+        } catch(RuntimeException e) {failure(r,response,e);}
     }
-    void failure(HttpServletRequest r,HttpServletResponse response)throws IOException {
+    // 回调地址只返回固定的提示类型，不转发授权码、异常信息或第三方响应。
+    static String failureReason(Throwable error) {
+        for (Throwable cause=error; cause!=null; cause=cause.getCause()) {
+            if (cause instanceof IOException) return "network";
+            if (cause instanceof OAuth2AuthenticationException oauth &&
+                    "access_denied".equals(oauth.getError().getErrorCode())) return "cancelled";
+        }
+        return "authorization";
+    }
+    void failure(HttpServletRequest r,HttpServletResponse response,Exception error)throws IOException {
+        reject(r,response,failureReason(error));
+    }
+    private void reject(HttpServletRequest r,HttpServletResponse response,String reason)throws IOException {
         if(r.getSession(false)!=null) r.getSession(false).invalidate();
         p.audit(null,"social:failed",r);
-        response.sendRedirect(p.issuer+"/account?step=failed");
+        response.sendRedirect(p.issuer+"/account?step=failed&reason="+reason);
     }
     // 第三方令牌只用于本次登录，不将其持久化到用户会话。
     static final OAuth2AuthorizedClientRepository TRANSIENT=new OAuth2AuthorizedClientRepository(){

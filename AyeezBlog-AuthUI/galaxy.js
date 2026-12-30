@@ -61,10 +61,10 @@ export function mountGalaxy(canvas, createScene, inCenter = () => false) {
     pointer.active = false
     tx = ty = 0
   }
-  function paint(time) {
+  function paint(time, quiet) {
     ctx.clearRect(0, 0, width, height)
     if (scene) {
-      scene(ctx, { width, height, x, y, angle, dark, pointer, reduced: still, quality, quiet: inCenter() })
+      scene(ctx, { width, height, x, y, angle, dark, pointer, reduced: still, quality, quiet })
       return
     }
     const mobile = width < 620
@@ -112,11 +112,14 @@ export function mountGalaxy(canvas, createScene, inCenter = () => false) {
   }
   function animate(time) {
     const elapsed = time - last
-    // 前台按刷新节奏绘制，使用真实时间平滑视差，避免高刷屏上运动加速。
-    const quiet = scene && inCenter()
-    const intervalMs = scene ? (quiet ? 32 : 0) : (burst ? 14 : 32)
+    // 输入时把绘制预算让给表单。直接读焦点，切换到动态码表单或移除输入框后自动恢复。
+    if (burst && time - burst >= 620) burst = 0
+    const editing = !burst && document.activeElement?.matches('.auth-panel input, .auth-panel textarea')
+    const quiet = editing || inCenter()
+    const intervalMs = editing ? 48 : scene ? (quiet ? 32 : 0) : (burst ? 14 : 32)
     if (elapsed >= intervalMs) {
-      if (pendingMove) {
+      if (editing) reset()
+      else if (pendingMove) {
         updatePointer(pendingMove)
         pendingMove = null
       }
@@ -125,20 +128,24 @@ export function mountGalaxy(canvas, createScene, inCenter = () => false) {
       angle += dt * .000045 * (quiet ? .35 : 1)
       x += (tx - x) * ease
       y += (ty - y) * ease
-      if (scene && !quiet && !burst && ++samples === 60) {
+      if (quiet || burst) {
+        // 主动降帧期间不计入性能采样，避免离开表单后误判设备性能。
+        samples = 0
+        sampleStart = time
+      } else if (scene && ++samples === 60) {
         const interval = (time - sampleStart) / samples
         if (interval > 21) quality = Math.max(.55, quality - .15)
         else if (interval < 18) quality = Math.min(1, quality + .05)
         samples = 0
         sampleStart = time
       }
-      paint(time)
+      paint(time, quiet)
       last = time
     }
     frame = requestAnimationFrame(animate)
   }
   function motionReduced() {
-    return reduced.matches || (!!scene && ['off', 'reduced'].includes(root.dataset.motion))
+    return reduced.matches || ['off', 'reduced'].includes(root.dataset.motion)
   }
   function redraw() {
     cancelAnimationFrame(frame)
@@ -154,7 +161,7 @@ export function mountGalaxy(canvas, createScene, inCenter = () => false) {
     dark = root.classList.contains('dark')
     samples = 0
     sampleStart = last = performance.now()
-    paint(last)
+    paint(last, inCenter())
     if (!still) frame = requestAnimationFrame(animate)
   }
   const resizeObserver = new ResizeObserver(resize)
@@ -163,7 +170,7 @@ export function mountGalaxy(canvas, createScene, inCenter = () => false) {
     if (dark !== root.classList.contains('dark') || still !== motionReduced()) redraw()
   })
   resizeObserver.observe(canvas)
-  themeObserver.observe(root, { attributes: true, attributeFilter: scene ? ['class', 'data-motion'] : ['class'] })
+  themeObserver.observe(root, { attributes: true, attributeFilter: ['class', 'data-motion'] })
   document.addEventListener('visibilitychange', redraw)
   window.addEventListener('pointermove', follow, { passive: true })
   document.addEventListener('pointerleave', reset)
@@ -171,12 +178,10 @@ export function mountGalaxy(canvas, createScene, inCenter = () => false) {
   reduced.addEventListener('change', redraw)
   resize()
   return {
-    async celebrate() {
+    celebrate() {
       if (document.hidden || still) return
       if (scene) canvas.animate([{ opacity: 1 }, { opacity: .55 }], { duration: 620, easing: 'ease-in-out' })
-      burst = performance.now()
-      await new Promise(resolve => setTimeout(resolve, 620))
-      burst = 0
+      else burst = performance.now()
     },
     destroy() {
       cancelAnimationFrame(frame)

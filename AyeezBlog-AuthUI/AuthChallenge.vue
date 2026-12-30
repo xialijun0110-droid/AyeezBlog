@@ -39,7 +39,7 @@ async function verify(value) {
     if (result.next !== 'ok') throw Error('验证未完成，请重新登录。')
     const current = await api('me')
     if (!current || (props.admin && Number(current.role) !== 1)) throw Error('请返回登录，确认账号及权限。')
-    await stage.value?.celebrate()
+    stage.value?.celebrate()
     if (stage.value) emit('verified', current, recovery.value)
   } catch (e) {
     error.value = e.message

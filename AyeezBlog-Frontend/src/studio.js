@@ -4,6 +4,7 @@ import axios from 'axios'
 import { publicRead } from './api/publicRead'
 
 export const site = reactive({
+  offline: true,
   // 只翻译尚未读到站点配置时的占位文案。站长填写的名字即使与词典同名，也保持原样。
   get displayName() { return this.offline && this.name === '技术博客' ? t('技术博客') : this.name },
   get displayOwner() { return this.offline && this.owner === '站长' ? t('站长') : this.owner },
@@ -35,7 +36,7 @@ export function readJourney() {
 
 export async function loadSite() {
   try {
-    Object.assign(site, await studio('site'))
+    Object.assign(site, await studio('site'), { offline: false })
     // 兼容旧站的品牌写法，其他自定义站名原样保留。
     if (/^XIA\s*·?\s*Blog$/i.test(site.name)) site.name = 'XIA'
     // 旧版默认荧光绿随主题迁移，站长主动配置的其他颜色仍然有效。

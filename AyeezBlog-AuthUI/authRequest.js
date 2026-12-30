@@ -25,22 +25,32 @@ export async function encryptPassword(path, data) {
   }
 }
 
-export async function api(path, data) {
+export async function api(path, data, signal) {
   const endpoint = '/auth/' + path
   if (data && Object.hasOwn(data, 'password')) data = await encryptPassword(endpoint, data)
   const response = await fetch('/api' + endpoint, {
     method: data ? 'POST' : 'GET',
     cache: 'no-store',
+    signal,
     headers: { 'Content-Type': 'application/json', 'X-Ayeez-Admin-Request': '1' },
     body: data ? JSON.stringify(data) : undefined,
   })
   if (path === 'me' && response.status === 401) return null
-  const result = await response.json().catch(() => ({}))
+  const result = await response.json().catch(error => {
+    if (signal?.aborted) throw signal.reason || error
+    if (response.ok && (path === 'options' || path === 'me')) throw error
+    return {}
+  })
   if (!response.ok) {
     if (response.status === 401 && path.startsWith('center/')) verifyCurrentSession()
-    const failure = new Error(result.message || '认证服务暂不可用，请稍后再试')
-    if (response.status === 429 && result.retryAfter > 0) failure.retryAfter = Number(result.retryAfter)
+    const failure = new Error(result?.message || '认证服务暂不可用，请稍后再试')
+    failure.status = response.status
+    if (response.status === 429 && result?.retryAfter > 0) failure.retryAfter = Number(result.retryAfter)
     throw failure
+  }
+  // 仅明确的 401 表示未登录，不能把网关返回的空对象当成有效会话。
+  if ((path === 'me' && !result?.id) || (path === 'options' && !result?.issuer)) {
+    throw new Error('认证服务暂不可用，请稍后再试')
   }
   // 只有完成登录或可能撤销会话的成功操作才通知，不能在等待二次验证时同步。
   if ((result?.next === 'ok' && logins.has(path)) || revocations.has(path)) {

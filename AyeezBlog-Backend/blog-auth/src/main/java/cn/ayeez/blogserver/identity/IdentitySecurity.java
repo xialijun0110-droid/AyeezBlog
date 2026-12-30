@@ -135,7 +135,7 @@ class IdentitySecurity {
             http.oauth2Login(c->c.clientRegistrationRepository(clients)
                     .authorizedClientRepository(Providers.TRANSIENT)
                     .authorizationEndpoint(e->e.authorizationRequestResolver(resolver))
-                    .successHandler(social::success).failureHandler((r,res,e)->social.failure(r,res)));
+                    .successHandler(social::success).failureHandler(social::failure));
         }
         return http.build();
     }

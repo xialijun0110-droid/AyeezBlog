@@ -24,8 +24,6 @@ export function getDiscSource(size) {
       disc = { drawing: drawDisc(size, dark), waiting: [] }
       discs.set(dark, disc)
       paint(disc, progressive)
-      // 预绘另一种配色，避免首次切换时集中绘制十多万颗星点。
-      if (discs.size === 1) requestAnimationFrame(() => getDisc(!dark, true))
     } else if (!progressive && !disc.done) {
       // 关闭动效时背景只绘制一次，须拿到完整画布。
       paint(disc, false)
@@ -112,7 +110,7 @@ export function createAccountGalaxy() {
       dx: 0, dy: 0, vx: 0, vy: 0,
     }
   })
-  let last = 0, active = count
+  let last = 0, active = count, prewarmed = false
   return (ctx, { width, height, x, y, angle, dark, pointer, reduced, quality, quiet }) => {
     const time = angle / .000045 / 1000
     const dt = Math.min(.06, time - last)
@@ -131,6 +129,14 @@ export function createAccountGalaxy() {
     ctx.rotate(spin)
     ctx.drawImage(getDisc(dark, !reduced), -radius, -radius, radius * 2, radius * 2)
     ctx.restore()
+    // 首屏与表单输入优先。浏览器没有空闲时间时，等实际切换主题再分帧绘制。
+    if (!prewarmed && time > 1 && !quiet && !reduced) {
+      prewarmed = true
+      window.requestIdleCallback?.(deadline => {
+        if (deadline.timeRemaining() >= 4 && ctx.canvas.isConnected && !document.hidden &&
+            !document.activeElement?.closest('.auth-panel')) getDisc(!dark, true)
+      })
+    }
 
     const cos = Math.cos(tilt), sin = Math.sin(tilt)
     const drag = Math.exp(-6.8 * dt)
