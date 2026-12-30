@@ -1,10 +1,12 @@
 # XIA · 个人博客与开发者工具
 
-[访问首页](https://blog-production-c8cbd520.up.railway.app/) · [浏览作品](https://blog-production-c8cbd520.up.railway.app/projects) · [阅读技术笔记](https://blog-production-c8cbd520.up.railway.app/archive) · [本地运行](#本地运行) · [Apache 2.0](LICENSE)
+[访问首页](https://blog-production-c8cbd520.up.railway.app/) · [浏览作品](https://blog-production-c8cbd520.up.railway.app/projects) · [技术栈](#技术栈) · [登录与安全](#登录与安全) · [本地运行](#本地运行) · [Apache 2.0](LICENSE)
 
-XIA 是一个用 Vue 3 和 Spring Boot 构建的个人站点。除了阅读技术笔记，你还可以在浏览器里制作简历、整理 AI 技能、复现常见程序故障，或在网页截图上标出需要修改的位置。
+`Vue 3` `TypeScript` `Vite 8` `Java 21` `Spring Boot 4` `Spring Security` `MyBatis` `MySQL`
 
-站点使用同一套账号和管理后台。作者可以发布 Markdown 文章、维护作品和简历模板，读者登录后可以跨设备继续编辑简历，或接着完成上次的实验。
+XIA 将[技术博客](https://blog-production-c8cbd520.up.railway.app/archive)、个人作品集和四个在线工具放在同一个站点。你可以制作简历、整理 AI 技能、回放程序故障，或在网页截图上标注修改意见。登录后，可以跨设备继续编辑简历和查看实验进度。
+
+前台和管理后台共用一套账号，支持 **GitHub 登录（OAuth 2.0）**、账号密码和通行密钥（WebAuthn）。管理员即使用 GitHub 登录，也需要完成站内的 **双因子验证（2FA）**。
 
 [![XIA 首页，展示个人介绍和精选作品](docs/screenshots/home.jpg)](https://blog-production-c8cbd520.up.railway.app/)
 
@@ -23,17 +25,52 @@ XIA 是一个用 Vue 3 和 Spring Boot 构建的个人站点。除了阅读技�
 - **阅读与检索** · 通过归档、技术专栏和站内搜索查找文章。阅读页支持目录定位、代码高亮和数学公式。站点支持中英文切换、明暗主题和移动端布局。
 - **内容管理** · 在后台编辑和预览 Markdown，管理文章、分类、标签、作品、相册与说说。控制台可按日期查看访问量和访客趋势。
 - **简历模板** · 管理员可以编辑模板、调整顺序或上下架。后台预览和前台编辑器共用排版组件，修改模板时可以直接检查页面效果。
-- **账号与安全** · 统一认证支持账号密码、通行密钥和第三方账号绑定。管理员通过 GitHub 登录后仍需完成站内双因子验证。安全中心支持查看登录设备和安全记录。
 
-## 代码结构
+## 技术栈
 
-| 目录 | 主要内容 |
+| 模块 | 主要技术 | 在项目中的用途 |
+| --- | --- | --- |
+| [博客前台](AyeezBlog-Frontend/) | Vue 3、JavaScript / TypeScript、Vite 8、Vue Router、Axios | 按路由加载页面，获取文章、作品和用户数据 |
+| [文章阅读](AyeezBlog-Frontend/src/utils/postRenderer.js) | markdown-it、DOMPurify、highlight.js、KaTeX | 渲染 Markdown、过滤 HTML、实现代码高亮和数学公式排版 |
+| [管理后台](AyeezBlog-AdminPanel/) | Element Plus、ECharts、Vue Draggable | 管理表单和列表、绘制访问趋势、拖动排序 |
+| [统一认证](AyeezBlog-Backend/blog-auth/) | Spring Security、OAuth 2.0、OpenID Connect、BCrypt | 接入 GitHub 登录，校验密码，管理应用授权和服务端会话 |
+| [登录组件](AyeezBlog-AuthUI/) | WebAuthn、TOTP、二维码 | 前后台共用通行密钥登录、验证器绑定和动态码验证流程 |
+| [业务服务](AyeezBlog-Backend/blog-server/) | Java 21、Spring Boot 4.2.1、Spring MVC、Maven | 提供博客、会员、简历和管理端 API |
+| [消息通知](AyeezBlog-Frontend/src/center/member.js) | Server-Sent Events（SSE）、EventSource | 收件箱内容变更时，[服务端](AyeezBlog-Backend/blog-server/src/main/java/cn/ayeez/blogserver/identity/MessageStream.java)通知前台刷新 |
+| [数据存储](db/) | MySQL、MyBatis、PageHelper、Spring JDBC | 文章分页查询、简历保存、工具状态同步和登录审计 |
+| [AI 与媒体服务](AyeezBlog-Backend/blog-server/src/main/java/cn/ayeez/blogserver/service/)（可选） | Spring AI、DeepSeek、火山引擎即梦、七牛云 Kodo | 按配置启用文章摘要、封面生成和图片存储 |
+| [构建与部署](deploy/) | Docker、Nginx、Railway、Docker Compose | 构建前后台静态资源，反向代理 API。支持 Railway 部署和 Compose 自托管 |
+
+### 在线工具的实现
+
+- **[简历编辑器](AyeezBlog-Frontend/src/resume/)** 使用 PDF.js 提取 PDF 文本，用 fflate 解包 DOCX。前台和后台共用 A4 分页逻辑，通过浏览器打印功能导出 PDF。
+- **[AI Skill 知识库](AyeezBlog-Frontend/src/tools/skills/)** 支持按任务检索、预览和编辑 `SKILL.md`。游客可以在浏览器保存记录，登录后可将收藏和自建技能同步到账号。
+- **[故障实验室](AyeezBlog-Frontend/src/tools/lab/engine.js)** 用 JavaScript 模拟请求时序。正常、故障和修复三次回放使用同一组请求，方便对照日志和指标。体验 Redis 缓存击穿无需部署 Redis。
+- **[SitePing](AyeezBlog-Frontend/src/tools/siteping/)** 通过浏览器屏幕捕获 API 获取用户选定的标签页画面，或直接读取导入的截图。Canvas 按原图坐标绘制选区和编号，生成可分享的标注图。
+
+## 登录与安全
+
+以下流程适用于启用统一认证的站点。首次使用的管理员需先用账号密码登录，扫描二维码绑定验证器，并离线保存一次性恢复码。
+
+### 第一步 · 验证账号身份
+
+| 登录方式 | 实现方式 |
 | --- | --- |
-| [AyeezBlog-Frontend](AyeezBlog-Frontend/) | Vue 3、Vue Router、Vite。包含博客前台、[简历编辑器](AyeezBlog-Frontend/src/resume/)和[开发者工具](AyeezBlog-Frontend/src/tools/)。 |
-| [AyeezBlog-AdminPanel](AyeezBlog-AdminPanel/) | Vue 3、Element Plus、ECharts。管理内容、站点配置、用户权限和访问统计。 |
-| [AyeezBlog-AuthUI](AyeezBlog-AuthUI/) | 前后台共用的登录、验证码、验证器绑定和通行密钥组件。 |
-| [AyeezBlog-Backend](AyeezBlog-Backend/) | Java 21、Spring Boot 4.2.1、MyBatis。统一认证在 [blog-auth](AyeezBlog-Backend/blog-auth/)，业务接口在 [blog-server](AyeezBlog-Backend/blog-server/)。 |
-| [db](db/) · [deploy](deploy/) | MySQL 建表和迁移脚本、Docker Compose 配置、Railway 构建文件与 Nginx 配置。 |
+| GitHub 登录 | Spring Security 通过 OAuth 2.0 授权码流程和 PKCE 完成授权，按 GitHub 用户 ID 查找已绑定的站内账号。 |
+| 账号密码 | 服务端校验图形验证码，并使用 BCrypt 核对密码哈希。 |
+| 通行密钥（Passkey） | 浏览器通过 WebAuthn 调用设备验证，后端使用 Yubico WebAuthn 库校验签名。 |
+
+**如何绑定 GitHub** · 用原账号登录后，在 5 分钟内进入「登录与安全 → 登录方式」，点击 GitHub 旁的「绑定账号」并完成授权。绑定后沿用原账号的角色和权限。
+
+### 第二步 · 管理员双因子验证
+
+管理员和已开启双因子验证的用户完成第一步后，后端只签发有效期为 5 分钟的临时凭据。以管理员使用 GitHub 登录为例，授权完成后会进入 XIA 的动态码页面。
+
+1. 打开绑定的验证器，输入 XIA 对应的 6 位动态码（TOTP），每 30 秒刷新一次。无法使用验证器时，可改用一次性恢复码。
+2. 校验通过后，后端创建正式会话，通过 HttpOnly Cookie 识别后续请求。访问后台时，服务端还会检查管理员角色。
+3. 登录后可在「登录与安全」查看登录设备和安全记录，确认本次登录使用了「GitHub + 验证器」。
+
+相关实现见 [GitHub 授权与绑定](AyeezBlog-Backend/blog-auth/src/main/java/cn/ayeez/blogserver/identity/Providers.java)、[通行密钥](AyeezBlog-Backend/blog-server/src/main/java/cn/ayeez/blogserver/identity/Passkeys.java)、[动态码与恢复码](AyeezBlog-Backend/blog-auth/src/main/java/cn/ayeez/blogserver/identity/Factors.java)和[登录会话](AyeezBlog-Backend/blog-auth/src/main/java/cn/ayeez/blogserver/identity/Sessions.java)。
 
 ## 本地运行
 
