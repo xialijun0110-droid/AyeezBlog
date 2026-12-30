@@ -50,14 +50,14 @@ class Providers {
         boolean binding="bind".equals(b.get("intent"));
         String target="login";
         if ("register".equals(b.get("intent"))) {
-            images.verify(ImageCaptcha.Purpose.REGISTER, b, r.getRemoteAddr());
+            AuthConnections.begin(() -> images.verify(ImageCaptcha.Purpose.REGISTER, b, r.getRemoteAddr()));
             target = "register";
         } else if(binding) {
             var a=sessions.user(r);
             sessions.recent(r);
             target=""+a.id();
         } else if (!("github".equals(name) && "login".equals(b.get("intent")))) {
-            images.verify(ImageCaptcha.Purpose.LOGIN, b, r.getRemoteAddr());
+            AuthConnections.begin(() -> images.verify(ImageCaptcha.Purpose.LOGIN, b, r.getRemoteAddr()));
         }
         r.getSession().setAttribute("xia-link",p.ticket("oauth",target,name,300));
         return Map.of("url",p.issuer+"/oauth2/authorization/"+name);

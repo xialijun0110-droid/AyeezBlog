@@ -72,6 +72,7 @@ const imageMode = computed(() => !profile.value && ['register', 'email', 'passwo
 const showImage = computed(() => imageMode.value && !(useEmail.value && form.ticket))
 const captcha = reactive(createCaptchaState())
 const { challenge, refreshing, answer, cooldown, retryLabel } = toRefs(captcha)
+const captchaUnavailable = computed(() => showImage.value && (!challenge.value || refreshing.value || !!cooldown.value))
 const target = sessionStorage.getItem('xia-return')
 const captchaInput = ref(null)
 const pending = typeof query.continue === 'string' ? query.continue : query.step ? target : ''
@@ -179,7 +180,7 @@ function blocked(e) {
   return true
 }
 async function refreshImage(manual = false) {
-  if (!showImage.value || (manual && busy.value) || !captcha.beginRefresh({ keepImage: true })) return
+  if (!showImage.value || (manual && busy.value) || !captcha.beginRefresh({ keepImage: manual })) return
   const id = captcha.refreshId
   let replacement
   try {
@@ -223,7 +224,7 @@ function restoreProvider(event) {
 onMounted(() => window.addEventListener('pageshow', restoreProvider))
 onUnmounted(() => window.removeEventListener('pageshow', restoreProvider))
 async function run(task, { independentLogin = false, providerName = '' } = {}) {
-  // 换图期间保留按钮原样，但禁止用旧验证码提交。
+  // 换图期间禁止用旧验证码提交，独立的登录方式仍可使用。
   if (busy.value || (refreshing.value && !independentLogin)) return
   if (providerName) pendingProvider.value = providerName
   else submitting.value = true
@@ -248,14 +249,16 @@ async function run(task, { independentLogin = false, providerName = '' } = {}) {
       if (useEmail.value && form.ticket) {
         form.ticket = form.code = ''
       }
-      await refreshImage()
+      // 登录请求已经结束，换图时只禁用依赖验证码的操作。
+      void refreshImage().then(() => {
+        if (!busy.value && challenge.value && error.value.includes('图形验证码')) {
+          requestAnimationFrame(() => captchaInput.value?.focus())
+        }
+      })
     }
   } finally {
     // location.assign 返回时浏览器可能还未离页，授权按钮需继续防重复点击。
     submitting.value = false
-    if (!independentLogin && showImage.value && error.value.includes('图形验证码')) {
-      requestAnimationFrame(() => captchaInput.value?.focus())
-    }
   }
 }
 function clear() {
@@ -552,14 +555,14 @@ function edit(key) {
             autocomplete="one-time-code" maxlength="6"
             :hint="$t('6 位验证码')" />
           <button type="button"
-            :disabled="!form.email || !!countdown || (showImage && (!challenge || !!cooldown))" @click="send">
+            :disabled="!form.email || !!countdown || captchaUnavailable" @click="send">
             {{ countdown ? countdown + ' s' : form.ticket && imageMode ? $t('重新验证') : $t('获取验证码') }}
           </button>
         </div>
         <AuthField show-count v-if="mode === 'reset'" id="auth-totp" :label="$t('验证器动态码（已开启时必填）')" icon="key"
           v-model="form.totp" maxlength="6" inputmode="numeric" />
         <p v-if="error" role="alert">{{ displayError }}</p>
-        <button class="cta" :aria-busy="submitting" :disabled="(useEmail && !form.ticket) || (showImage && (!challenge || !!cooldown))">
+        <button class="cta" :aria-busy="submitting" :disabled="(useEmail && !form.ticket) || captchaUnavailable">
           <span v-if="submitting" class="motion-busy" aria-hidden="true"></span>
           {{ submitting ? $t('请稍候…') : signup || mode === 'reset' ? $t(names[mode]) : $t('登录') }}
         </button>
@@ -572,7 +575,7 @@ function edit(key) {
           {{ $t('使用通行密钥') }}
         </button>
         <button v-for="name in options.providers" :key="name" type="button" class="provider" :aria-busy="pendingProvider === name"
-          :disabled="!directProviderLogin(name) && showImage && (!challenge || !!cooldown)" @click="social(name)">
+          :disabled="!directProviderLogin(name) && captchaUnavailable" @click="social(name)">
           <span v-if="pendingProvider === name" class="motion-busy" aria-hidden="true"></span>
           <i v-else :class="name" aria-hidden="true"></i>{{ $t(provider[name] + (signup ? ' 注册' : ' 登录'), provider[name] + (signup ? ' sign-up' : ' sign-in')) }}
         </button>

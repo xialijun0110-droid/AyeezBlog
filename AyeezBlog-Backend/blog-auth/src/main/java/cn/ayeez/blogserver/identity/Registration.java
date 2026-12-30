@@ -14,8 +14,8 @@ class Registration {
 
     boolean open() {
         // 环境开关是上限，后台可暂停注册，不影响已绑定账号。
-        return policy.registration && policy.db.queryForList(
-                "select payload->>'$.open' from blog_setting where setting_key='registration'", String.class)
+        return policy.registration && AuthConnections.read(() -> policy.db.queryForList(
+                "select payload->>'$.open' from blog_setting where setting_key='registration'", String.class))
                 .stream().allMatch("true"::equals);
     }
 

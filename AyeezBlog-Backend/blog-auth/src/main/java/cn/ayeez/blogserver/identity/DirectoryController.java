@@ -6,7 +6,9 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.transaction.TransactionException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
@@ -136,6 +138,11 @@ class DirectoryController {
 
 @RestControllerAdvice(assignableTypes={LoginController.class,DirectoryController.class,Providers.class})
 class IdentityErrors {
+    @ExceptionHandler({DataAccessException.class, TransactionException.class})
+    ResponseEntity<?> unavailable(RuntimeException error) {
+        if (!AuthConnections.disconnected(error)) throw error;
+        return ResponseEntity.status(503).body(Map.of("message","账号服务连接中断，请稍后重试。"));
+    }
     @ExceptionHandler(ImageCaptcha.CaptchaLocked.class)
     ResponseEntity<?> captchaLocked(ImageCaptcha.CaptchaLocked e) {
         return ResponseEntity.status(e.getStatusCode()).header("Retry-After", Long.toString(e.seconds))

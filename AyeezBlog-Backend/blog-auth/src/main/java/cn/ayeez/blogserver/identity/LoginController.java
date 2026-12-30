@@ -61,9 +61,9 @@ class LoginController {
     Map<String,String> send(@RequestBody Map<String,String> b,HttpServletRequest r) {
         String purpose=field(b,"purpose");
         if("bind".equals(purpose)) sessions.user(r);
-        if("register".equals(purpose)) images.verify(REGISTER, b, r.getRemoteAddr());
+        if("register".equals(purpose)) AuthConnections.begin(() -> images.verify(REGISTER, b, r.getRemoteAddr()));
         // 邮箱登录在发送时验证图片，之后凭一次性邮件凭证完成登录。
-        if ("login".equals(purpose)) images.verify(LOGIN, b, r.getRemoteAddr());
+        if ("login".equals(purpose)) AuthConnections.begin(() -> images.verify(LOGIN, b, r.getRemoteAddr()));
         return Map.of("ticket",mail.send(MailCodes.email(b),purpose,r.getRemoteAddr()));
     }
     String hashPassword(String password) {
@@ -81,7 +81,7 @@ class LoginController {
             String email=mail.verify(b,"register");
             db.update("insert into user(username,email,verified_at,password,role) values(?,?,now(),?,0)",name,email,hashPassword(password));
         } else {
-            images.verify(REGISTER, b, r.getRemoteAddr());
+            AuthConnections.begin(() -> images.verify(REGISTER, b, r.getRemoteAddr()));
             db.update("insert into user(username,password,role) values(?,?,0)",name,hashPassword(password));
         }
         return sessions.start(sessions.find("username",name),"register",r,response);
@@ -95,7 +95,7 @@ class LoginController {
     Object login(@RequestBody Map<String,String> b,HttpServletRequest r,HttpServletResponse response) {
         String name=field(b,"username").strip();
         // 前台与管理端共用计数。先校验一次性图片，再进入密码和动态码校验。
-        images.verify(LOGIN, b, r.getRemoteAddr());
+        AuthConnections.begin(() -> images.verify(LOGIN, b, r.getRemoteAddr()));
         boolean legacy=r.getServletPath().equals("/admin/login");
         boolean adminOnly=legacy || r.getServletPath().equals("/auth/login/admin");
         p.limit("login:"+r.getRemoteAddr(),12,900);

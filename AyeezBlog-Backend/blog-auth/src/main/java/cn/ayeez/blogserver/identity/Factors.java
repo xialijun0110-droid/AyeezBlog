@@ -5,7 +5,6 @@ import com.google.zxing.BarcodeFormat;
 import com.google.zxing.qrcode.QRCodeWriter;
 import org.apache.commons.codec.binary.Base32;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,19 +21,10 @@ class Factors {
     private final AuthPolicy policy;
     private final JdbcTemplate db;
 
-    Factors(AuthPolicy policy,@Value("${hm.admin.totp-hex:}") String legacy,
-            @Value("${xia.auth.legacy-username:admin}") String owner) {
+    // 统一认证只认账号当前的绑定。重启时不得用旧后台配置恢复已经撤销的验证器。
+    Factors(AuthPolicy policy) {
         this.policy=policy;
         db=policy.db;
-        // 只迁移明确指定的原管理员，不允许为所有管理员套用一份密钥。
-        if (!legacy.isBlank()) {
-            var ids=db.queryForList("select id from user where role=1 and username=?",Long.class,owner);
-            if(ids.size()==1 && !enabled(ids.getFirst())) {
-                byte[] key=HexFormat.of().parseHex(legacy);
-                if(key.length!=20) throw new IllegalStateException("原验证器配置无效");
-                db.update("insert into auth_factor(uid,secret) values(?,?)",ids.getFirst(),policy.factor(ids.getFirst(),key,true));
-            }
-        }
     }
     boolean enabled(long id) {
         return db.queryForObject("select count(*) from auth_factor where uid=?",Integer.class,id)>0;

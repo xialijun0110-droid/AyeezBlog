@@ -20,6 +20,16 @@ class SessionsTest {
     private final List<String> cookies = new ArrayList<>();
 
     @Test
+    void passwordAfterResetRequiresEnrollmentWithoutGrantingAccess() {
+        var result = sessions(false).start(ADMIN, "password", null, null);
+        assertEquals("enroll", result.get("next"));
+        var setup = assertInstanceOf(Map.class, result.get("setup"));
+        assertEquals("challenge", setup.get("ticket"));
+        assertFalse(setup.get("path").toString().isBlank());
+        assertTrue(cookies.isEmpty());
+    }
+
+    @Test
     void githubAdminMustVerifySecondFactorBeforeReceivingSession() {
         var result = sessions(true).start(ADMIN, "github", null, null);
         assertEquals(Map.of("next", "mfa"), result);
@@ -44,13 +54,14 @@ class SessionsTest {
         var policy = new AuthPolicy(db, event -> {}, "https://test.invalid",
                 Base64.getEncoder().encodeToString(AuthPolicy.bytes(32))) {
             @Override String ticket(String purpose, String subject, String proof, int ttl) {
-                assertEquals("mfa", purpose);
+                assertEquals(enrolled ? "mfa" : "first-setup", purpose);
                 assertEquals(Long.toString(ADMIN.id()), subject);
-                assertEquals("github", proof);
+                assertEquals(300, ttl);
+                if (enrolled) assertEquals("github", proof);
                 return "challenge";
             }
         };
-        var factors = new Factors(policy, "", "") {
+        var factors = new Factors(policy) {
             @Override boolean enabled(long id) { return enrolled; }
         };
         return new Sessions(policy, factors) {

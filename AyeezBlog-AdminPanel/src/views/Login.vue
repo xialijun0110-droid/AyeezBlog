@@ -101,7 +101,7 @@ async function refresh(keepError = false) {
     replacement = data
   } catch (error) {
     if (!captcha.isCurrent(id)) return
-    errorMsg.value = error.message || '图形验证码加载失败，请重试'
+    if (!errorMsg.value) errorMsg.value = error.message || '图形验证码加载失败，请重试'
   } finally {
     captcha.finishRefresh(replacement, id)
   }
@@ -158,10 +158,11 @@ async function handleLogin(key = false) {
     loginForm.code = ''
     if (error.retryAfter > 0) return lock(error.retryAfter)
     errorMsg.value = error.response?.data?.message || error.message || '登录失败，请检查账号、密码和验证码'
-    await refresh(true)
+    void refresh(true).then(() => {
+      if (!loading.value && errorMsg.value && challenge.value) nextTick(() => imageInput.value?.focus())
+    })
   } finally {
     loading.value = false
-    if (key !== true && errorMsg.value && challenge.value) nextTick(() => imageInput.value?.focus())
   }
 }
 </script>

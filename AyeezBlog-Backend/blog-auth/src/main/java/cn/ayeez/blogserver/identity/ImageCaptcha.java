@@ -70,7 +70,7 @@ class ImageCaptcha {
 
     Map<String,Object> issue(Purpose purpose, String address) throws IOException {
         require(purpose != Purpose.REGISTER || registration.open(), 403, "暂未开放注册");
-        failures(quotaKey(purpose, address));
+        AuthConnections.read(() -> failures(quotaKey(purpose, address)));
         policy.limit(purpose.ticket + ":issue:" + address, 30, 300);
         String answer = generateCode();
         String salt = random();

@@ -1,6 +1,6 @@
 # 统一认证默认关闭。新库的 db/schema.sql 已包含认证表。旧库需先备份并核对已执行的迁移，勿重复执行 xia-auth.sql。
 # XIA_AUTH_ENABLED=true，XIA_AUTH_ISSUER=http://localhost:45173（公网只允许 HTTPS，无末尾斜线）
-# HM_ADMIN_ORIGIN=http://localhost:45174。管理员沿用 HM_ADMIN_TOTP_HEX，非 admin 用户需指定 XIA_AUTH_LEGACY_USERNAME。
+# HM_ADMIN_ORIGIN=http://localhost:45174。统一认证不导入旧后台的 HM_ADMIN_TOTP_HEX，未绑定的管理员须用密码登录并扫码。
 # XIA_AUTH_MASTER_KEY 使用 Base64 编码的随机 32 字节。XIA_AUTH_SIGNING_KEY 使用 Base64 编码的 PKCS#8 DER RSA 私钥。
 # 两个密钥分别保存在部署密钥管理中，重启时保持不变。禁止提交真实值。
 # 可选 XIA_AUTH_REGISTRATION=true、XIA_AUTH_BREVO_KEY、XIA_AUTH_SENDER。

@@ -140,6 +140,7 @@ export default {
   '无法获取密码加密凭证，请刷新后重试': 'Could not get the password encryption credentials. Refresh and try again.',
   '密码加密失败，请刷新后重试': 'Could not encrypt the password. Refresh and try again.',
   '认证服务暂不可用，请稍后再试': 'The sign-in service is unavailable. Try again later.',
+  '账号服务连接中断，请稍后重试。': 'Lost connection to the sign-in service. Please try again shortly.',
   '当前浏览器不支持通行密钥。请使用新版浏览器，通过 HTTPS 或 localhost 访问。': 'Passkeys are unavailable. Use an up-to-date browser over HTTPS or localhost.',
   '未选择通行密钥': 'No passkey selected.',
   '设备验证已取消或超时': 'Device verification was canceled or timed out.',
