@@ -123,8 +123,7 @@ class Sessions {
     Map<String,Object> start(Account a,String method,HttpServletRequest req,HttpServletResponse res) {
         require(a!=null && a.active(),403,"账号不可用");
         if(mfa.enabled(a.id)) {
-            // GitHub 身份由 OAuth 回调核验并匹配站内账号；管理员仍须先完成验证器设置。
-            if (a.admin() && "github".equals(method)) return issue(a,method,req,res);
+            // 第三方登录只完成第一步。通过站内二次验证后才能签发正式会话。
             String t=policy.ticket("mfa",""+a.id,method,300);
             set(res,"xia-step",t,300);
             return Map.of("next","mfa");
